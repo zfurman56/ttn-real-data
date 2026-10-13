@@ -135,3 +135,24 @@
 >> ib_mnist_cnn_c8_lr0.001_ce
 [ib_mnist_cnn_c8_lr0.001_ce] done: {'brier': 0.017247306036770733, 'acc': 0.9902, 'bpb': 0.1203388199210167, 'brier_clip': 0.017247306036770733, 'frac_zero_mass': 0.0, 'brier_unigram': 0.8998528740495869, 'skill': 0.9808331933650963} params 67498 18 steps/s
 >> ib_mnist_cnn_c16_lr0.001_ce
+[ib_mnist_cnn_c16_lr0.001_ce] done: {'brier': 0.015397546410799646, 'acc': 0.9914, 'bpb': 0.12466386705636978, 'brier_clip': 0.015397546410799646, 'frac_zero_mass': 0.0, 'brier_unigram': 0.8998528740495869, 'skill': 0.9828888178780755} params 268362 3 steps/s
+>> ib_mnist_cnn_c32_lr0.001_ce
+[ib_mnist_cnn_c32_lr0.001_ce] step 50 loss 2.18461 val {'brier': 0.7809114686561208, 'acc': 0.7445, 'bpb': 2.6403563022613525, 'brier_clip': 0.7809114686561208, 'frac_zero_mass': 0.0}
+[ib_mnist_cnn_c32_lr0.001_ce] step 100 loss 1.10424 val {'brier': 0.21161723164387417, 'acc': 0.8705, 'bpb': 0.6672163605690002, 'brier_clip': 0.21161723164387417, 'frac_zero_mass': 0.0}
+[ib_mnist_cnn_c32_lr0.001_ce] step 150 loss 0.39277 val {'brier': 0.10682143511612453, 'acc': 0.93, 'bpb': 0.34178221225738525, 'brier_clip': 0.10682143511612453, 'frac_zero_mass': 0.0}
+[ib_mnist_cnn_c32_lr0.001_ce] step 200 loss 0.24703 val {'brier': 0.08855997934560546, 'acc': 0.942, 'bpb': 0.2594809830188751, 'brier_clip': 0.08855997934560546, 'frac_zero_mass': 0.0}
+[ib_mnist_cnn_c32_lr0.001_ce] step 300 loss 0.13248 val {'brier': 0.04219210040309625, 'acc': 0.9725, 'bpb': 0.12807771563529968, 'brier_clip': 0.04219210040309625, 'frac_zero_mass': 0.0}
+[ib_mnist_cnn_c32_lr0.001_ce] step 500 loss 0.06619 val {'brier': 0.030632141745686434, 'acc': 0.981, 'bpb': 0.09183083474636078, 'brier_clip': 0.030632141745686434, 'frac_zero_mass': 0.0}
+[ib_mnist_cnn_c32_lr0.001_ce] step 800 loss 0.03121 val {'brier': 0.023719453302202202, 'acc': 0.9855, 'bpb': 0.06794299185276031, 'brier_clip': 0.023719453302202202, 'frac_zero_mass': 0.0}
+[ib_mnist_cnn_c32_lr0.001_ce] step 1250 loss 0.01893 val {'brier': 0.019211331750584867, 'acc': 0.987, 'bpb': 0.05284266546368599, 'brier_clip': 0.019211331750584867, 'frac_zero_mass': 0.0}
+[ib_mnist_cnn_c32_lr0.001_ce] step 2000 loss 0.00880 val {'brier': 0.01646817699898628, 'acc': 0.988, 'bpb': 0.05011936277151108, 'brier_clip': 0.01646817699898628, 'frac_zero_mass': 0.0}
+[ib_mnist_cnn_c32_lr0.001_ce] step 3150 loss 0.00171 val {'brier': 0.01177323077445993, 'acc': 0.9935, 'bpb': 0.04701301455497742, 'brier_clip': 0.01177323077445993, 'frac_zero_mass': 0.0}
+>> ib_mnist_linear_lr0.003_ce
+[ib_mnist_linear_lr0.003_ce] done: {'brier': 0.091018989862455, 'acc': 0.9422, 'bpb': 0.31776437163352966, 'brier_clip': 0.091018989862455, 'frac_zero_mass': 0.0, 'brier_unigram': 0.8998528740495869, 'skill': 0.8988512539246062} params 10250 5211 steps/s
+>> ib_mnist_mlp_h128_lr0.003_ce
+[ib_mnist_mlp_h128_lr0.003_ce] done: {'brier': 0.027318570406989155, 'acc': 0.9844, 'bpb': 0.17443343997001648, 'brier_clip': 0.027318570406989155, 'frac_zero_mass': 0.0, 'brier_unigram': 0.8998528740495869, 'skill': 0.9696410700073135} params 132490 2097 steps/s
+>> ib_mnist_mlp_h512_lr0.003_ce
+[ib_mnist_mlp_h512_lr0.003_ce] done: {'brier': 0.021189086830596154, 'acc': 0.988, 'bpb': 0.16349011659622192, 'brier_clip': 0.021189086830596154, 'frac_zero_mass': 0.0, 'brier_unigram': 0.8998528740495869, 'skill': 0.9764527208373082} params 529930 746 steps/s
+>> ib_mnist_mlp_h2048_lr0.003_ce
+[ib_mnist_mlp_h2048_lr0.003_ce] done: {'brier': 0.01952574148476908, 'acc': 0.9892, 'bpb': 0.16618698835372925, 'brier_clip': 0.01952574148476908, 'frac_zero_mass': 0.0, 'brier_unigram': 0.8998528740495869, 'skill': 0.9783011845070875} params 2119690 181 steps/s
+>> ib_mnist_cnn_c8_lr0.003_ce

@@ -6,7 +6,7 @@ import sys
 
 from train import RESULTS
 
-PY = os.path.expanduser("~/jax-metal/bin/python")
+PY = os.environ.get("TTN_PY", os.path.expanduser("~/jax-metal/bin/python"))  # python with jax
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -276,6 +276,6 @@ if __name__ == "__main__":
         if "--dry" in sys.argv:
             continue
         r = subprocess.run([PY, os.path.join(HERE, "train.py"), json.dumps(cfg)], cwd=HERE,
-                           env={**os.environ, "JAX_PLATFORMS": "cpu"}, capture_output=True, text=True)
+                           env={"JAX_PLATFORMS": "cpu", **os.environ}, capture_output=True, text=True)
         tail = (r.stdout + r.stderr).strip().splitlines()[-1:] if r.returncode == 0 else (r.stdout + r.stderr).strip().splitlines()[-15:]
         print("\n".join(tail), flush=True)

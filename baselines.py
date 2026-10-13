@@ -94,6 +94,16 @@ def init_cnn(key, c1, c2, h, C=10):
 
 
 def _conv_pool(x, w, b):
+    # 3x3 SAME conv as shifted copies + one matmul, 2x2 max-pool as a reshape: the same function as
+    # lax.conv_general_dilated + reduce_window, but ~an order of magnitude faster on XLA CPU (fwd + bwd)
+    B, H, W, Ci = x.shape
+    xp = jnp.pad(x, ((0, 0), (1, 1), (1, 1), (0, 0)))
+    cols = jnp.concatenate([xp[:, dy:dy + H, dx:dx + W] for dy in range(3) for dx in range(3)], -1)
+    y = jax.nn.relu(cols @ w.reshape(9 * Ci, -1) + b)
+    return y.reshape(B, H // 2, 2, W // 2, 2, -1).max((2, 4))
+
+
+def _conv_pool_ref(x, w, b):
     y = jax.lax.conv_general_dilated(x, w, (1, 1), "SAME", dimension_numbers=("NHWC", "HWIO", "NHWC")) + b
     y = jax.nn.relu(y)
     return jax.lax.reduce_window(y, -jnp.inf, jax.lax.max, (1, 2, 2, 1), (1, 2, 2, 1), "VALID")
