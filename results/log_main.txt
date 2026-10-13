@@ -1,0 +1,39 @@
+=== joint_fix
+>> jointfix_n3_lr0.0003
+[jointfix_n3_lr0.0003] done: {'frac_zero_mass': 0.00025, 'brier_clip': 0.8102901223725325, 'acc': 0.33375, 'brier': 0.8102901223725325, 'ise_minus_const': -0.0006153894937597215, 'ise_rel': 0.42648294157675715, 'frac_neg_q_data': 0.0623, 'brier_unigram': 0.9260987080064711, 'skill': 0.12504993758519467} params 9543 3806 steps/s
+>> jointfix_n3_lr0.001
+[jointfix_n3_lr0.001] done: {'frac_zero_mass': 0.0, 'brier_clip': 0.7709276550067039, 'acc': 0.3723, 'brier': 0.7709276550067039, 'ise_minus_const': -0.000773195584770292, 'ise_rel': 0.27941431912641934, 'frac_neg_q_data': 0.0453, 'brier_unigram': 0.9260987080064711, 'skill': 0.16755347098344398} params 9543 3773 steps/s
+>> jointfix_n3_lr0.003
+[jointfix_n3_lr0.003] done: {'frac_zero_mass': 0.0, 'brier_clip': 0.7658112030752494, 'acc': 0.38275, 'brier': 0.7658112030752494, 'ise_minus_const': -0.000824430666398257, 'ise_rel': 0.23166538353146393, 'frac_neg_q_data': 0.03655, 'brier_unigram': 0.9260987080064711, 'skill': 0.1730782081277903} params 9543 3763 steps/s
+>> jointfix_n7_lr0.0003
+[jointfix_n7_lr0.0003] done: {'frac_zero_mass': 0.0192, 'brier_clip': 1.0657986883422728, 'acc': 0.0184, 'brier': 1.0657986883422728, 'ise_minus_const': 7.042712246718708e-11, 'ise_rel': 1.0000010227965304, 'frac_neg_q_data': 0.4908, 'brier_unigram': 0.927112913932482, 'skill': -0.1495888713506699} params 25927 1404 steps/s
+>> jointfix_n7_lr0.001
+[jointfix_n7_lr0.001] done: {'frac_zero_mass': 0.0126, 'brier_clip': 1.0525448627099845, 'acc': 0.015, 'brier': 1.0525448627099845, 'ise_minus_const': 7.474701413379137e-12, 'ise_rel': 1.00000010855333, 'frac_neg_q_data': 0.45445, 'brier_unigram': 0.927112913932482, 'skill': -0.1352930661330829} params 25927 1527 steps/s
+>> jointfix_n7_lr0.003
+[jointfix_n7_lr0.003] done: {'frac_zero_mass': 0.00835, 'brier_clip': 1.0364190746136577, 'acc': 0.0195, 'brier': 1.0364190746136577, 'ise_minus_const': 1.0291747922636096e-12, 'ise_rel': 1.0000000149464634, 'frac_neg_q_data': 0.36975, 'brier_unigram': 0.927112913932482, 'skill': -0.11789951260363529} params 25927 1511 steps/s
+=== text_scale
+>> txt_chi4_lr0.001
+[txt_chi4_lr0.001] done: {'brier': 0.7983492611750115, 'acc': 0.32585, 'frac_zero_mass': 0.0, 'brier_clip': 0.8015371639267326, 'brier_unigram': 0.9266142975881158, 'skill': 0.13842332969280235} params 2283 4571 steps/s
+>> txt_chi4_lr0.003
+[txt_chi4_lr0.003] done: {'brier': 0.7964289467161431, 'acc': 0.33026, 'frac_zero_mass': 0.0, 'brier_clip': 0.7993092807250021, 'brier_unigram': 0.9266142975881158, 'skill': 0.14049572860124449} params 2283 4536 steps/s
+>> txt_chi8_lr0.001
+[txt_chi8_lr0.001] done: {'brier': 0.6997503823328894, 'acc': 0.43236, 'frac_zero_mass': 0.0, 'brier_clip': 0.7066625486429208, 'brier_unigram': 0.9266142975881158, 'skill': 0.24483101096727122} params 12351 1893 steps/s
+>> txt_chi8_lr0.003
+[txt_chi8_lr0.003] done: {'brier': 0.6952072220124403, 'acc': 0.43478, 'frac_zero_mass': 0.0, 'brier_clip': 0.7049257070425156, 'brier_unigram': 0.9266142975881158, 'skill': 0.2497339790439289} params 12351 1844 steps/s
+>> txt_chi16_lr0.001
+[txt_chi16_lr0.001] done: {'brier': 0.5592054008553725, 'acc': 0.58074, 'frac_zero_mass': 0.0, 'brier_clip': 0.5656521780448858, 'brier_unigram': 0.9266142975881158, 'skill': 0.3965068288813067} params 77127 647 steps/s
+>> txt_chi16_lr0.003
+[txt_chi16_lr0.003] done: {'brier': 0.5522449456885261, 'acc': 0.58495, 'frac_zero_mass': 0.0, 'brier_clip': 0.5590518140511022, 'brier_unigram': 0.9266142975881158, 'skill': 0.40401853594751946} params 77127 542 steps/s
+>> txt_chi32_lr0.001
+[txt_chi32_lr0.001] done: {'brier': 0.43641688062748263, 'acc': 0.68428, 'frac_zero_mass': 0.0, 'brier_clip': 0.4459290336492797, 'brier_unigram': 0.9266142975881158, 'skill': 0.5290199150137959} params 535767 189 steps/s
+>> txt_chi32_lr0.003
+[txt_chi32_lr0.003] done: {'brier': 0.4339568334006804, 'acc': 0.68511, 'frac_zero_mass': 0.0, 'brier_clip': 0.443215907412303, 'brier_unigram': 0.9266142975881158, 'skill': 0.5316747922730887} params 535767 228 steps/s
+>> txt_chi64_lr0.001
+[txt_chi64_lr0.001] done: {'brier': 0.37110621572517705, 'acc': 0.73128, 'frac_zero_mass': 0.0, 'brier_clip': 0.3818571137280451, 'brier_unigram': 0.9266142975881158, 'skill': 0.5995030330406843} params 3973623 45 steps/s
+>> txt_chi64_lr0.003
+[txt_chi64_lr0.003] done: {'brier': 0.3765132383084786, 'acc': 0.72543, 'frac_zero_mass': 0.0, 'brier_clip': 0.38670769224343376, 'brier_unigram': 0.9266142975881158, 'skill': 0.5936677868143143} params 3973623 41 steps/s
+>> txt_n8_chi32
+[txt_n8_chi32] done: {'brier': 0.4473788722364859, 'acc': 0.67473, 'frac_zero_mass': 0.0, 'brier_clip': 0.4567618964844245, 'brier_unigram': 0.9269534775426655, 'skill': 0.5173664233695114} params 273623 526 steps/s
+>> txt_n32_chi32
+[txt_n32_chi32] done: {'brier': 0.433778360930248, 'acc': 0.68606, 'frac_zero_mass': 0.0, 'brier_clip': 0.4427173762311666, 'brier_unigram': 0.9264327679071401, 'skill': 0.5317756712015099} params 1060055 104 steps/s
+>> txt_chi32_lr0.003_s1

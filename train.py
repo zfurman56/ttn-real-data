@@ -1,0 +1,423 @@
+"""Train one configuration and write results/<name>/result.json (+ params).
+
+Usage: python train.py '<json cfg>'   (see run_sweeps.py for configs)
+
+Every model is trained with the squared loss 0.5*||f(x) - onehot(y)||^2
+(T3 joint density: ||q||^2 - 2 E_data q), Adam + warmup/cosine, grad-norm clip 1.
+"""
+import json
+import os
+import sys
+import time
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import optax
+
+import baselines as BL
+import data as D
+import models as M
+
+RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+
+DEFAULTS = dict(task="text", model="ttn", form="cond", chi=16, n=16, topo="balanced", shared=False,
+                leaf="patch", init_scale=1.0, lr=3e-3, steps=20000, batch=256, seed=0, warmup=0.02,
+                d=64, h=256, const=False, copy=False, layers=2, c1=16, c2=32, n_train=None, n_eval_curve=20000,
+                n_eval=100000, save_params=True, ckpts=0, dataset="mnist", adam_eps=1e-8)
+
+
+# --------------------------------------------------------------------------- tasks
+def text_task(cfg):
+    arrs, meta = D.load_text()
+    V = len(meta["vocab"])
+    n = cfg["n"]
+    ctx_len = n + 1 if cfg["form"] == "joint" else n  # joint models the window incl. target
+    train = arrs["train"] if cfg["n_train"] is None else arrs["train"][:cfg["n_train"]]
+    tr = jnp.asarray(train)
+    offs = jnp.arange(-n, 0)
+
+    def sample(key, B):
+        pos = jax.random.randint(key, (B,), n, tr.shape[0])
+        return tr[pos[:, None] + offs], tr[pos]
+
+    def evset(split, count):
+        pos = D.text_eval_positions(arrs[split], n, count, seed=1 if split == "val" else 2)
+        x, y = D.text_windows(arrs[split], pos, n)
+        return x.astype(np.int32), y.astype(np.int32)
+
+    unigram = np.bincount(train, minlength=V) / len(train)
+    return dict(V=V, C=V, sample=sample, evset=evset, unigram=unigram, meta=meta, ctx_len=ctx_len)
+
+
+def image_task(cfg):
+    ds = D.load_images(cfg["dataset"])
+    Xtr, ytr = ds["train"]
+    if cfg["n_train"] is not None:
+        Xtr, ytr = Xtr[:cfg["n_train"]], ytr[:cfg["n_train"]]
+    Xd, yd = jnp.asarray(Xtr), jnp.asarray(ytr)
+
+    def sample(key, B):
+        i = jax.random.randint(key, (B,), 0, Xd.shape[0])
+        return Xd[i], yd[i]
+
+    def evset(split, count):
+        X, y = ds[split]
+        return X[:count], y[:count]
+
+    unigram = np.bincount(ytr, minlength=10) / len(ytr)
+    return dict(C=10, sample=sample, evset=evset, unigram=unigram)
+
+
+def warm_start_joint(p, cfg, tree, key):
+    """Initialise a 2m-leaf joint model as q4(x_1..m) * q4(x_m+1..2m) from a trained m-leaf
+    joint model (same chi), plus small noise so the product is not a saddle."""
+    src = json.load(open(os.path.join(RESULTS, cfg["warm_from"], "result.json")))
+    z = np.load(os.path.join(RESULTS, cfg["warm_from"], "params.npz"))
+    sp0, *_ = build_model({**DEFAULTS, **src["cfg"]}, text_task({**DEFAULTS, **src["cfg"]}), jax.random.PRNGKey(0))
+    leaves, treedef = jax.tree_util.tree_flatten(sp0)
+    sp = jax.tree_util.tree_unflatten(treedef, [jnp.asarray(z[str(i)]) for i in range(len(leaves))])
+    c_src = src["info"]["out_mult"]
+    eps = cfg.get("warm_noise", 1e-2)
+    ks = jax.random.split(key, len(p["cores"]))
+    S = len(sp["cores"])  # source stages; source root is stage S-1 with shape (k, chi, chi, 1)
+    new = []
+    for s, W in enumerate(p["cores"]):
+        noise = eps * jax.random.normal(ks[s], W.shape) * jnp.std(W)
+        if s < S - 1:  # copy the source's lower stages for both halves
+            Wsrc = sp["cores"][s]
+            new.append(jnp.concatenate([Wsrc, Wsrc], 0) + noise)
+        elif s == S - 1:  # source root -> channel 0 of each half's top state
+            R = sp["cores"][s]
+            Z = jnp.zeros(W.shape).at[..., 0].set(jnp.concatenate([R[..., 0], R[..., 0]], 0))
+            new.append(Z + noise * jnp.std(R))
+        else:  # new root: product of the two halves' channel 0
+            new.append(jnp.zeros(W.shape).at[:, 0, 0, 0].set(1.0) + noise * 1e-2)
+    p = {"emb": sp["emb"], "cores": new}
+    return p, c_src ** 2
+
+
+def collision_prob(k):
+    """sum_x p_hat(x)^2 over k-grams of the train subset (cached)."""
+    path = os.path.join(D.ROOT, "tinystories", f"collision_{k}.json")
+    if os.path.exists(path):
+        return json.load(open(path))["c"]
+    arrs, meta = D.load_text()
+    a = arrs["train"].astype(np.int64)
+    V = len(meta["vocab"])
+    code = np.zeros(len(a) - k + 1, np.int64)
+    for i in range(k):
+        code = code * V + a[i:len(a) - k + 1 + i]
+    _, cnt = np.unique(code, return_counts=True)
+    c = float(np.sum((cnt / cnt.sum()) ** 2))
+    json.dump({"c": c}, open(path, "w"))
+    return c
+
+
+# --------------------------------------------------------------------------- image leaf features
+def patch_features(X):
+    P = D.patches(X, 4)  # [B, 64, 16] row-major
+    f = jnp.concatenate([jnp.ones(P.shape[:2] + (1,)), P], -1)
+    return f / jnp.linalg.norm(f, axis=-1, keepdims=True)
+
+
+def pixel_features(X):
+    x = X.reshape(X.shape[0], -1)
+    return jnp.stack([jnp.cos(np.pi / 2 * x), jnp.sin(np.pi / 2 * x)], -1)  # [B, 1024, 2]
+
+
+def image_tree(cfg, n_leaves, side):
+    rng = np.random.default_rng(1234)
+    if cfg["topo"] == "morton":
+        return M.balanced_tree(n_leaves, D.morton_order(side))
+    if cfg["topo"] == "raster":
+        return M.balanced_tree(n_leaves)
+    if cfg["topo"] == "perm":
+        return M.balanced_tree(n_leaves, rng.permutation(n_leaves))
+    raise ValueError(cfg["topo"])
+
+
+def text_tree(cfg, n):
+    rng = np.random.default_rng(1234)
+    t = cfg["topo"]
+    if t == "balanced":
+        return M.balanced_tree(n)
+    if t == "perm":
+        return M.balanced_tree(n, rng.permutation(n))
+    if t == "chain":
+        return M.chain_tree(n)
+    if t == "recency":
+        return M.recency_tree(n)
+    raise ValueError(t)
+
+
+# --------------------------------------------------------------------------- models
+def build_model(cfg, task, key):
+    """Returns params, loss(params, x, y), predict(params, x) -> [B, C], info dict."""
+    C = task["C"]
+    if cfg.get("loss", "mse") == "ce":  # softmax cross-entropy on the same outputs (CE addendum)
+        sq = lambda f, y: -jnp.mean(jnp.take_along_axis(jax.nn.log_softmax(f, -1), y[:, None], 1))
+    else:
+        sq = lambda f, y: 0.5 * jnp.mean(jnp.sum((f - jax.nn.one_hot(y, C)) ** 2, -1))
+    m = cfg["model"]
+    info = {}
+
+    if cfg["task"] == "text" and m == "ttn":
+        n = task["ctx_len"]
+        tree = text_tree(cfg, n)
+        V = task["V"]
+        if cfg["form"] == "cond":
+            p = M.init_ttn(key, tree, cfg["chi"], C, leaf="embed", vocab=V, shared=cfg["shared"],
+                           init_scale=cfg["init_scale"], const=cfg["const"], copy=cfg["copy"])
+            f = lambda p, x: M.ttn_apply(p, x, tree, "embed", cfg["const"])
+            loss = lambda p, x, y: sq(f(p, x), y)
+            predict = f
+        else:  # joint least-squares density over (ctx, y); y is the last leaf
+            p = M.init_ttn(key, tree, cfg["chi"], 1, leaf="embed", vocab=V, shared=cfg["shared"],
+                           init_scale=cfg["init_scale"], out_scale=cfg.get("out_scale", 1.0),
+                           const=cfg["const"], copy=cfg["copy"])
+            def leafmat(p):  # [V, chi]: leaf state of every symbol
+                E = p["emb"]
+                return jnp.concatenate([jnp.ones((V, 1)), E], 1) if cfg["const"] else E
+            # fixed output multiplier c so that ||q||^2 = 0.1 * ||p_hat||^2 at init (sum_x p_hat(x)^2 is
+            # the empirical (n)-gram collision probability); Adam then works at O(1) parameter scale
+            Lm0 = leafmat(p)
+            c = float(np.sqrt(cfg.get("joint_init", 0.1) * collision_prob(n) / float(M.gram_norm_sq(p, tree, Lm0.T @ Lm0))))
+            if cfg.get("warm_from"):
+                p, c = warm_start_joint(p, cfg, tree, key)
+            info["out_mult"] = c
+            info["collision_prob"] = cp = collision_prob(n)
+            q = lambda p, xy: c * M.ttn_apply(p, xy, tree, "embed", cfg["const"])[:, 0]
+            def loss(p, x, y):
+                xy = jnp.concatenate([x, y[:, None]], 1)
+                Lm = leafmat(p)
+                # normalised by ||p_hat||^2: loss = ISE/||p_hat||^2 - 1 (O(1) for every window size)
+                return (0.5 * c ** 2 * M.gram_norm_sq(p, tree, Lm.T @ Lm) - jnp.mean(q(p, xy))) / cp
+            last = int(np.where(tree.leaf_order == n - 1)[0][0])
+            def predict(p, x):  # q(ctx, y) for every y: q is linear in the last leaf state
+                H = M.leaf_states(p, jnp.concatenate([x, x[:, :1]], 1), tree, "embed", cfg["const"])
+                g = jax.grad(lambda h: jnp.sum(M.contract(p, H.at[:, last].set(h), tree)))(H[:, last])
+                return c * g @ leafmat(p).T  # [B, V] unnormalised joint scores q(ctx, y)
+            info["leafmat"] = True
+            p_leafmat = leafmat
+        info["n_nodes"] = len(tree.nodes)
+        info["flops"] = int(sum(2 * cfg["chi"] ** 2 * (C if s == len(tree.stages) - 1 else cfg["chi"]) * len(idx)
+                                for s, idx in enumerate(tree.stages)))
+        info["tree"] = {"nodes": [list(map(int, nd)) for nd in tree.nodes], "leaf_order": tree.leaf_order.tolist()}
+        info.pop("leafmat", None)
+        return p, loss, predict, info, tree
+
+    if cfg["task"] == "text" and m == "mpslm":
+        n, V = cfg["n"], task["V"]
+        p = M.init_mpslm(key, V, cfg["chi"], cfg["d"], init_scale=cfg["init_scale"], copy=cfg["copy"])
+        # train on every position of the window (targets = next bytes); predict after the full context
+        loss = lambda p, x, y: sq(M.mpslm_apply(p, x).reshape(-1, V),
+                                  jnp.concatenate([x[:, 1:], y[:, None]], 1).reshape(-1))
+        info["flops"] = int(n * 2 * (cfg["chi"] ** 2 * cfg["d"] + cfg["chi"] * V))
+        info["targets_per_example"] = n
+        return p, loss, (lambda p, x: M.mpslm_apply(p, x, all_positions=False)), info, None
+
+    if cfg["task"] == "text" and m == "lttn":
+        n, V = cfg["n"], task["V"]
+        L = int(np.log2(n))
+        dims = cfg.get("dims") or [cfg["chi"]] * L
+        if cfg["leaf"] == "onehot":
+            dims = [V + 1] + list(dims[1:])
+        ci = cfg.get("const_internal", False)
+        p = M.init_lttn(key, n, V, C, dims, leaf=cfg["leaf"], const_internal=ci, copy=cfg["copy"],
+                        init_scale=cfg["init_scale"], shared=cfg["shared"])
+        f = lambda p, x: M.lttn_contract(p, M.lttn_leaves(p, x, V, cfg["leaf"]), ci)
+        info["dims"] = dims
+        info["flops"] = int(sum(2 * W.shape[0] * W.shape[1] * W.shape[2] * W.shape[3] for W in p["cores"]))
+        return p, (lambda p, x, y: sq(f(p, x), y)), f, info, None
+
+    if cfg["task"] == "image" and m == "ttn":
+        if cfg["leaf"] == "patch":
+            feat, n_leaves, side, d_feat = patch_features, 64, 8, 17
+        else:
+            feat, n_leaves, side, d_feat = pixel_features, 1024, 32, 2
+        tree = image_tree(cfg, n_leaves, side)
+        p = M.init_ttn(key, tree, cfg["chi"], C, leaf="linear", d_feat=d_feat, shared=cfg["shared"],
+                       init_scale=cfg["init_scale"], const=cfg["const"], copy=cfg["copy"])
+        f = lambda p, X: M.ttn_apply(p, feat(X), tree, "linear", cfg["const"])
+        info["flops"] = int(sum(2 * cfg["chi"] ** 2 * (C if s == len(tree.stages) - 1 else cfg["chi"]) * len(idx)
+                                for s, idx in enumerate(tree.stages)) + 2 * n_leaves * d_feat * cfg["chi"])
+        info["tree"] = {"nodes": [list(map(int, nd)) for nd in tree.nodes], "leaf_order": tree.leaf_order.tolist()}
+        return p, (lambda p, x, y: sq(f(p, x), y)), f, info, tree
+
+    # ---- baselines
+    if cfg["task"] == "text":
+        n, V = cfg["n"], task["V"]
+        if m == "linear":
+            p, f = BL.init_text_linear(key, n, V), BL.text_linear
+            info["flops"] = 2 * n * V
+        elif m == "mlp":
+            p, f = BL.init_text_mlp(key, n, V, cfg["d"], cfg["h"]), BL.text_mlp
+            info["flops"] = 2 * (n * cfg["d"] * cfg["h"] + cfg["h"] * V)
+        elif m == "transformer":
+            p = BL.init_transformer(key, n, V, cfg["d"], cfg["layers"])
+            fa = lambda p, x: BL.transformer_all(p, x, 4)
+            # train on every position of the window (standard causal LM); predict the last
+            arr_loss = lambda p, x, y: sq(fa(p, x).reshape(-1, V),
+                                          jnp.concatenate([x[:, 1:], y[:, None]], 1).reshape(-1))
+            d = cfg["d"]
+            info["flops"] = int(n * (2 * cfg["layers"] * 12 * d * d + 2 * d * V) + 4 * cfg["layers"] * n * n * d)
+            info["targets_per_example"] = n
+            return p, arr_loss, (lambda p, x: fa(p, x)[:, -1]), info, None
+        return p, (lambda p, x, y: sq(f(p, x), y)), f, info, None
+
+    if m == "linear":
+        p, f = BL.init_img_linear(key), BL.img_linear
+        info["flops"] = 2 * 1024 * 10
+    elif m == "mlp":
+        p, f = BL.init_img_mlp(key, cfg["h"]), BL.img_mlp
+        info["flops"] = 2 * (1024 * cfg["h"] + cfg["h"] * 10)
+    elif m == "cnn":
+        p, f = BL.init_cnn(key, cfg["c1"], cfg["c2"], cfg["h"]), BL.cnn
+        info["flops"] = 2 * (32 * 32 * 9 * cfg["c1"] + 16 * 16 * 9 * cfg["c1"] * cfg["c2"]
+                             + 64 * cfg["c2"] * cfg["h"] + cfg["h"] * 10)
+    return p, (lambda p, x, y: sq(f(p, x), y)), f, info, None
+
+
+# --------------------------------------------------------------------------- metrics
+def metrics(F, y, C, joint=False, kind="mse"):
+    """F: model outputs [N, C] (raw), y: labels. Brier = mean ||F - onehot||^2.
+    kind: 'mse' (raw outputs estimate probabilities), 'ce' (outputs are logits), 'prob' (F is a distribution).
+    bpb = mean -log2 p(y); for 'mse' p = clip-renormalise mixed with 1e-3 uniform (needed for finite log-loss)."""
+    Y = np.eye(C)[y]
+    out = {}
+    if kind == "ce":
+        Z = F - F.max(1, keepdims=True)
+        P = np.exp(Z) / np.exp(Z).sum(1, keepdims=True)
+        out["brier"] = float(np.mean(np.sum((P - Y) ** 2, 1)))
+        out["acc"] = float(np.mean(F.argmax(1) == y))
+        out["bpb"] = float(-np.mean(np.log2(np.maximum(P[np.arange(len(y)), y], 1e-30))))
+        out["brier_clip"] = out["brier"]
+        out["frac_zero_mass"] = 0.0
+        return out
+    if not joint:
+        out["brier"] = float(np.mean(np.sum((F - Y) ** 2, 1)))
+        out["acc"] = float(np.mean(F.argmax(1) == y))
+    P = np.clip(F, 0, None)
+    s = P.sum(1, keepdims=True)
+    out["frac_zero_mass"] = float(np.mean(s[:, 0] <= 0))
+    P = np.where(s > 0, P / np.where(s > 0, s, 1), 1.0 / C)
+    out["brier_clip"] = float(np.mean(np.sum((P - Y) ** 2, 1)))
+    if joint:
+        out["acc"] = float(np.mean(F.argmax(1) == y))
+        out["brier"] = out["brier_clip"]
+    Pm = P if kind == "prob" else 0.999 * P + 0.001 / C
+    out["bpb"] = float(-np.mean(np.log2(np.maximum(Pm[np.arange(len(y)), y], 1e-30))))
+    return out
+
+
+def evaluate(predict_j, p, X, y, C, joint, bs=4096, kind="mse"):
+    F = np.concatenate([np.asarray(predict_j(p, X[i:i + bs])) for i in range(0, len(X), bs)])
+    m = metrics(F, y, C, joint, kind)
+    return m, F
+
+
+def log_steps(total, k=16):
+    s = np.unique(np.round(np.logspace(np.log10(max(1, total // 1000)), np.log10(total), k)).astype(int))
+    return sorted(set(s.tolist()) | {total})
+
+
+# --------------------------------------------------------------------------- main
+def run(cfg):
+    cfg = {**DEFAULTS, **cfg}
+    name = cfg["name"]
+    out_dir = os.path.join(RESULTS, name)
+    os.makedirs(out_dir, exist_ok=True)
+    task = text_task(cfg) if cfg["task"] == "text" else image_task(cfg)
+    key = jax.random.PRNGKey(cfg["seed"])
+    kinit, kdata = jax.random.split(key)
+    p, loss, predict, info, tree = build_model(cfg, task, kinit)
+    joint = cfg["form"] == "joint"
+    n_params = int(sum(np.prod(a.shape) for a in jax.tree_util.tree_leaves(p)))
+
+    sched = optax.warmup_cosine_decay_schedule(0.0, cfg["lr"], max(1, int(cfg["warmup"] * cfg["steps"])),
+                                               cfg["steps"], cfg["lr"] * 1e-3)
+    opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adam(sched, eps=cfg["adam_eps"]))
+    state = opt.init(p)
+
+    def train_chunk(p, state, key, k_steps):
+        def body(carry, k):
+            p, state = carry
+            x, y = task["sample"](k, cfg["batch"])
+            l, g = jax.value_and_grad(loss)(p, x, y)
+            upd, state = opt.update(g, state, p)
+            return (optax.apply_updates(p, upd), state), l
+        (p, state), ls = jax.lax.scan(body, (p, state), jax.random.split(key, k_steps))
+        return p, state, ls
+
+    predict_j = jax.jit(predict)
+    Xc, yc = task["evset"]("val", cfg["n_eval_curve"])
+    marks = log_steps(cfg["steps"])
+    ckpt_marks = set(log_steps(cfg["steps"], cfg["ckpts"])) if cfg["ckpts"] else set()
+    curve, train_loss = [], []
+    m0, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=cfg.get("loss", "mse"))
+    curve.append({"step": 0, **m0})
+    step, t0, t_compute = 0, time.time(), 0.0
+    CH = 50
+    chunk = jax.jit(lambda p, s, kk: train_chunk(p, s, kk, CH))
+    marks = sorted({max(CH, int(round(m / CH)) * CH) for m in marks})
+    ckpt_marks = {max(CH, int(round(m / CH)) * CH) for m in ckpt_marks}
+    jax.block_until_ready(chunk(p, state, kdata))  # compile outside the timer
+    while step < cfg["steps"]:
+        nxt = next(s for s in marks if s > step)
+        while step < nxt:
+            kdata, kk = jax.random.split(kdata)
+            ta = time.time()
+            p, state, ls = chunk(p, state, kk)
+            ls = np.asarray(ls)
+            t_compute += time.time() - ta
+            train_loss.append([step + CH, float(ls.mean())])
+            step += CH
+        if not np.all(np.isfinite(ls)):
+            print("non-finite loss; stopping", flush=True)
+            break
+        m, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=cfg.get("loss", "mse"))
+        curve.append({"step": step, **m})
+        print(f"[{name}] step {step} loss {ls.mean():.5f} val {m}", flush=True)
+        if step in ckpt_marks:
+            np.savez(os.path.join(out_dir, f"ckpt_{step}.npz"),
+                     **{str(i): np.asarray(a) for i, a in enumerate(jax.tree_util.tree_leaves(p))})
+
+    final = {}
+    for split in ("val", "test"):
+        X, y = task["evset"](split, cfg["n_eval"])
+        final[split], _ = evaluate(predict_j, p, X, y, task["C"], joint, kind=cfg.get("loss", "mse"))
+    if joint:
+        Lm = np.asarray(p["emb"])
+        if cfg["const"]:
+            Lm = np.concatenate([np.ones((Lm.shape[0], 1)), Lm], 1)
+        G = jnp.asarray(Lm.T @ Lm)
+        Xv, yv = task["evset"]("val", cfg["n_eval"])
+        cm = info["out_mult"]
+        q = jax.jit(lambda p, xy: cm * M.ttn_apply(p, xy, tree, "embed", cfg["const"])[:, 0])
+        qv = np.concatenate([np.asarray(q(p, jnp.concatenate([Xv[i:i + 4096], yv[i:i + 4096, None]], 1)))
+                             for i in range(0, len(Xv), 4096)])
+        final["val"]["ise_minus_const"] = float(cm ** 2 * M.gram_norm_sq(p, tree, G) - 2 * qv.mean())
+        final["val"]["ise_rel"] = final["val"]["ise_minus_const"] / info["collision_prob"] + 1  # ISE / ||p||^2
+        final["val"]["frac_neg_q_data"] = float(np.mean(qv < 0))
+    # unigram reference for Brier skill
+    U = np.tile(task["unigram"], (1, 1))
+    for split in final:
+        X, y = task["evset"](split, cfg["n_eval"])
+        bu = float(np.mean(np.sum((U - np.eye(task["C"])[y]) ** 2, 1)))
+        final[split]["brier_unigram"] = bu
+        final[split]["skill"] = 1 - final[split]["brier"] / bu
+    res = {"cfg": cfg, "n_params": n_params, "info": info, "curve": curve, "train_loss": train_loss,
+           "final": final, "wall": time.time() - t0, "compute_time": t_compute,
+           "steps_per_s": step / max(t_compute, 1e-9), "steps_done": step}
+    with open(os.path.join(out_dir, "result.json"), "w") as f:
+        json.dump(res, f)
+    if cfg["save_params"]:
+        np.savez(os.path.join(out_dir, "params.npz"),
+                 **{str(i): np.asarray(a) for i, a in enumerate(jax.tree_util.tree_leaves(p))})
+    print(f"[{name}] done: {final['val']} params {n_params} {res['steps_per_s']:.0f} steps/s", flush=True)
+    return res
+
+
+if __name__ == "__main__":
+    run(json.loads(sys.argv[1]))

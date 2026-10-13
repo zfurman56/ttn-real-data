@@ -1,0 +1,8 @@
+# downloaded datasets (re-created by data.py)
+data/
+# trained weights and checkpoints (large; sync separately)
+*.npz
+__pycache__/
+*.pyc
+results/*.pid
+.DS_Store

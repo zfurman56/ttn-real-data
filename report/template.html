@@ -1,0 +1,306 @@
+<title>Tree Networks on Real Data</title>
+<meta name="description" content="What tree tensor networks learn when trained on TinyStories bytes and MNIST / Fashion-MNIST, with an in-page demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (~68ch) with wide "bench" bands for figures and the live models, max 1160px. */
+:root {
+  --bg: #f3f6f5;
+  --surface: #fbfcfc;
+  --sunk: #e8eeec;
+  --ink: #142120;
+  --ink-2: #44524f;
+  --ink-3: #6c7a77;
+  --rule: #d6dfdc;
+  --grid: #e3e9e7;
+  --accent: #0b6b66;
+  --accent-wash: #dcefec;
+  --hot: #b4620f;
+  --hot-wash: #f7e7d3;
+  --ref: #8a9391;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --font-display: "Bricolage Grotesque", "Avenir Next Condensed", system-ui, sans-serif;
+  --font-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --step--1: 0.84rem; --step-0: 1.06rem; --step-1: 1.25rem; --step-2: 1.6rem; --step-3: 2.4rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101615; --surface: #161e1d; --sunk: #0c1211; --ink: #e9f0ee; --ink-2: #b4c1be; --ink-3: #85938f;
+    --rule: #28332f; --grid: #1f2926; --accent: #5cc7bd; --accent-wash: #15302d; --hot: #eba15a; --hot-wash: #3a2a17;
+    --ref: #8d9694;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101615; --surface: #161e1d; --sunk: #0c1211; --ink: #e9f0ee; --ink-2: #b4c1be; --ink-3: #85938f;
+  --rule: #28332f; --grid: #1f2926; --accent: #5cc7bd; --accent-wash: #15302d; --hot: #eba15a; --hot-wash: #3a2a17;
+  --ref: #8d9694;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--step-0); line-height: 1.62; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-inline: 16px; padding-block: 44px 96px; }
+.col { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 650; text-wrap: balance; line-height: 1.1; margin: 0; letter-spacing: -0.015em; }
+h1 { font-size: var(--step-3); max-width: 22ch; }
+h2 { font-size: var(--step-2); margin-top: 3.6rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); display: flex; gap: 0.6rem; align-items: baseline; }
+h2 .sec { font-family: var(--font-mono); font-size: var(--step--1); color: var(--ink-3); font-weight: 400; letter-spacing: 0.04em; }
+h3 { font-size: var(--step-1); margin-top: 2rem; font-weight: 500; }
+p { margin: 0.75rem 0; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+.math { font-style: italic; white-space: nowrap; }
+.eyebrow { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: var(--step-1); color: var(--ink-2); line-height: 1.5; }
+.byline { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-3); }
+header.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem 2rem; align-items: end; padding-bottom: 1.5rem; }
+header.top .txt { display: grid; gap: 0.8rem; min-width: 0; }
+#hero-tree { width: min(340px, 100%); }
+@media (max-width: 760px) { header.top { grid-template-columns: 1fr; } }
+
+.verdict { margin-top: 1.5rem; display: grid; gap: 1rem; }
+.verdict ol { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.6rem; max-width: 80ch; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.card { border: 1px solid var(--rule); border-radius: 8px; padding: 0.75rem 0.9rem; display: grid; gap: 0.15rem; background: var(--surface); min-width: 0; }
+.card .k { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); }
+.card .v { font-family: var(--font-display); font-size: var(--step-2); font-variant-numeric: tabular-nums; }
+.card .d { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-2); }
+
+.bench { margin-top: 1.25rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem; min-width: 0; }
+.bench .cap { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-2); margin-top: 0.6rem; max-width: 100ch; line-height: 1.5; }
+.bench .cap b { color: var(--ink); }
+.controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; margin-bottom: 0.75rem; font-family: var(--font-ui); font-size: var(--step--1); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; padding: 0.3rem 0.7rem; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; border-right: 1px solid var(--rule); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-wash); color: var(--ink); font-weight: 600; }
+button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lbl { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 0.35rem; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 14px; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.panel { min-width: 0; }
+.panel .ph { font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; color: var(--ink); margin-bottom: 0.2rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-2); margin: 0.2rem 0 0.5rem; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 16px; height: 4px; border-radius: 2px; display: inline-block; }
+.sw.dot { width: 9px; height: 9px; border-radius: 50%; }
+svg text { fill: var(--ink-2); font-family: var(--font-ui); }
+svg .axis path, svg .axis line { stroke: var(--rule); }
+svg .axis text { fill: var(--ink-3); font-size: 11px; font-family: var(--font-mono); }
+svg .gridline line { stroke: var(--grid); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-family: var(--font-ui); font-size: var(--step--1); font-variant-numeric: tabular-nums; width: 100%; }
+th, td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 600; color: var(--ink-3); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+tr.best td { background: var(--accent-wash); }
+td.l { text-align: left; white-space: normal; }
+.tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 0.45rem 0.6rem; font-family: var(--font-ui); font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.14); max-width: 320px; }
+.tip .v { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tip .l { color: var(--ink-3); }
+.note { border-left: 3px solid var(--rule); padding: 0.2rem 0 0.2rem 0.9rem; color: var(--ink-2); }
+ul.tight { margin: 0.5rem 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+
+/* ---- live models */
+.lab { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 860px) { .lab { grid-template-columns: 1fr; } }
+.lab textarea { width: 100%; min-height: 4.2rem; font-family: var(--font-mono); font-size: 0.95rem; padding: 0.6rem; border: 1px solid var(--rule); border-radius: 7px; background: var(--bg); color: var(--ink); resize: vertical; }
+.out { font-family: var(--font-mono); font-size: 0.92rem; line-height: 1.55; white-space: pre-wrap; word-break: break-word; background: var(--sunk); border-radius: 7px; padding: 0.75rem; min-height: 9rem; max-height: 22rem; overflow-y: auto; }
+.out .gen { color: var(--hot); }
+.btn { font-family: var(--font-ui); font-size: var(--step--1); padding: 0.4rem 0.85rem; border-radius: 7px; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); cursor: pointer; font-weight: 600; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 0.2rem 0.3rem; }
+.ctxstrip { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; margin-top: 0.4rem; }
+.ctxstrip div { font-family: var(--font-mono); font-size: 0.85rem; text-align: center; padding: 0.35rem 0; border-radius: 4px; border: 1px solid var(--rule); min-width: 0; overflow: hidden; }
+.bars { display: grid; gap: 3px; font-family: var(--font-mono); font-size: 0.82rem; }
+.bars .r { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 3.4rem; gap: 6px; align-items: center; }
+.bars .b { height: 12px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.bars .n { text-align: right; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pad { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 560px) { .pad { grid-template-columns: 1fr; } }
+#draw { width: 224px; height: 224px; background: #000; border-radius: 8px; touch-action: none; cursor: crosshair; max-width: 100%; }
+#prev { width: 140px; height: 140px; image-rendering: pixelated; border-radius: 6px; background: #000; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.gallery figure { margin: 0; display: grid; gap: 2px; font-family: var(--font-ui); font-size: 11px; color: var(--ink-2); text-align: center; }
+.gallery canvas { width: 100%; image-rendering: pixelated; border-radius: 4px; background: #000; }
+.gallery .bad { color: var(--s8); }
+.samples { display: grid; gap: 10px; }
+.samples .s { font-family: var(--font-mono); font-size: 0.86rem; white-space: pre-wrap; word-break: break-word; background: var(--sunk); border-radius: 7px; padding: 0.6rem 0.75rem; }
+.samples .s b { color: var(--hot); font-weight: 500; }
+.samples .h { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-3); margin-bottom: 0.2rem; }
+.verified { font-family: var(--font-ui); font-size: 12px; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+<header class="top">
+  <div class="txt">
+    <div class="eyebrow">Tree tensor networks · natural data · experiment report</div>
+    <h1>What do tree tensor networks learn from real data?</h1>
+    <p class="lede">We train pure multilinear tree tensor networks (TTNs) to predict the next byte of TinyStories and to classify MNIST and Fashion-MNIST, all with the squared loss, and look at how good they are, how much of their bond dimension they use, and where in the tree the structure lives. Both trained models run live in this page.</p>
+    <div class="byline">__RUNINFO__</div>
+  </div>
+  <svg id="hero-tree" viewBox="0 0 340 190" role="img" aria-label="Binary tree over a 16-byte context"></svg>
+</header>
+
+<section class="verdict col" aria-labelledby="v-h">
+  <h2 id="v-h" style="margin-top:1rem"><span class="sec">§0</span>Short answer</h2>
+  __VERDICT__
+</section>
+<div class="cards" id="cards" style="margin-top:1rem"></div>
+
+<h2 id="demo"><span class="sec">§1</span>Try the trained models</h2>
+<div class="col">__DEMO_INTRO__</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Model</span><select id="t-model"></select></span>
+    <span><span class="lbl">Temperature</span><input id="t-temp" type="range" min="0" max="1.5" step="0.05" value="0.8"> <span id="t-temp-v" class="mono">0.80</span></span>
+    <span><span class="lbl">Top-k</span><select id="t-topk"><option value="0">all</option><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select></span>
+  </div>
+  <div class="lab">
+    <div class="panel">
+      <textarea id="t-prompt" spellcheck="false">Once upon a time, there was a little</textarea>
+      <div class="controls" style="margin-top:0.5rem">
+        <button class="btn" id="t-gen">Write 300 bytes</button>
+        <button class="btn ghost" id="t-step">Add one byte</button>
+        <button class="btn ghost" id="t-reset">Reset to prompt</button>
+      </div>
+      <div class="out" id="t-out" aria-live="polite"></div>
+    </div>
+    <div class="panel">
+      <div class="ph">Next byte after the current text</div>
+      <div class="bars" id="t-bars"></div>
+      <div class="ph" style="margin-top:0.9rem">Which context bytes the prediction uses</div>
+      <div class="ctxstrip" id="t-ctx"></div>
+      <div class="cap" style="margin-top:0.4rem;font-family:var(--font-ui);font-size:var(--step--1);color:var(--ink-2)">Each cell is one leaf of the tree (oldest left, most recent right). Darker means that replacing this byte's leaf state with its average state lowers the probability of the top prediction more.</div>
+    </div>
+  </div>
+  <div class="verified" id="t-verified"></div>
+</div>
+
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Dataset</span><span class="seg" id="i-ds"></span></span>
+    <button class="btn ghost" id="i-clear">Clear</button>
+    <button class="btn ghost" id="i-rand">Random test image</button>
+    <label class="btn ghost" for="i-file" style="display:inline-block">Upload an image</label>
+    <input id="i-file" type="file" accept="image/*" hidden>
+  </div>
+  <div class="pad">
+    <div style="display:grid;gap:8px;justify-items:start">
+      <canvas id="draw" width="224" height="224" aria-label="Drawing pad"></canvas>
+      <div class="verified">Draw with mouse or finger.</div>
+    </div>
+    <div class="two" style="gap:16px">
+      <div class="panel">
+        <div class="ph">What the model sees (28×28, with patch influence)</div>
+        <canvas id="prev" width="28" height="28"></canvas>
+        <div class="verified" id="i-note" style="margin-top:4px"></div>
+      </div>
+      <div class="panel">
+        <div class="ph">Class scores (raw squared-loss outputs)</div>
+        <div class="bars" id="i-bars"></div>
+      </div>
+    </div>
+  </div>
+  <div class="verified" id="i-verified" style="margin-top:0.5rem"></div>
+</div>
+
+<h3 class="col">Samples and mistakes</h3>
+<div class="two">
+  <div class="bench" style="margin-top:0.75rem">
+    <div class="controls"><span class="lbl">Text samples</span><span class="seg" id="s-pick"></span></div>
+    <div class="samples" id="s-out"></div>
+    <div class="cap">__CAP_SAMPLES__</div>
+  </div>
+  <div class="bench" style="margin-top:0.75rem">
+    <div class="controls"><span class="lbl">Most confident test errors</span><span class="seg" id="g-pick"></span></div>
+    <div class="gallery" id="g-out"></div>
+    <div class="cap">__CAP_GALLERY__</div>
+  </div>
+</div>
+
+<h2><span class="sec">§2</span>Setup</h2>
+<div class="col">__SETUP__</div>
+
+<h2><span class="sec">§3</span>Choosing the formulation and the initialisation</h2>
+<div class="col">__BAKEOFF__</div>
+<div class="bench"><div class="scroll" id="tab-bake">__TAB_BAKE__</div><div class="cap">__CAP_BAKE__</div></div>
+
+<h2><span class="sec">§4</span>How good are they?</h2>
+<div class="col">__CAPABILITY__</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Metric</span><span class="seg" id="c-metric"></span></span>
+    <span><span class="lbl">x-axis</span><span class="seg" id="c-x"></span></span>
+  </div>
+  <div class="legend" id="c-leg"></div>
+  <div id="c-text"></div>
+  <div class="cap">__CAP_CAP_TEXT__</div>
+</div>
+<div class="bench">
+  <div class="controls"><span><span class="lbl">Dataset</span><span class="seg" id="ci-ds"></span></span></div>
+  <div class="legend" id="ci-leg"></div>
+  <div id="c-img"></div>
+  <div class="cap">__CAP_CAP_IMG__</div>
+</div>
+<div class="bench"><div class="scroll" id="tab-cap">__TAB_CAP__</div><div class="cap">__CAP_TAB_CAP__</div></div>
+
+<h2><span class="sec">§5</span>How much bond dimension do they use?</h2>
+<div class="col">__STRUCTURE__</div>
+<div class="bench">
+  <div class="controls"><span><span class="lbl">Model</span><span class="seg" id="tr-pick"></span></span></div>
+  <div class="legend" id="tr-leg"></div>
+  <div id="tr-plot"></div>
+  <div class="cap">__CAP_TRUNC__</div>
+</div>
+<div class="bench">
+  <div class="controls"><span><span class="lbl">Model</span><span class="seg" id="tv-pick"></span></span>
+  <span><span class="lbl">Bond measure</span><span class="seg" id="tv-meas"></span></span></div>
+  <div class="scroll"><svg id="tv-svg" viewBox="0 0 1100 300" style="min-width:640px;width:100%"></svg></div>
+  <div class="cap">__CAP_TREEVIEW__</div>
+</div>
+
+<h2><span class="sec">§6</span>Where does the structure live?</h2>
+<div class="col">__WHERE__</div>
+<div class="bench">
+  <div class="three" id="pos-panels"></div>
+  <div class="cap">__CAP_POS__</div>
+</div>
+<div class="two">
+  <div class="bench"><div class="panel"><div class="ph">Patch importance (leaf ablation, ΔBrier)</div><div class="controls" style="margin:0.3rem 0"><span class="seg" id="hm-pick"></span></div><div id="hm"></div></div><div class="cap">__CAP_HEAT__</div></div>
+  <div class="bench"><div class="panel"><div class="ph">Byte embedding of the most recent leaf (gauge-invariant coordinates)</div><div class="controls" style="margin:0.3rem 0"><span class="seg" id="em-pick"></span></div><div id="emb"></div></div><div class="cap">__CAP_EMB__</div></div>
+</div>
+<div class="bench">
+  <div class="controls"><span><span class="lbl">Run</span><span class="seg" id="rt-pick"></span></span></div>
+  <div class="two" id="rt-panels"></div>
+  <div class="cap">__CAP_RANKTIME__</div>
+</div>
+
+<h2><span class="sec">§7</span>Inductive bias: order, topology, sharing</h2>
+<div class="col">__ABLATIONS__</div>
+<div class="bench"><div class="scroll" id="tab-abl">__TAB_ABL__</div><div class="cap">__CAP_ABL__</div></div>
+
+<h2><span class="sec">§8</span>Limitations and next steps</h2>
+<div class="col">__LIMITS__</div>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script id="report-data" type="application/json">__DATA__</script>
+__WEIGHTS__
+<script>
+__TTNJS__
+</script>
+<script>
+__REPORTJS__
+</script>

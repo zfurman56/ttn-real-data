@@ -1,0 +1,63 @@
+>> ex2_mps_chi64
+[ex2_mps_chi64] done: {'brier': 0.43503784876924584, 'acc': 0.68055, 'frac_zero_mass': 0.0, 'brier_clip': 0.44414793643224093, 'brier_unigram': 0.9268231829795773, 'skill': 0.530613976043765} params 138071 83 steps/s
+>> ex2_n8_chi32_160k
+[ex2_n8_chi32_160k] done: {'brier': 0.44105533540593034, 'acc': 0.68155, 'frac_zero_mass': 0.0, 'brier_clip': 0.4491661515582852, 'brier_unigram': 0.9257654531027504, 'skill': 0.523577668698145} params 273623 481 steps/s
+>> ex2_n8_chi32_B1024
+[ex2_n8_chi32_B1024] done: {'brier': 0.4406548940071374, 'acc': 0.6817, 'frac_zero_mass': 0.0, 'brier_clip': 0.44908948726966674, 'brier_unigram': 0.9257654531027504, 'skill': 0.5240102203746533} params 273623 126 steps/s
+>> ex2_n8_chi40
+[ex2_n8_chi40] done: {'brier': 0.4246480497465389, 'acc': 0.69245, 'frac_zero_mass': 0.0, 'brier_clip': 0.4340187733566773, 'brier_unigram': 0.9257654531027504, 'skill': 0.5413006087845369} params 503647 288 steps/s
+>> ex2_n16_recency
+[ex2_n16_recency] done: {'brier': 0.43551364695323647, 'acc': 0.68375, 'frac_zero_mass': 0.0, 'brier_clip': 0.4448404101954635, 'brier_unigram': 0.9268231829795773, 'skill': 0.5301006114746343} params 535767 199 steps/s
+>> ex2_n16_chain
+[ex2_n16_chain] done: {'brier': 0.4146264983600011, 'acc': 0.69635, 'frac_zero_mass': 0.0, 'brier_clip': 0.41915166456447334, 'brier_unigram': 0.9268231829795773, 'skill': 0.5526368934503255} params 535767 119 steps/s
+>> ex2_mps_chi128
+[ex2_mps_chi128] done: {'brier': 0.3721466285453093, 'acc': 0.7247, 'frac_zero_mass': 0.0, 'brier_clip': 0.3811951750698107, 'brier_unigram': 0.9268231829795773, 'skill': 0.5984707381305225} params 536023 33 steps/s
+>> ex2_mps_chi64_lr1e-3
+[ex2_mps_chi64_lr1e-3] done: {'brier': 0.43676109997308593, 'acc': 0.67805, 'frac_zero_mass': 0.0, 'brier_clip': 0.44610677863480813, 'brier_unigram': 0.9268231829795773, 'skill': 0.528754666484524} params 138071 80 steps/s
+>> ex2_n16_chi32_160k
+[ex2_n16_chi32_160k] done: {'brier': 0.42581431574016915, 'acc': 0.69065, 'frac_zero_mass': 0.0, 'brier_clip': 0.4348431740288047, 'brier_unigram': 0.9268231829795773, 'skill': 0.5405657480737056} params 535767 209 steps/s
+  order 2: 73 contexts, 1133 pairs
+  order 3: 1133 contexts, 7649 pairs
+  order 4: 7649 contexts, 30242 pairs
+  order 5: 30242 contexts, 91766 pairs
+  order 6: 91766 contexts, 200360 pairs
+  order 7: 200360 contexts, 339639 pairs
+  order 8: 339639 contexts, 508328 pairs
+K=1: val {'brier': 0.9266142382435913, 'acc': 0.19563, 'frac_zero_mass': 0.0, 'brier_clip': 0.9266142382435913, 'brier_unigram': 0.9266142975881158, 'skill': 6.404447305818906e-08}  params 73
+K=2: val {'brier': 0.8076793830358922, 'acc': 0.31958, 'frac_zero_mass': 0.0, 'brier_clip': 0.8076793830358922, 'brier_unigram': 0.9266142975881158, 'skill': 0.12835428382855663}  params 1206
+K=3: val {'brier': 0.6660488258742021, 'acc': 0.46726, 'frac_zero_mass': 0.0, 'brier_clip': 0.6660488258742021, 'brier_unigram': 0.9266142975881158, 'skill': 0.2812016525021678}  params 8855
+K=4: val {'brier': 0.5304589885075993, 'acc': 0.58638, 'frac_zero_mass': 0.0, 'brier_clip': 0.5304589885075993, 'brier_unigram': 0.9266142975881158, 'skill': 0.4275298903887724}  params 39097
+K=5: val {'brier': 0.45212075234578775, 'acc': 0.65198, 'frac_zero_mass': 0.0, 'brier_clip': 0.45212075234578775, 'brier_unigram': 0.9266142975881158, 'skill': 0.512072333091975}  params 130863
+K=6: val {'brier': 0.4097452909102403, 'acc': 0.68691, 'frac_zero_mass': 0.0, 'brier_clip': 0.4097452909102403, 'brier_unigram': 0.9266142975881158, 'skill': 0.5578038327524556}  params 331223
+K=7: val {'brier': 0.3850990801716868, 'acc': 0.70916, 'frac_zero_mass': 0.0, 'brier_clip': 0.3850990801716868, 'brier_unigram': 0.9266142975881158, 'skill': 0.5844019661966569}  params 670862
+K=8: val {'brier': 0.3737366096415855, 'acc': 0.72057, 'frac_zero_mass': 0.0, 'brier_clip': 0.3737366096415855, 'brier_unigram': 0.9266142975881158, 'skill': 0.5966643180292118}  params 1179190
+  order 2: 73 contexts, 1398 pairs
+  order 3: 1398 contexts, 9999 pairs
+  order 4: 9999 contexts, 42448 pairs
+  order 5: 42448 contexts, 142419 pairs
+  order 6: 142419 contexts, 359712 pairs
+  order 7: 359712 contexts, 685680 pairs
+  order 8: 685680 contexts, 1116739 pairs
+K=1: val {'brier': 0.9266140182693007, 'acc': 0.19563, 'frac_zero_mass': 0.0, 'brier_clip': 0.9266140182693007, 'brier_unigram': 0.9266142975881158, 'skill': 3.01440217120863e-07}  params 73
+K=2: val {'brier': 0.8076689136463459, 'acc': 0.31959, 'frac_zero_mass': 0.0, 'brier_clip': 0.8076689136463459, 'brier_unigram': 0.9266142975881158, 'skill': 0.1283655823694636}  params 1471
+K=3: val {'brier': 0.6658088959448203, 'acc': 0.46729, 'frac_zero_mass': 0.0, 'brier_clip': 0.6658088959448203, 'brier_unigram': 0.9266142975881158, 'skill': 0.28146058432526433}  params 11470
+K=4: val {'brier': 0.5292107053562399, 'acc': 0.58719, 'frac_zero_mass': 0.0, 'brier_clip': 0.5292107053562399, 'brier_unigram': 0.9266142975881158, 'skill': 0.42887703466941707}  params 53918
+K=5: val {'brier': 0.4482214361263709, 'acc': 0.65479, 'frac_zero_mass': 0.0, 'brier_clip': 0.4482214361263709, 'brier_unigram': 0.9266142975881158, 'skill': 0.5162804661086642}  params 196337
+K=6: val {'brier': 0.40201923150613067, 'acc': 0.69204, 'frac_zero_mass': 0.0, 'brier_clip': 0.40201923150613067, 'brier_unigram': 0.9266142975881158, 'skill': 0.5661417781351459}  params 556049
+K=7: val {'brier': 0.3723282294954813, 'acc': 0.71714, 'frac_zero_mass': 0.0, 'brier_clip': 0.3723282294954813, 'brier_unigram': 0.9266142975881158, 'skill': 0.5981842386151235}  params 1241729
+K=8: val {'brier': 0.3550588145405754, 'acc': 0.73159, 'frac_zero_mass': 0.0, 'brier_clip': 0.3550588145405754, 'brier_unigram': 0.9266142975881158, 'skill': 0.6168213511654655}  params 2358468
+  order 2: 73 contexts, 1711 pairs
+  order 3: 1711 contexts, 12862 pairs
+  order 4: 12862 contexts, 58498 pairs
+  order 5: 58498 contexts, 210380 pairs
+  order 6: 210380 contexts, 595850 pairs
+  order 7: 595850 contexts, 1278141 pairs
+  order 8: 1278141 contexts, 2276995 pairs
+K=1: val {'brier': 0.926614459952057, 'acc': 0.19563, 'frac_zero_mass': 0.0, 'brier_clip': 0.926614459952057, 'brier_unigram': 0.9266142975881158, 'skill': -1.7522278872306174e-07}  params 73
+K=2: val {'brier': 0.8076647269372546, 'acc': 0.31958, 'frac_zero_mass': 0.0, 'brier_clip': 0.8076647269372546, 'brier_unigram': 0.9266142975881158, 'skill': 0.1283701006562008}  params 1784
+K=3: val {'brier': 0.665689838823489, 'acc': 0.46728, 'frac_zero_mass': 0.0, 'brier_clip': 0.665689838823489, 'brier_unigram': 0.9266142975881158, 'skill': 0.2815890704943653}  params 14646
+K=4: val {'brier': 0.5287303434658909, 'acc': 0.58793, 'frac_zero_mass': 0.0, 'brier_clip': 0.5287303434658909, 'brier_unigram': 0.9266142975881158, 'skill': 0.4293954401069323}  params 73144
+K=5: val {'brier': 0.4467239736658488, 'acc': 0.65635, 'frac_zero_mass': 0.0, 'brier_clip': 0.4467239736658488, 'brier_unigram': 0.9266142975881158, 'skill': 0.5178965241216043}  params 283524
+K=6: val {'brier': 0.39886387686011193, 'acc': 0.69413, 'frac_zero_mass': 0.0, 'brier_clip': 0.39886387686011193, 'brier_unigram': 0.9266142975881158, 'skill': 0.5695470295479849}  params 879374
+K=7: val {'brier': 0.3664416297271762, 'acc': 0.72079, 'frac_zero_mass': 0.0, 'brier_clip': 0.3664416297271762, 'brier_unigram': 0.9266142975881158, 'skill': 0.6045370434268206}  params 2157515
+K=8: val {'brier': 0.34567271863661475, 'acc': 0.73747, 'frac_zero_mass': 0.0, 'brier_clip': 0.34567271863661475, 'brier_unigram': 0.9266142975881158, 'skill': 0.6269508040871308}  params 4434510

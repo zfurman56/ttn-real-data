@@ -1,0 +1,64 @@
+>> pilot_text_const_lr0.001
+[pilot_text_const_lr0.001] done: {'brier': 0.5085434882860298, 'acc': 0.62724, 'frac_zero_mass': 0.0, 'brier_clip': 0.5189546942925151, 'brier_unigram': 0.9266142975881158, 'skill': 0.4511810473789174} params 535767 183 steps/s
+>> pilot_text_const_lr0.003
+[pilot_text_const_lr0.003] done: {'brier': 0.4722601848053515, 'acc': 0.65389, 'frac_zero_mass': 0.0, 'brier_clip': 0.4817347839269694, 'brier_unigram': 0.9266142975881158, 'skill': 0.49033790430970314} params 535767 167 steps/s
+>> pilot_text_const_lr0.01
+[pilot_text_const_lr0.01] done: {'brier': 0.46572537807851483, 'acc': 0.65775, 'frac_zero_mass': 0.0, 'brier_clip': 0.4750364036423662, 'brier_unigram': 0.9266142975881158, 'skill': 0.49739025256705904} params 535767 199 steps/s
+>> pilot_text_copy1_lr0.001
+[pilot_text_copy1_lr0.001] done: {'brier': 0.5185171505370998, 'acc': 0.62103, 'frac_zero_mass': 0.0, 'brier_clip': 0.5289958324318742, 'brier_unigram': 0.9266142975881158, 'skill': 0.4404174942187402} params 535767 210 steps/s
+>> pilot_text_copy1_lr0.003
+[pilot_text_copy1_lr0.003] done: {'brier': 0.4752923174707746, 'acc': 0.65278, 'frac_zero_mass': 0.0, 'brier_clip': 0.4850348843343553, 'brier_unigram': 0.9266142975881158, 'skill': 0.48706563377241974} params 535767 217 steps/s
+>> pilot_text_copy1_lr0.01
+[pilot_text_copy1_lr0.01] done: {'brier': 0.46555113139674953, 'acc': 0.65856, 'frac_zero_mass': 0.0, 'brier_clip': 0.47461738256091524, 'brier_unigram': 0.9266142975881158, 'skill': 0.497578299181728} params 535767 218 steps/s
+>> pilot_text_copy03_lr0.001
+[pilot_text_copy03_lr0.001] done: {'brier': 0.47501957680207796, 'acc': 0.65438, 'frac_zero_mass': 0.0, 'brier_clip': 0.4851094757280617, 'brier_unigram': 0.9266142975881158, 'skill': 0.4873599748692564} params 535767 198 steps/s
+>> pilot_text_copy03_lr0.003
+[pilot_text_copy03_lr0.003] done: {'brier': 0.45644653968789184, 'acc': 0.66718, 'frac_zero_mass': 0.0, 'brier_clip': 0.46589331416917046, 'brier_unigram': 0.9266142975881158, 'skill': 0.5074039534291922} params 535767 219 steps/s
+>> pilot_text_copy03_lr0.01
+[pilot_text_copy03_lr0.01] done: {'brier': 0.46129017991153215, 'acc': 0.66147, 'frac_zero_mass': 0.0, 'brier_clip': 0.47057149895615774, 'brier_unigram': 0.9266142975881158, 'skill': 0.5021767081381927} params 535767 179 steps/s
+>> pilot_text_copy01_lr0.001
+[pilot_text_copy01_lr0.001] done: {'brier': 0.4664883811924871, 'acc': 0.66082, 'frac_zero_mass': 0.0, 'brier_clip': 0.4763693611102977, 'brier_unigram': 0.9266142975881158, 'skill': 0.49656682137680197} params 535767 208 steps/s
+>> pilot_text_copy01_lr0.003
+[pilot_text_copy01_lr0.003] done: {'brier': 0.4542981230019078, 'acc': 0.6684, 'frac_zero_mass': 0.0, 'brier_clip': 0.4636179679463306, 'brier_unigram': 0.9266142975881158, 'skill': 0.5097225197318881} params 535767 211 steps/s
+>> pilot_text_copy01_lr0.01
+[pilot_text_copy01_lr0.01] done: {'brier': 0.46985165836281206, 'acc': 0.65439, 'frac_zero_mass': 0.0, 'brier_clip': 0.4794341769564628, 'brier_unigram': 0.9266142975881158, 'skill': 0.4929371804581595} params 535767 206 steps/s
+>> pilot_img_plain_lr0.0001
+[pilot_img_plain_lr0.0001] done: {'brier': 0.17243414682895786, 'acc': 0.959, 'frac_zero_mass': 0.0, 'brier_clip': 0.1354104152843816, 'brier_unigram': 0.8998528740495869, 'skill': 0.8083751779855339} params 23312 229 steps/s
+>> pilot_img_plain_lr0.0003
+[pilot_img_plain_lr0.0003] done: {'brier': 0.12158843415272193, 'acc': 0.9752, 'frac_zero_mass': 0.0, 'brier_clip': 0.09200940569865058, 'brier_unigram': 0.8998528740495869, 'skill': 0.8648796512639446} params 23312 240 steps/s
+>> pilot_img_plain_lr0.001
+[pilot_img_plain_lr0.001] done: {'brier': 0.09294338691788966, 'acc': 0.98, 'frac_zero_mass': 0.0, 'brier_clip': 0.06861063726628139, 'brier_unigram': 0.8998528740495869, 'skill': 0.8967126853753118} params 23312 235 steps/s
+>> pilot_img_plain_lr0.003
+[pilot_img_plain_lr0.003] done: {'brier': 1.000000000148533, 'acc': 0.095, 'frac_zero_mass': 0.001, 'brier_clip': 1.1381912391133264, 'brier_unigram': 0.8998528740495869, 'skill': -0.11129277794963999} params 23312 243 steps/s
+>> pilot_img_const_lr0.0001
+[pilot_img_const_lr0.0001] done: {'brier': 0.1404519765611842, 'acc': 0.9598, 'frac_zero_mass': 0.0, 'brier_clip': 0.1295484483644051, 'brier_unigram': 0.8998528740495869, 'skill': 0.8439167328219874} params 23295 241 steps/s
+>> pilot_img_const_lr0.0003
+[pilot_img_const_lr0.0003] done: {'brier': 0.09800183622534145, 'acc': 0.973, 'frac_zero_mass': 0.0, 'brier_clip': 0.09162999686575694, 'brier_unigram': 0.8998528740495869, 'skill': 0.8910912671931512} params 23295 245 steps/s
+>> pilot_img_const_lr0.001
+[pilot_img_const_lr0.001] done: {'brier': 0.07519216739513336, 'acc': 0.9798, 'frac_zero_mass': 0.0, 'brier_clip': 0.07097129530302425, 'brier_unigram': 0.8998528740495869, 'skill': 0.9164394874278194} params 23295 244 steps/s
+>> pilot_img_const_lr0.003
+[pilot_img_const_lr0.003] done: {'brier': 0.9999999998260176, 'acc': 0.0928, 'frac_zero_mass': 0.0014, 'brier_clip': 1.1429078968526307, 'brier_unigram': 0.8998528740495869, 'skill': -0.11129277759123113} params 23295 235 steps/s
+>> pilot_img_copy03_lr0.0001
+[pilot_img_copy03_lr0.0001] done: {'brier': 0.10580993206304729, 'acc': 0.9676, 'frac_zero_mass': 0.0, 'brier_clip': 0.10055703226527976, 'brier_unigram': 0.8998528740495869, 'skill': 0.8824141866804589} params 23295 223 steps/s
+>> pilot_img_copy03_lr0.0003
+[pilot_img_copy03_lr0.0003] done: {'brier': 0.07461465208436786, 'acc': 0.9792, 'frac_zero_mass': 0.0, 'brier_clip': 0.07086273648954178, 'brier_unigram': 0.8998528740495869, 'skill': 0.9170812760217331} params 23295 223 steps/s
+>> pilot_img_copy03_lr0.001
+[pilot_img_copy03_lr0.001] done: {'brier': 0.05784785702509207, 'acc': 0.985, 'frac_zero_mass': 0.0, 'brier_clip': 0.05450853579919678, 'brier_unigram': 0.8998528740495869, 'skill': 0.9357140942777005} params 23295 236 steps/s
+>> pilot_img_copy03_lr0.003
+[pilot_img_copy03_lr0.003] done: {'brier': 0.045430615505330396, 'acc': 0.9896, 'frac_zero_mass': 0.0, 'brier_clip': 0.042111358358524295, 'brier_unigram': 0.8998528740495869, 'skill': 0.9495132850986183} params 23295 221 steps/s
+  order 2: 73 contexts, 2024 pairs
+  order 3: 2024 contexts, 16247 pairs
+  order 4: 16247 contexts, 78363 pairs
+  order 5: 78363 contexts, 296652 pairs
+  order 6: 296652 contexts, 909098 pairs
+  order 7: 909098 contexts, 2142287 pairs
+  order 8: 2142287 contexts, 4133854 pairs
+K=1: val {'brier': 0.9266142977254515, 'acc': 0.19563, 'frac_zero_mass': 0.0, 'brier_clip': 0.9266142977254515, 'brier_unigram': 0.9266142975881158, 'skill': -1.4821233129680422e-10}  params 73
+K=2: val {'brier': 0.8076577594115738, 'acc': 0.31958, 'frac_zero_mass': 0.0, 'brier_clip': 0.8076577594115738, 'brier_unigram': 0.9266142975881158, 'skill': 0.1283776199937492}  params 2097
+K=3: val {'brier': 0.6656383575781019, 'acc': 0.46731, 'frac_zero_mass': 0.0, 'brier_clip': 0.6656383575781019, 'brier_unigram': 0.9266142975881158, 'skill': 0.2816446289349389}  params 18344
+K=4: val {'brier': 0.5285544070001696, 'acc': 0.5877, 'frac_zero_mass': 0.0, 'brier_clip': 0.5285544070001696, 'brier_unigram': 0.9266142975881158, 'skill': 0.4295853103325258}  params 96707
+K=5: val {'brier': 0.44617763424270235, 'acc': 0.65688, 'frac_zero_mass': 0.0, 'brier_clip': 0.44617763424270235, 'brier_unigram': 0.9266142975881158, 'skill': 0.5184861323594314}  params 393359
+K=6: val {'brier': 0.39765726915096716, 'acc': 0.69473, 'frac_zero_mass': 0.0, 'brier_clip': 0.39765726915096716, 'brier_unigram': 0.9266142975881158, 'skill': 0.5708491977880881}  params 1302457
+K=7: val {'brier': 0.36383205748851166, 'acc': 0.72209, 'frac_zero_mass': 0.0, 'brier_clip': 0.36383205748851166, 'brier_unigram': 0.9266142975881158, 'skill': 0.6073532877319829}  params 3444744
+K=8: val {'brier': 0.3410966444156419, 'acc': 0.74007, 'frac_zero_mass': 0.0, 'brier_clip': 0.3410966444156419, 'brier_unigram': 0.9266142975881158, 'skill': 0.6318892927688659}  params 7578598
+best K 8

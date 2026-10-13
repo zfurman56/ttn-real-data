@@ -1,0 +1,20 @@
+>> bake_T1_n3_chi16
+[bake_T1_n3_chi16] done: {'brier': 0.6086728520801244, 'acc': 0.54043, 'frac_zero_mass': 0.0, 'brier_clip': 0.6100419648579233, 'brier_unigram': 0.9259212594492741, 'skill': 0.34263000674360244} params 23879 2948 steps/s
+>> bake_T3_n3_chi16
+[bake_T3_n3_chi16] done: {'frac_zero_mass': 2e-05, 'brier_clip': 0.7627645920403114, 'acc': 0.37514, 'brier': 0.7627645920403114, 'ise_minus_const': -0.0008056288352236152, 'ise_rel': 0.2491878973501046, 'frac_neg_q_data': 0.03695, 'brier_unigram': 0.9259212594492741, 'skill': 0.1762100888643664} params 9543 3457 steps/s
+>> bake_T1_n3_chi32
+[bake_T1_n3_chi32] done: {'brier': 0.5483768334823838, 'acc': 0.57948, 'frac_zero_mass': 0.0, 'brier_clip': 0.5489197124977652, 'brier_unigram': 0.9259212594492741, 'skill': 0.40775003502074125} params 109783 1051 steps/s
+>> bake_T3_n3_chi32
+[bake_T3_n3_chi32] done: {'frac_zero_mass': 0.0, 'brier_clip': 0.6637130731662444, 'acc': 0.469, 'brier': 0.6637130731662444, 'ise_minus_const': -0.0009662891970947385, 'ise_rel': 0.0994592148167025, 'frac_neg_q_data': 0.01815, 'brier_unigram': 0.9259212594492741, 'skill': 0.2831862683863503} params 68823 788 steps/s
+>> bake_T1_n7_chi16
+[bake_T1_n7_chi16] done: {'brier': 0.5560288654231378, 'acc': 0.5874, 'frac_zero_mass': 0.0, 'brier_clip': 0.5628790038557346, 'brier_unigram': 0.9272433007555742, 'skill': 0.40034199765039913} params 40263 1422 steps/s
+>> bake_T3_n7_chi16
+[bake_T3_n7_chi16] done: {'frac_zero_mass': 0.02845, 'brier_clip': 1.0075226517300435, 'acc': 0.16043, 'brier': 1.0075226517300435, 'ise_minus_const': -7.30143483451684e-07, 'ise_rel': 0.9893962979695825, 'frac_neg_q_data': 0.30971, 'brier_unigram': 0.9272433007555742, 'skill': -0.08657851818293305} params 25927 1254 steps/s
+>> bake_T1_n7_chi32
+[bake_T1_n7_chi32] done: {'brier': 0.45231126980489017, 'acc': 0.66742, 'frac_zero_mass': 0.0, 'brier_clip': 0.46149371696069685, 'brier_unigram': 0.9272433007555742, 'skill': 0.5121978563379002} params 240855 427 steps/s
+>> bake_T3_n7_chi32
+[bake_T3_n7_chi32] done: {'frac_zero_mass': 0.00872, 'brier_clip': 0.9592403885387581, 'acc': 0.18482, 'brier': 0.9592403885387581, 'ise_minus_const': -2.9680240903884325e-11, 'ise_rel': 0.9999995689608442, 'frac_neg_q_data': 0.05657, 'brier_unigram': 0.9272433007555742, 'skill': -0.03450775838133402} params 199895 274 steps/s
+>> bake_T3_n7_chi16_warm_lr0.0003
+[bake_T3_n7_chi16_warm_lr0.0003] done: {'frac_zero_mass': 0.00438, 'brier_clip': 0.9430652495688049, 'acc': 0.22744, 'brier': 0.9430652495688049, 'ise_minus_const': -3.2761713555373717e-06, 'ise_rel': 0.9524209341834025, 'frac_neg_q_data': 0.32683, 'brier_unigram': 0.9272433007555742, 'skill': -0.01706342747403844} params 25927 994 steps/s
+>> bake_T3_n7_chi16_warm_lr0.001
+[bake_T3_n7_chi16_warm_lr0.001] done: {'frac_zero_mass': 0.00443, 'brier_clip': 0.9858795690096726, 'acc': 0.20438, 'brier': 0.9858795690096726, 'ise_minus_const': -3.6903456930303946e-06, 'ise_rel': 0.9464059777221603, 'frac_neg_q_data': 0.36467, 'brier_unigram': 0.9272433007555742, 'skill': -0.06323719805397143} params 25927 977 steps/s

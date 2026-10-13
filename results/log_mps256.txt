@@ -1,0 +1,2 @@
+>> ex2_mps_chi256
+[ex2_mps_chi256] done: {'brier': 0.33521366469153013, 'acc': 0.75281, 'frac_zero_mass': 0.0, 'brier_clip': 0.34172810003821585, 'brier_unigram': 0.9266142975881158, 'skill': 0.6382381908372687} params 2118359 8 steps/s
