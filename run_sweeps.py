@@ -265,17 +265,24 @@ def g_ce_img_short():
 
 GROUPS = {k[2:]: v for k, v in globals().items() if k.startswith("g_")}
 
+def run_one(cfg):
+    r = subprocess.run([PY, os.path.join(HERE, "train.py"), json.dumps(cfg)], cwd=HERE,
+                       env={"JAX_PLATFORMS": "cpu", **os.environ}, capture_output=True, text=True)
+    out = (r.stdout + r.stderr).strip().splitlines()
+    print("\n".join(out[-1:] if r.returncode == 0 else [f"[{cfg['name']}] FAILED"] + out[-15:]), flush=True)
+
+
 if __name__ == "__main__":
-    group = sys.argv[1]
-    cfgs = GROUPS[group]()
-    for cfg in cfgs:
-        res = os.path.join(RESULTS, cfg["name"], "result.json")
-        if os.path.exists(res):
-            continue
+    # python run_sweeps.py <group>[,<group>...] [--workers N] [--dry]
+    from concurrent.futures import ThreadPoolExecutor
+    workers = int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 1
+    todo = []
+    for group in sys.argv[1].split(","):
+        for cfg in GROUPS[group]():
+            if not os.path.exists(os.path.join(RESULTS, cfg["name"], "result.json")) and cfg not in todo:
+                todo.append(cfg)
+    for cfg in todo:
         print(">>", cfg["name"], flush=True)
-        if "--dry" in sys.argv:
-            continue
-        r = subprocess.run([PY, os.path.join(HERE, "train.py"), json.dumps(cfg)], cwd=HERE,
-                           env={"JAX_PLATFORMS": "cpu", **os.environ}, capture_output=True, text=True)
-        tail = (r.stdout + r.stderr).strip().splitlines()[-1:] if r.returncode == 0 else (r.stdout + r.stderr).strip().splitlines()[-15:]
-        print("\n".join(tail), flush=True)
+    if "--dry" not in sys.argv:
+        with ThreadPoolExecutor(workers) as ex:
+            list(ex.map(run_one, todo))
