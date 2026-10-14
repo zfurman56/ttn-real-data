@@ -1,0 +1,332 @@
+Tree Networks on Real Data 
+ Tree tensor networks · natural data · experiment report
+ What do tree tensor networks learn from real data?
+ We train tree tensor networks (networks with no nonlinearities, built from multilinear nodes) to predict the next byte of TinyStories and to classify MNIST and Fashion-MNIST. We compare them with n-grams, MLPs, transformers and CNNs, look at how much of their width they use and where the structure lives, and place the results in the literature. The trained models run live in this page.
+ 244 training runs (plus n-gram baselines), JAX float32. Most ran on an Apple M4 laptop CPU; the last ~60 ran on one NVIDIA A10. Batch 256, Adam with warmup and cosine decay, fixed step budgets (usually 40k steps for text, 20k for images). All numbers are on held-out test data unless marked val; choices were made on validation splits.
+ Independent summary by Gemini 3.1 Pro
+ Text modeling success: A recurrent-shaped tensor network (shared-core chain) effectively models text. At 536k parameters, it achieves 1.10 bits/byte on TinyStories, beating small MLPs (1.22) and 2-layer transformers (1.19) trained on the same budget.
+ Loss function matters: For text, training with softmax log-loss is critical, dramatically outperforming squared loss on raw outputs (1.10 vs 1.51 bits/byte).
+ Full capacity usage: Unlike images, text networks need their entire width. Compressing a 128-dimension text model to 96 directions sharply degrades the loss from 1.10 to 1.33 bits/byte.
+ Image limitations: Tensor networks fall short of CNNs on images, hitting 98.8% on MNIST and 89.7% on Fashion-MNIST. They saturate at small widths and quickly overfit.
+ Main caveat: The models were only evaluated on simple datasets (TinyStories, MNIST) and very short context windows (e.g., 16 bytes). They beat small neural baselines locally but do not rival general, large-scale transformers.
+ Gemini read the finished report text (not the code or raw data) and wrote this unedited summary.
+ §0 Short answer
+ A tensor network can model natural text well, if it is shaped like a recurrent model. The best model is a shared-core chain : one small tensor applied byte by byte, left to right, with a prediction after every byte (a uniform matrix product state; equivalently a linear second-order RNN). At χ=256 it reaches 1.03 bits per byte on TinyStories with a 16-byte context, against 1.17 for the best byte 8-gram built from all 147M training bytes. At about half a million parameters (χ=128, 1.10 bits/byte, three seeds within 0.002) it also beats the small MLPs (1.22) and two-layer transformers (1.19) we trained under the same budget; a larger 4-layer, width-256 transformer (3.2M params) roughly ties the χ=256 chain at 1.04. The architecture is not new (it is essentially the tensor-train language model of Su et al. 2024); the evidence at this scale is.
+ Plain trees behave like smoothed n-grams. Balanced or chain-shaped trees with a separate tensor at every node plateau around 1.19 bits/byte even with 4M parameters. What made the difference, in order: sharing one tensor across positions with a prediction at every position, a wider bond (χ keeps paying up to 256), and training with log-loss. Putting the most recent byte next to the output helped under squared loss but not under log-loss. Extra bias channels, one-hot inputs, longer contexts, more data, bigger batches and exact least-squares fitting (instead of SGD) all did nothing for the trees. Longer context does help the shared chain.
+ For text, the output parametrisation matters more than the loss. The same χ=128 chain trained with squared loss on its raw outputs scores Brier 0.372 (1.51 bits/byte); with log-loss, Brier 0.323 (1.10 bits/byte), better even on the squared-error score. Squared loss on softmax outputs closes the gap on Brier (0.325) and accuracy, so the problem is not the squared loss: a multilinear model is a far better model of log-probabilities than of probabilities. For images the picture flips: log-loss gives the same accuracy as squared loss but badly overconfident classifiers.
+ On images, tree tensor networks are respectable but not competitive with a CNN. A weight-shared tree over 4×4 patches gets 98.8% on MNIST and 89.7% on Fashion-MNIST (MLP 98.6% / 90.4%, small CNN 99.2% / 92.6%), in line with the published tensor-network range. Accuracy stops improving around χ=16, the models memorise the training set, and sharing weights across the tree costs nothing.
+ Structure: text models use their whole width; image models about half to three quarters. Truncating every bond of the χ=128 chain to its 96 most important directions raises the loss from 1.10 to 1.33 bits/byte, and its states spread over about three quarters of their dimensions; the chain model's need for width is real, not wasted capacity. Inside text trees, the summary of the oldest bytes can be squeezed into a few directions but the most recent bytes cannot. Image trees can be cut to 16–24 of their 32 directions with little loss (Fashion-MNIST even improves). During training, effective rank first collapses and then grows step by step, as theory for gradient descent on tensor factorisations predicts.
+ §1 Try the trained models
+ These run the trained networks in your browser: a plain JavaScript contraction of the exported weights, checked against the JAX outputs when the page loads. The text model predicts one byte at a time from the previous 16 bytes; the default is the χ=128 shared-core chain. Log-loss models turn outputs into probabilities with a softmax; the squared-loss image models clip negative outputs to zero and renormalise.
+ Model 
+ Temperature 0.80 
+ Top-k all 5 10 20 
+ Once upon a time, there was a little 
+ Write 300 bytes 
+ Add one byte 
+ Reset to prompt 
+ Next byte after the current text
+ Which context bytes the prediction uses
+ Each cell is one context byte (oldest left, most recent right). Darker means that replacing this byte's leaf state with its average lowers the probability of the top prediction more.
+ Dataset 
+ Clear 
+ Random test image 
+ Upload an image 
+ Draw with mouse or finger.
+ What the model sees (28×28, with patch influence)
+ Class probabilities
+ Samples and mistakes
+ Text samples 
+ Samples at temperature 1, no top-k, so they show the model's actual distribution. All models see only the last 16 bytes, which is why none of them keeps a story coherent for more than a sentence or two.
+ Most confident test errors 
+ The test images the squared-loss tree gets wrong with the highest score for the wrong class.
+ §2 Setup
+ What a tree tensor network is, in ML terms. Each input position gets a feature vector: for text a learned byte embedding
+with a constant 1 prepended, [1, e(x)]; for images a learned linear map of a 4×4 patch, again with a constant channel. A binary tree
+then merges pairs of vectors with learned order-3 tensors, h′ k = Σ ij W ijk 
+h L,i h R,j , until the root produces the outputs. There is no nonlinearity anywhere: the output is a
+polynomial in the input features, multilinear in each position, and the tree plus the bond dimension χ (the width of each h) restricts
+which products of positions it can express. The constant channels let it include all lower-order terms, so a small model starts out
+close to a sum of per-position tables. Contraction runs in the log domain (each state normalised, log-norms carried along), which is the
+same function without float32 overflow.
+ Text models. Balanced tree : 16 byte positions merged pairwise in four levels. Chain tree : a caterpillar with the
+oldest byte at the bottom and the most recent byte merged last, next to the output. Shared-core chain : one tensor A of shape
+χ×d×χ applied left to right, h t = A(h t−1 , x t ), with a linear readout after every byte; it is trained on
+the prediction at every position of the window (like a causal language model) and evaluated on the last. This is a uniform matrix
+product state, a linear second-order RNN, and a weighted finite automaton with a linear readout, which are all the same model.
+ Image models. 64 patches ordered along a Z-curve, so subtrees cover squares of the image; one tensor per tree level, shared
+across that level (unshared variants as a check).
+ Losses and metrics. We trained everything with squared loss on raw outputs first (½‖f(x) − onehot(y)‖², whose minimiser is the
+conditional probability), then repeated the main runs with softmax log-loss. For text we report bits per byte (lower is better;
+squared-loss outputs are clipped at zero, renormalised and mixed with 0.1% uniform so the log is finite), the Brier score
+(mean ‖p − onehot‖², 0.927 for always predicting byte frequencies) and next-byte accuracy. For images: test accuracy, plus held-out
+log-loss after temperature scaling.
+ Data. TinyStories V2: the first 150 MB of the training file (147M bytes; 73 symbols after mapping rare bytes to UNK and adding
+an end-of-story symbol) and the official validation file, split by story into val and test. No test story appears verbatim in our
+training bytes and only 2.4% of 64-byte test windows do. MNIST and Fashion-MNIST: 55k train, 5k val, 10k test.
+ Baselines (same optimiser and budget): byte n-grams with interpolated Witten–Bell smoothing; linear, MLP and causal transformer
+models for text; linear, MLP and a two-layer CNN for images. Each at several sizes, learning rate picked on validation.
+ §3 Small-scale exploration: what helps and what doesn't
+ Before scaling up we tried a range of set-ups on small runs. Three findings shaped everything after.
+ Initialisation decides whether text trees learn at all. Without the constant channel, deep multilinear trees barely move. With it,
+starting every node near a "copy" map (pass the constant through, plus small noise) makes training stable at high learning rates. Over a full
+run the exact initialisation matters little.
+ Predicting conditionals beats modelling the joint. The joint least-squares density formulation (the network outputs a score
+q(x 1 …x n ) for a whole string, trained to minimise ∫q² − 2E[q]) works on 4-byte windows (integrated squared error
+0.099 of ‖p‖²) but fails on 8-byte windows (≈0.95
+even when warm-started). This is expected in hindsight: the loss weights each string by its probability, so for high-entropy data almost
+all of the signal goes to a few very common strings. That is the usual reason density models are trained by likelihood instead.
+ Most ways of adding capacity to a tree did nothing. We tried constant channels on internal bonds, one-hot leaves, wider low levels,
+4× longer training, 4× bigger batches, shorter and longer contexts, and an exact alternating-least-squares fit (which matched SGD, so
+SGD was not the bottleneck). The changes that worked were structural: the most recent byte next to the root (under squared loss),
+sharing one core across positions with a prediction at every position, and more width. Then, when we switched to log-loss, every text model improved
+substantially.
+ | | Configuration | params | val Brier | val acc 
+ | Initialisation (balanced tree χ=32, 16 bytes, 10k steps; squared loss) 
+ | constant channel, random cores | – | 0.466 | 65.8% 
+ | copy init, noise ×1 | – | 0.466 | 65.9% 
+ | copy init, noise ×0.1 | – | 0.454 | 66.8% 
+ | Joint density vs conditional (χ=16/32, 20k steps; squared loss) 
+ | 4-byte window, χ=16: conditional | – | 0.609 | 54.0% 
+ | 4-byte window, χ=16: joint density | – | 0.763 | 37.5% 
+ | 4-byte window, χ=32: conditional | – | 0.548 | 57.9% 
+ | 4-byte window, χ=32: joint density | – | 0.664 | 46.9% 
+ | 8-byte window, χ=16: conditional | – | 0.556 | 58.7% 
+ | 8-byte window, χ=16: joint density | – | 1.008 | 16.0% 
+ | 8-byte window, χ=32: conditional | – | 0.452 | 66.7% 
+ | 8-byte window, χ=32: joint density | – | 0.959 | 18.5% 
+ | Extra capacity for 8-byte trees (10k steps; squared loss) 
+ | embedding leaves (reference) | 274k | 0.463 | 66.3% 
+ | + constant channel on internal bonds | 267k | 0.465 | 66.2% 
+ | one-hot leaves | 841k | 0.458 | 66.6% 
+ | one-hot + internal constants | 817k | 0.458 | 66.6% 
+ | one-hot + internal constants, wider (48) | 1.4M | 0.425 | 69.0% 
+ | Training budget and fitting method (8- and 4-byte trees; squared loss) 
+ | 8 bytes χ=32, 10k steps | 274k | 0.463 | 66.3% 
+ | 8 bytes χ=32, 160k steps | 274k | 0.441 | 68.2% 
+ | 8 bytes χ=32, batch 1024 | 274k | 0.441 | 68.2% 
+ | 8 bytes χ=40 | 504k | 0.425 | 69.2% 
+ | 4 bytes one-hot χ=32, SGD (10M bytes) | 425k | 0.504 | 62.5% 
+ | 4 bytes one-hot χ=32, exact ALS (same data) | – | 0.520 | 61.9% 
+ Validation Brier score (lower is better; always predicting byte frequencies scores 0.927). Best learning rate per row.
+ §4 How good are they?
+ Text. The chart compares every model family at its best learning rate. Toggle the loss to see the squared-loss version of
+the same comparison. Under log-loss the shared-core chain improves steadily with width (χ=32 → 256: 1.50, 1.24,
+1.10, 1.03 bits/byte), crossing the 8-gram between χ=64 and χ=128. Trees with a separate tensor per node do
+better at matched width (the χ=64 chain tree, 1.20, beats the χ=64 shared chain) but cost 30× the parameters and stop improving. Balanced and chain-shaped trees end up close to each other
+(1.19 and 1.20 at χ=64), both near the 8-gram.
+ How strong is the transformer baseline? Not very: our main transformer has 2 layers and width 128, and it was still improving at 40k steps. Training it 4× longer gives 1.14 bits/byte; a 4-layer, width-256 model (3.2M params) gives 1.04. So the fair statement is that the chain matches or beats the small neural baselines we trained at this context length and budget, not that it rivals transformers in general.
+ Context length. With 8, 16, 32 and 64 bytes of context the χ=128 chain scores 1.22, 1.10, 1.03, 0.99 bits/byte, and the two-layer transformer 1.32, 1.19, 1.10, 1.05. The chain stays ahead of the same-size transformer at every length we tried, but the gap narrows as the context grows, as expected for a recurrence whose memory decays exponentially (Shen 2019).
+ Images. The best tensor-network variants sit between the MLP and the CNN on MNIST, and slightly below the MLP on Fashion-MNIST.
+Accuracy saturates at χ≈16; unshared trees with 10× the parameters do no better.
+ Loss 
+ Metric 
+ x-axis 
+ Test set (100k byte positions). n-gram "parameters" are stored counts. FLOPs per prediction count multiply-adds of one forward pass for the last position. "Targets seen" counts every trained prediction: the chain and the transformer train on all 16 positions of a window, the trees on one.
+ Dataset 
+ Test error (10k images), log scale. Dashed hollow: the same log-loss trees trained for 4k instead of 20k steps.
+ | | Text model (16-byte context) | params | bits/byte | Brier | accuracy 
+ | Tensor networks, log-loss 
+ | Shared-core chain χ=32 | 37k | 1.50 | 0.418 | 68.0% 
+ | Shared-core chain χ=64 | 138k | 1.24 | 0.358 | 72.7% 
+ | Shared-core chain χ=128 | 536k | 1.10 | 0.323 | 75.6% 
+ | Shared-core chain χ=256 | 2.1M | 1.03 | 0.303 | 77.1% 
+ | Chain tree χ=16 | 77k | 1.56 | 0.428 | 67.4% 
+ | Chain tree χ=32 | 536k | 1.27 | 0.361 | 72.6% 
+ | Chain tree χ=64 | 4.0M | 1.20 | 0.345 | 73.8% 
+ | Balanced tree χ=16 | 77k | 1.62 | 0.437 | 66.8% 
+ | Balanced tree χ=32 | 536k | 1.27 | 0.361 | 72.7% 
+ | Balanced tree χ=64 | 4.0M | 1.19 | 0.342 | 74.0% 
+ | Tensor networks, other losses 
+ | Shared-core chain χ=128, squared loss on raw outputs | 536k | 1.51 | 0.372 | 72.8% 
+ | Shared-core chain χ=256, squared loss on raw outputs | 2.1M | – | 0.336 | 75.2% 
+ | Shared-core chain χ=128, squared loss on softmax outputs | 536k | 1.22 | 0.325 | 75.6% 
+ | Baselines 
+ | 4-gram, all 147M bytes | 97k | 1.81 | 0.529 | 58.8% 
+ | 5-gram, all 147M bytes | 393k | 1.51 | 0.447 | 65.6% 
+ | 6-gram, all 147M bytes | 1.3M | 1.35 | 0.399 | 69.5% 
+ | 7-gram, all 147M bytes | 3.4M | 1.24 | 0.365 | 72.2% 
+ | 8-gram, all 147M bytes | 7.6M | 1.17 | 0.342 | 74.0% 
+ | 8-gram, first 10M bytes (≈ data seen by the chain) | 2.4M | 1.29 | 0.357 | 73.2% 
+ | MLP, hidden 1024 | 638k | 1.29 | 0.366 | 72.3% 
+ | MLP, hidden 4096 | 2.4M | 1.22 | 0.349 | 73.7% 
+ | Transformer, 2 layers, width 64 | 110k | 1.34 | 0.383 | 70.8% 
+ | Transformer, 2 layers, width 128 | 417k | 1.19 | 0.345 | 73.7% 
+ | Transformer, 2 layers, width 128, 160k steps | 417k | 1.14 | 0.334 | 74.7% 
+ | Transformer, 4 layers, width 256 | 3.2M | 1.04 | 0.307 | 76.7% 
+ | | Image model | params | test accuracy | test bits/image (temp.-scaled) 
+ | MNIST 
+ | Shared tree χ=16, squared loss | 23k | 98.71% | – 
+ | Shared tree χ=32, squared loss | 175k | 98.75% | – 
+ | Shared tree χ=8, log-loss | 3k | 97.75% | 0.14 
+ | Shared tree χ=16, log-loss | 23k | 98.60% | 0.07 
+ | Shared tree χ=32, log-loss | 175k | 98.58% | 0.08 
+ | Shared tree χ=64, log-loss | 1.4M | 98.72% | 0.08 
+ | Shared tree χ=16, log-loss, 4k steps | 23k | 98.44% | 0.08 
+ | Shared tree χ=32, log-loss, 4k steps | 175k | 98.74% | 0.07 
+ | Unshared tree χ=32, log-loss | 2.1M | 98.56% | 0.08 
+ | Linear | 10k | 92.80% | 0.38 
+ | MLP, hidden 2048 | 2.1M | 98.57% | 0.07 
+ | CNN, 32/64 channels | 1.1M | 99.25% | 0.03 
+ | Fashion-MNIST 
+ | Shared tree χ=16, squared loss | 23k | 89.68% | – 
+ | Shared tree χ=32, squared loss | 175k | 89.32% | – 
+ | Shared tree χ=8, log-loss | 3k | 88.08% | 0.48 
+ | Shared tree χ=16, log-loss | 23k | 85.70% | 0.84 
+ | Shared tree χ=32, log-loss | 175k | 88.78% | 0.59 
+ | Shared tree χ=64, log-loss | 1.4M | 89.00% | 0.60 
+ | Shared tree χ=16, log-loss, 4k steps | 23k | 88.14% | 0.50 
+ | Shared tree χ=32, log-loss, 4k steps | 175k | 88.31% | 0.56 
+ | Unshared tree χ=32, log-loss | 2.1M | 88.76% | 0.59 
+ | Linear | 10k | 84.68% | 0.63 
+ | MLP, hidden 2048 | 2.1M | 90.41% | 0.42 
+ | CNN, 32/64 channels | 1.1M | 92.56% | 0.32 
+ Image log-loss is after fitting one temperature per model on validation; without it the long-trained log-loss trees score 5–17 bits per image on Fashion-MNIST because of a few wildly overconfident mistakes.
+ §5 How much of their width do they use?
+ How we measure it. For every bond (an edge of the tree, or the state between two bytes in the chain) we ask how many
+directions of the χ-dimensional state the model actually needs. The test: project the state onto its k most important directions at
+every bond at once and measure held-out loss. The directions come from the singular values of G 1/2 E 1/2 , where G is
+the second moment of the state and E that of the derivative of the output with respect to the state. This is balanced truncation from
+control theory (Moore 1981), also used for weighted automata (Balle et al.); it does not depend on the arbitrary choice of basis inside
+the network. The spectra themselves treat the two sides of a bond as independent, so we use them only to choose directions and judge
+the result by the truncated model's real loss.
+ The shared chain uses nearly all of its width. Cutting every state of the χ=128 chain to 96 directions costs 0.23 bits/byte, and cutting to 64 costs 0.66, leaving it far worse than a model trained at χ=64 from the start (1.24). The same pattern holds at every width: each chain needs nearly all of its χ. Its states also spread out: after a few bytes they occupy about 94 of 128 dimensions (PCA effective rank). So the information is distributed across the whole state rather than packed into a few important directions, and that is why width keeps paying.
+ Text trees need width at every level. In the balanced χ=32 tree, truncating any single level to 16 of 32 directions costs at least 0.37 bits/byte, and the leaf bonds (the byte embeddings) are the most sensitive (0.61 bits). There is no cheap level to compress.
+ But old context compresses well. The chain tree makes the age of the information explicit: the bond at height h carries a summary of the oldest h+1 bytes. Cutting any one of the bonds that summarise the 9 oldest bytes to just 4 directions costs at most 0.09 bits/byte; cutting the bond just below the root, which carries 15 of the 16 bytes including all the recent ones, costs 1.74. What the model needs from distant bytes is low-dimensional; what it needs from recent bytes is not.
+ Image trees need about half to three quarters of their width. Cutting every bond of the χ=32 MNIST tree to 16 directions moves val Brier from 0.032 to 0.048 (8 directions: 0.138). For Fashion-MNIST, cutting to 16 even improves it (0.220 → 0.193): the model has overfitted and truncation acts as a regulariser. Unlike text, the leaf bonds need the fewest directions (a patch is described by a few numbers) and the effective rank grows toward the root. This matches the literature's finding that these datasets have little long-range correlation, and our finding that accuracy saturates at χ≈16.
+ Over training, rank first collapses and then grows. From the copy initialisation the effective rank of every bond drops to about 1.5 within 50 steps (the model first learns one dominant direction) and then grows steadily; from a random initialisation it stays at its random value for about 150 steps, collapses, and then grows. This step-by-step growth is what theory predicts for gradient descent on tree tensor factorisations (Razin, Maman & Cohen 2022), though that theory assumes small initialisation. We saved few intermediate checkpoints, so the middle of training is coarsely sampled.
+ Model 
+ Held-out loss after projecting bonds onto their top-k directions (black: all bonds; coloured: only the bonds at one height of the tree). Hollow circles: separately trained models whose bond dimension equals k.
+ Model 
+ Bond measure 
+ Each edge's colour and width show its centred effective rank, exp(entropy) of the normalised squared spectrum after removing the mean state. Hover an edge for numbers. The red dot is the output.
+ §6 Where does the structure live?
+ Which context bytes matter? We replace one context byte's leaf state with its average and measure the extra bits. For the
+χ=128 chain the cost falls steeply with distance: 3.27 bits for the last byte, 2.36 for the one before, 0.68
+four back, 0.134 eight back and 0.003 sixteen back. For comparison, the data's mutual information between a byte and the byte
+k positions earlier is 1.12, 0.65, 0.18,
+0.043 and 0.013 bits at the same distances. The two are not the same quantity
+(one is conditional on the rest of the context, the other is not), but the model's reliance falls about as fast as the data's dependence out to
+roughly 12 bytes, and faster beyond: at 16 bytes back the model uses less than a quarter of what the marginal dependence would allow. That is
+the signature of a recurrence whose memory decays exponentially while the data's correlations decay as a power law.
+ Images. The patches that matter are central and follow the strokes and outlines; borders do not matter.
+ Left: extra bits per byte when one context byte is replaced by its average leaf state (log scale). Middle: plug-in mutual information between bytes k apart in the training text. Right: how many directions each state occupies: PCA effective rank of the chain's state after each byte, and the centred effective rank of the balanced tree's leaf bonds.
+ Patch importance (replace one patch by its average, ΔBrier)
+ Increase in val Brier when one 4×4 patch is replaced by its average (squared-loss χ=32 trees).
+ Byte embedding of the most recent leaf (gauge-invariant coordinates)
+ Each symbol's leaf state for the most recent byte, projected on the top two basis-free directions of that bond (balanced-truncation coordinates). Colours mark character classes the model was never told about.
+ Run 
+ Checkpoints at steps 0, 50, 100, 150, 250 and the end of training (step 0 plotted at 10). Right panel: val Brier score (computed from softmax probabilities for log-loss runs).
+ §7 Inductive bias: order, topology, sharing
+ Under log-loss, tree shape barely matters for text at χ=32: balanced, recency and chain trees all score 1.27 bits/byte (under squared
+loss the chain had been best). Randomly permuting the byte positions costs a little. For images, a raster-order tree is as good as the 2-D
+Z-order tree; only a random patch order hurts, and only on MNIST. Sharing one tensor per level is free for the image tree but costs a lot in
+the text tree, because text trees need different tensors at different positions unless the model is turned into a recurrence that predicts
+at every step.
+ | | Variant | params | bits/byte | accuracy 
+ | Text, log-loss, χ=32 (bits/byte) 
+ | Balanced tree, natural order (reference) | 536k | 1.27 | 72.7% 
+ | Balanced tree, fixed random byte order | 536k | 1.31 | 71.9% 
+ | Recency tree (blocks of 1, 1, 2, 4, 8 bytes back) | 536k | 1.27 | 72.7% 
+ | Chain tree (most recent byte at the root) | 536k | 1.27 | 72.6% 
+ | Balanced tree, one tensor per level | 175k | 1.39 | 70.6% 
+ | Balanced tree, random init instead of copy init | 536k | 1.29 | 72.2% 
+ | Images, log-loss, χ=16 (test accuracy) 
+ | MNIST: 2-D Z-order tree | 23k | – | 98.60% 
+ | MNIST: raster-order tree | 23k | – | 98.57% 
+ | MNIST: random patch order | 23k | – | 97.46% 
+ | Fashion: 2-D Z-order tree | 23k | – | 85.70% 
+ | Fashion: raster-order tree | 23k | – | 85.92% 
+ | Fashion: random patch order | 23k | – | 85.47% 
+ Test set. The pixel-leaf MNIST variant (1024 leaves) diverged under log-loss and is omitted.
+ §8 How this fits the literature
+ Tensor networks have been used for machine learning since about 2016, and most of the pieces of this study have precedents. Three
+background agents searched the literature (sequence models, image classifiers, and analyses of data and trained networks), checking every
+citation against its arXiv or publisher page; the full annotated lists, about 120 works, are in the project repository under
+ litreview/ . This section summarises what is known and where our results agree, disagree or add something.
+ The models are known model classes
+ The shared-core chain is a known language model. A uniform MPS with a softmax readout is essentially the tensor-train language
+model of Su et al. (2024) , and the u-MPS of
+ Miller, Rabusseau & Terilla (2021) . It is equivalent to a linear second-order RNN and to a
+weighted finite automaton ( Rabusseau, Li & Precup 2019 ), and to the multiplicative RNN of
+ Sutskever, Martens & Hinton (2011) without its tanh. Earlier
+proposals for MPS language models include Pestun, Terilla & Vlassopoulos (2017) and
+ Bradley, Stoudenmire & Terilla (2020) .
+ The tree over image patches is a known classifier. It is a weight-shared convolutional arithmetic circuit, i.e. a hierarchical
+Tucker decomposition ( Cohen, Sharir & Shashua 2016 ); tree classifiers on MNIST go back to
+ Liu et al. (2019) and Stoudenmire (2018) , and MPS
+classifiers to Stoudenmire & Schwab (2016) .
+ The tricks are known too. Leaves of the form [1, x] with a model initialised close to a sum of per-position terms appear in
+ Exponential Machines (Novikov, Trofimov & Oseledets) and the residual MPS of
+ Meng et al. ; "copy node" initialisation against exploding and vanishing products in
+ Barratt, Dborin & Wright (2022) .
+ Text: little prior evidence at this scale
+ Prior real-text results for these models are thin. Su et al. trained word-level models on Penn Treebank and WikiText-2 at rank ≤ 50 and
+saw overfitting beyond rank ≈ 25; the u-MPS was tested on a few thousand email addresses. We found no tensor-network model trained on
+TinyStories or on byte-level text at 10 8 bytes, and no comparison at matched parameters against n-grams, MLPs and transformers,
+so the capability numbers in §4 appear to be new. The nearest large-state comparison is hidden Markov models with 2 15 states
+( Chiu & Rush 2020 ), which, like our chain, beat n-grams but trail LSTMs. We also found no
+comparison of squared loss and log-loss for tensor-network language models; for neural classifiers
+ Hui & Belkin (2021) find squared loss competitive, which matches our image results but
+not our text results. A plausible reading is that a multilinear model is a much better model of log-probabilities than of probabilities,
+which a neural net, able to shape its outputs freely, does not need.
+ The data side is well studied. Mutual information in text decays as a power law with distance
+( Ebeling & Pöschel 1994 ; Lin & Tegmark
+2017 ), while finite-state models such as our chain can only produce exponential decay
+( Shen 2019 ). Lu et al. measured near volume-law
+mutual information for text and concluded that one-dimensional tensor networks describe it inefficiently, and
+ Chen et al. (L²M, 2025) argue that the state a language model needs grows with context length.
+Our observations fit: the chain uses all of its state, keeps improving with χ, and forgets geometrically.
+ Images: our numbers are in the established range
+ Pure tensor-network classifiers report about 98–99% on MNIST and 88–91% on Fashion-MNIST:
+ Efthymiou et al. (2019) 98% / 88%,
+ Glasser et al. ≈98.9% / 88.6%,
+ PEPS (Cheng et al.) 97.0% / 88.3%,
+ tree networks with rank constraints and tensor dropout (Chen & Barthel) 98.3% / 90.3%,
+and the residual MPS with dropout 98.98% / 90.76%. Our 98.7% / 89.7% is near the top of that range but does not exceed it.
+Hybrids with a convolutional front end, and wide multilinear networks such as
+ Π-nets and deep tree tensor networks (Nie et al. 2025) ,
+match CNNs, so our gap to the CNN is more likely due to one narrow tree over non-overlapping patches than to the lack of nonlinearities.
+Saturation in χ and near-perfect training accuracy are widely reported
+( Martyn et al. 2020 ; Efthymiou et al.), though
+ Strashko & Stoudenmire (2022) find less overfitting than expected for MPS. Layer-wise weight
+sharing being free matches Kodama et al. . The PEPS and tree papers find 2-D orderings better
+than 1-D ones; we did not see this, as a raster-order tree matched our Z-order tree. We found no tensor-network paper that reports calibration or held-out log-loss; the severe overconfidence of the
+log-loss trees, mostly removed by temperature scaling, mirrors Guo et al. (2017) for neural nets,
+but is an order of magnitude larger here.
+ Structure analysis: the method is classical, the application is new
+ The singular values of G 1/2 E 1/2 are Hankel singular values and our truncation test is balanced truncation
+( Moore 1981 ), worked out for weighted automata by
+ Balle, Panangaden & Precup and for tensor networks with loops by
+ Evenbly (2018) . Theory on which correlations a tree can carry cheaply goes back to
+ Cohen & Shashua (pooling geometry) and
+ Levine et al. (2018) , which explains why tree shape decides which correlations are cheap (the chain was our best tree under squared loss);
+ Levine et al. (2019) argue that reusing weights across positions raises capacity, consistent with
+the shared chain. On the data side, Convy et al. (2022) and Lu et al. find MNIST-like images
+close to area law, matching our small-χ saturation. What we did not find before: a held-out-loss truncation test on a trained tensor-network
+language model on natural text. The closest result, Tangpanitanon et al. (2022) , found
+entanglement saturating at small χ for MPS sentiment classifiers, the opposite of what our next-byte model does. Theory predicts that
+gradient descent learns tree factorisations with incrementally growing rank
+( Razin, Maman & Cohen 2022 ); our copy-style initialisation is far from the small
+initialisation that theory assumes.
+ What this study adds, honestly
+ New, as far as we can tell: byte-level tensor-network language models at 10 8 bytes compared at matched size against
+n-grams, MLPs and transformers; the controlled finding that weight sharing with per-position prediction, not tree shape or data, is what
+lets a tensor network beat an n-gram; the large squared-loss vs log-loss gap for text; and truncation tests showing that a trained
+tensor-network language model uses its full state.
+ Replications: image accuracy, saturation in χ, memorisation, cheap weight sharing, and the power-law mutual information of
+text. Not replicated: an advantage for 2-D over 1-D image orderings.
+ Not new: the model classes, the initialisation tricks, and the spectral analysis method.
+ §9 Limitations and next steps
+ Fixed budgets. Most runs stop at 40k steps (text) or 20k (images) and the larger text models were still improving. The rankings
+might shift with longer training, though the gaps between families are large.
+ Short context. Text models see 16 bytes, the regime where a linear recurrence is least disadvantaged. The context-length runs are a
+first look, not a scaling study.
+ Baselines are small. Two- and four-layer transformers without regularisation; Witten–Bell rather than Kneser–Ney n-grams
+(typically a few hundredths of a bit better); no LSTM baseline.
+ Bond spectra assume independent sides. They are used only to pick truncation directions; the conclusions rest on the truncated
+models' held-out loss. A learned (data-fitted) projector could keep more information per direction than balanced truncation does.
+ One dataset per modality. TinyStories is simple, repetitive English; MNIST and Fashion-MNIST are easy. The bias and capacity
+conclusions may not carry over to harder data.
+ Next steps suggested by the results and the literature: scan χ against context length; add depth (two stacked chains); try
+complex-valued or Born-rule readouts; initialise the chain spectrally from data; regularise image trees (dropout, rank constraints).

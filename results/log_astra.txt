@@ -1,0 +1,1890 @@
+OpenAI Codex v0.162.1
+--------
+workdir: /lambda/nfs/general-experiments/ttn-real-data
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: none
+reasoning summaries: none
+session id: 01a13811-daa5-7e13-9541-1bf5cfe6f9f8
+--------
+user
+You are being asked for a senior researcher's big-picture opinion, not a code review. Do not modify any files.
+
+Context: a researcher (who works on the theory of tensor-network learning dynamics) had an AI assistant run a study of tree tensor networks (TTNs) and MPS-style language models trained on natural data: TinyStories next-byte prediction and MNIST / Fashion-MNIST. The finished report's full text is in litreview/report_text.txt (read it first). Supporting material: litreview/STUDY.md (study summary), litreview/fable.md (another model's critical review, written before some follow-up checks were run), litreview/sequences.md, images.md, structure.md (literature reviews), and the code in this directory if you want to check something.
+
+The researcher's question: what in all of this is actually worth their time and attention? Please give your honest, big-picture view:
+1. Which findings are genuinely interesting or potentially important, and which are routine, expected, or replications they can safely skim?
+2. Which results do you trust least, or think might be artefacts / over-interpreted? What would you want checked before believing them?
+3. Is there a research direction here worth pursuing seriously (especially given their interest in TN learning theory, and the possibility of more compute later)? What would the single most valuable next experiment or project be, and what would you drop?
+4. Anything the report, the reviews and the assistant all seem to be missing?
+
+Be direct and opinionated; disagreement with the report or the reviews is welcome. Keep it to roughly 600-900 words, organised under short headings, with a 3-bullet "if you only read this" at the top.
+codex
+I’ll read the full report first, then use the supporting material to assess which claims deserve attention and what would make the strongest next project.
+exec
+/bin/bash -lc 'cat litreview/report_text.txt' in /lambda/nfs/general-experiments/ttn-real-data
+ succeeded in 0ms:
+Tree Networks on Real Data 
+ Tree tensor networks · natural data · experiment report
+ What do tree tensor networks learn from real data?
+ We train tree tensor networks (networks with no nonlinearities, built from multilinear nodes) to predict the next byte of TinyStories and to classify MNIST and Fashion-MNIST. We compare them with n-grams, MLPs, transformers and CNNs, look at how much of their width they use and where the structure lives, and place the results in the literature. The trained models run live in this page.
+ 244 training runs (plus n-gram baselines), JAX float32. Most ran on an Apple M4 laptop CPU; the last ~60 ran on one NVIDIA A10. Batch 256, Adam with warmup and cosine decay, fixed step budgets (usually 40k steps for text, 20k for images). All numbers are on held-out test data unless marked val; choices were made on validation splits.
+ Independent summary by Gemini 3.1 Pro
+ Text modeling success: A recurrent-shaped tensor network (shared-core chain) effectively models text. At 536k parameters, it achieves 1.10 bits/byte on TinyStories, beating small MLPs (1.22) and 2-layer transformers (1.19) trained on the same budget.
+ Loss function matters: For text, training with softmax log-loss is critical, dramatically outperforming squared loss on raw outputs (1.10 vs 1.51 bits/byte).
+ Full capacity usage: Unlike images, text networks need their entire width. Compressing a 128-dimension text model to 96 directions sharply degrades the loss from 1.10 to 1.33 bits/byte.
+ Image limitations: Tensor networks fall short of CNNs on images, hitting 98.8% on MNIST and 89.7% on Fashion-MNIST. They saturate at small widths and quickly overfit.
+ Main caveat: The models were only evaluated on simple datasets (TinyStories, MNIST) and very short context windows (e.g., 16 bytes). They beat small neural baselines locally but do not rival general, large-scale transformers.
+ Gemini read the finished report text (not the code or raw data) and wrote this unedited summary.
+ §0 Short answer
+ A tensor network can model natural text well, if it is shaped like a recurrent model. The best model is a shared-core chain : one small tensor applied byte by byte, left to right, with a prediction after every byte (a uniform matrix product state; equivalently a linear second-order RNN). At χ=256 it reaches 1.03 bits per byte on TinyStories with a 16-byte context, against 1.17 for the best byte 8-gram built from all 147M training bytes. At about half a million parameters (χ=128, 1.10 bits/byte, three seeds within 0.002) it also beats the small MLPs (1.22) and two-layer transformers (1.19) we trained under the same budget; a larger 4-layer, width-256 transformer (3.2M params) roughly ties the χ=256 chain at 1.04. The architecture is not new (it is essentially the tensor-train language model of Su et al. 2024); the evidence at this scale is.
+ Plain trees behave like smoothed n-grams. Balanced or chain-shaped trees with a separate tensor at every node plateau around 1.19 bits/byte even with 4M parameters. What made the difference, in order: sharing one tensor across positions with a prediction at every position, a wider bond (χ keeps paying up to 256), and training with log-loss. Putting the most recent byte next to the output helped under squared loss but not under log-loss. Extra bias channels, one-hot inputs, longer contexts, more data, bigger batches and exact least-squares fitting (instead of SGD) all did nothing for the trees. Longer context does help the shared chain.
+ For text, the output parametrisation matters more than the loss. The same χ=128 chain trained with squared loss on its raw outputs scores Brier 0.372 (1.51 bits/byte); with log-loss, Brier 0.323 (1.10 bits/byte), better even on the squared-error score. Squared loss on softmax outputs closes the gap on Brier (0.325) and accuracy, so the problem is not the squared loss: a multilinear model is a far better model of log-probabilities than of probabilities. For images the picture flips: log-loss gives the same accuracy as squared loss but badly overconfident classifiers.
+ On images, tree tensor networks are respectable but not competitive with a CNN. A weight-shared tree over 4×4 patches gets 98.8% on MNIST and 89.7% on Fashion-MNIST (MLP 98.6% / 90.4%, small CNN 99.2% / 92.6%), in line with the published tensor-network range. Accuracy stops improving around χ=16, the models memorise the training set, and sharing weights across the tree costs nothing.
+ Structure: text models use their whole width; image models about half to three quarters. Truncating every bond of the χ=128 chain to its 96 most important directions raises the loss from 1.10 to 1.33 bits/byte, and its states spread over about three quarters of their dimensions; the chain model's need for width is real, not wasted capacity. Inside text trees, the summary of the oldest bytes can be squeezed into a few directions but the most recent bytes cannot. Image trees can be cut to 16–24 of their 32 directions with little loss (Fashion-MNIST even improves). During training, effective rank first collapses and then grows step by step, as theory for gradient descent on tensor factorisations predicts.
+ §1 Try the trained models
+ These run the trained networks in your browser: a plain JavaScript contraction of the exported weights, checked against the JAX outputs when the page loads. The text model predicts one byte at a time from the previous 16 bytes; the default is the χ=128 shared-core chain. Log-loss models turn outputs into probabilities with a softmax; the squared-loss image models clip negative outputs to zero and renormalise.
+ Model 
+ Temperature 0.80 
+ Top-k all 5 10 20 
+ Once upon a time, there was a little 
+ Write 300 bytes 
+ Add one byte 
+ Reset to prompt 
+ Next byte after the current text
+ Which context bytes the prediction uses
+ Each cell is one context byte (oldest left, most recent right). Darker means that replacing this byte's leaf state with its average lowers the probability of the top prediction more.
+ Dataset 
+ Clear 
+ Random test image 
+ Upload an image 
+ Draw with mouse or finger.
+ What the model sees (28×28, with patch influence)
+ Class probabilities
+ Samples and mistakes
+ Text samples 
+ Samples at temperature 1, no top-k, so they show the model's actual distribution. All models see only the last 16 bytes, which is why none of them keeps a story coherent for more than a sentence or two.
+ Most confident test errors 
+ The test images the squared-loss tree gets wrong with the highest score for the wrong class.
+ §2 Setup
+ What a tree tensor network is, in ML terms. Each input position gets a feature vector: for text a learned byte embedding
+with a constant 1 prepended, [1, e(x)]; for images a learned linear map of a 4×4 patch, again with a constant channel. A binary tree
+then merges pairs of vectors with learned order-3 tensors, h′ k = Σ ij W ijk 
+h L,i h R,j , until the root produces the outputs. There is no nonlinearity anywhere: the output is a
+polynomial in the input features, multilinear in each position, and the tree plus the bond dimension χ (the width of each h) restricts
+which products of positions it can express. The constant channels let it include all lower-order terms, so a small model starts out
+close to a sum of per-position tables. Contraction runs in the log domain (each state normalised, log-norms carried along), which is the
+same function without float32 overflow.
+ Text models. Balanced tree : 16 byte positions merged pairwise in four levels. Chain tree : a caterpillar with the
+oldest byte at the bottom and the most recent byte merged last, next to the output. Shared-core chain : one tensor A of shape
+χ×d×χ applied left to right, h t = A(h t−1 , x t ), with a linear readout after every byte; it is trained on
+the prediction at every position of the window (like a causal language model) and evaluated on the last. This is a uniform matrix
+product state, a linear second-order RNN, and a weighted finite automaton with a linear readout, which are all the same model.
+ Image models. 64 patches ordered along a Z-curve, so subtrees cover squares of the image; one tensor per tree level, shared
+across that level (unshared variants as a check).
+ Losses and metrics. We trained everything with squared loss on raw outputs first (½‖f(x) − onehot(y)‖², whose minimiser is the
+conditional probability), then repeated the main runs with softmax log-loss. For text we report bits per byte (lower is better;
+squared-loss outputs are clipped at zero, renormalised and mixed with 0.1% uniform so the log is finite), the Brier score
+(mean ‖p − onehot‖², 0.927 for always predicting byte frequencies) and next-byte accuracy. For images: test accuracy, plus held-out
+log-loss after temperature scaling.
+ Data. TinyStories V2: the first 150 MB of the training file (147M bytes; 73 symbols after mapping rare bytes to UNK and adding
+an end-of-story symbol) and the official validation file, split by story into val and test. No test story appears verbatim in our
+training bytes and only 2.4% of 64-byte test windows do. MNIST and Fashion-MNIST: 55k train, 5k val, 10k test.
+ Baselines (same optimiser and budget): byte n-grams with interpolated Witten–Bell smoothing; linear, MLP and causal transformer
+models for text; linear, MLP and a two-layer CNN for images. Each at several sizes, learning rate picked on validation.
+ §3 Small-scale exploration: what helps and what doesn't
+ Before scaling up we tried a range of set-ups on small runs. Three findings shaped everything after.
+ Initialisation decides whether text trees learn at all. Without the constant channel, deep multilinear trees barely move. With it,
+starting every node near a "copy" map (pass the constant through, plus small noise) makes training stable at high learning rates. Over a full
+run the exact initialisation matters little.
+ Predicting conditionals beats modelling the joint. The joint least-squares density formulation (the network outputs a score
+q(x 1 …x n ) for a whole string, trained to minimise ∫q² − 2E[q]) works on 4-byte windows (integrated squared error
+0.099 of ‖p‖²) but fails on 8-byte windows (≈0.95
+even when warm-started). This is expected in hindsight: the loss weights each string by its probability, so for high-entropy data almost
+all of the signal goes to a few very common strings. That is the usual reason density models are trained by likelihood instead.
+ Most ways of adding capacity to a tree did nothing. We tried constant channels on internal bonds, one-hot leaves, wider low levels,
+4× longer training, 4× bigger batches, shorter and longer contexts, and an exact alternating-least-squares fit (which matched SGD, so
+SGD was not the bottleneck). The changes that worked were structural: the most recent byte next to the root (under squared loss),
+sharing one core across positions with a prediction at every position, and more width. Then, when we switched to log-loss, every text model improved
+substantially.
+ | | Configuration | params | val Brier | val acc 
+ | Initialisation (balanced tree χ=32, 16 bytes, 10k steps; squared loss) 
+ | constant channel, random cores | – | 0.466 | 65.8% 
+ | copy init, noise ×1 | – | 0.466 | 65.9% 
+ | copy init, noise ×0.1 | – | 0.454 | 66.8% 
+ | Joint density vs conditional (χ=16/32, 20k steps; squared loss) 
+ | 4-byte window, χ=16: conditional | – | 0.609 | 54.0% 
+ | 4-byte window, χ=16: joint density | – | 0.763 | 37.5% 
+ | 4-byte window, χ=32: conditional | – | 0.548 | 57.9% 
+ | 4-byte window, χ=32: joint density | – | 0.664 | 46.9% 
+ | 8-byte window, χ=16: conditional | – | 0.556 | 58.7% 
+ | 8-byte window, χ=16: joint density | – | 1.008 | 16.0% 
+ | 8-byte window, χ=32: conditional | – | 0.452 | 66.7% 
+ | 8-byte window, χ=32: joint density | – | 0.959 | 18.5% 
+ | Extra capacity for 8-byte trees (10k steps; squared loss) 
+ | embedding leaves (reference) | 274k | 0.463 | 66.3% 
+ | + constant channel on internal bonds | 267k | 0.465 | 66.2% 
+ | one-hot leaves | 841k | 0.458 | 66.6% 
+ | one-hot + internal constants | 817k | 0.458 | 66.6% 
+ | one-hot + internal constants, wider (48) | 1.4M | 0.425 | 69.0% 
+ | Training budget and fitting method (8- and 4-byte trees; squared loss) 
+ | 8 bytes χ=32, 10k steps | 274k | 0.463 | 66.3% 
+ | 8 bytes χ=32, 160k steps | 274k | 0.441 | 68.2% 
+ | 8 bytes χ=32, batch 1024 | 274k | 0.441 | 68.2% 
+ | 8 bytes χ=40 | 504k | 0.425 | 69.2% 
+ | 4 bytes one-hot χ=32, SGD (10M bytes) | 425k | 0.504 | 62.5% 
+ | 4 bytes one-hot χ=32, exact ALS (same data) | – | 0.520 | 61.9% 
+ Validation Brier score (lower is better; always predicting byte frequencies scores 0.927). Best learning rate per row.
+ §4 How good are they?
+ Text. The chart compares every model family at its best learning rate. Toggle the loss to see the squared-loss version of
+the same comparison. Under log-loss the shared-core chain improves steadily with width (χ=32 → 256: 1.50, 1.24,
+1.10, 1.03 bits/byte), crossing the 8-gram between χ=64 and χ=128. Trees with a separate tensor per node do
+better at matched width (the χ=64 chain tree, 1.20, beats the χ=64 shared chain) but cost 30× the parameters and stop improving. Balanced and chain-shaped trees end up close to each other
+(1.19 and 1.20 at χ=64), both near the 8-gram.
+ How strong is the transformer baseline? Not very: our main transformer has 2 layers and width 128, and it was still improving at 40k steps. Training it 4× longer gives 1.14 bits/byte; a 4-layer, width-256 model (3.2M params) gives 1.04. So the fair statement is that the chain matches or beats the small neural baselines we trained at this context length and budget, not that it rivals transformers in general.
+ Context length. With 8, 16, 32 and 64 bytes of context the χ=128 chain scores 1.22, 1.10, 1.03, 0.99 bits/byte, and the two-layer transformer 1.32, 1.19, 1.10, 1.05. The chain stays ahead of the same-size transformer at every length we tried, but the gap narrows as the context grows, as expected for a recurrence whose memory decays exponentially (Shen 2019).
+ Images. The best tensor-network variants sit between the MLP and the CNN on MNIST, and slightly below the MLP on Fashion-MNIST.
+Accuracy saturates at χ≈16; unshared trees with 10× the parameters do no better.
+ Loss 
+ Metric 
+ x-axis 
+ Test set (100k byte positions). n-gram "parameters" are stored counts. FLOPs per prediction count multiply-adds of one forward pass for the last position. "Targets seen" counts every trained prediction: the chain and the transformer train on all 16 positions of a window, the trees on one.
+ Dataset 
+ Test error (10k images), log scale. Dashed hollow: the same log-loss trees trained for 4k instead of 20k steps.
+ | | Text model (16-byte context) | params | bits/byte | Brier | accuracy 
+ | Tensor networks, log-loss 
+ | Shared-core chain χ=32 | 37k | 1.50 | 0.418 | 68.0% 
+ | Shared-core chain χ=64 | 138k | 1.24 | 0.358 | 72.7% 
+ | Shared-core chain χ=128 | 536k | 1.10 | 0.323 | 75.6% 
+ | Shared-core chain χ=256 | 2.1M | 1.03 | 0.303 | 77.1% 
+ | Chain tree χ=16 | 77k | 1.56 | 0.428 | 67.4% 
+ | Chain tree χ=32 | 536k | 1.27 | 0.361 | 72.6% 
+ | Chain tree χ=64 | 4.0M | 1.20 | 0.345 | 73.8% 
+ | Balanced tree χ=16 | 77k | 1.62 | 0.437 | 66.8% 
+ | Balanced tree χ=32 | 536k | 1.27 | 0.361 | 72.7% 
+ | Balanced tree χ=64 | 4.0M | 1.19 | 0.342 | 74.0% 
+ | Tensor networks, other losses 
+ | Shared-core chain χ=128, squared loss on raw outputs | 536k | 1.51 | 0.372 | 72.8% 
+ | Shared-core chain χ=256, squared loss on raw outputs | 2.1M | – | 0.336 | 75.2% 
+ | Shared-core chain χ=128, squared loss on softmax outputs | 536k | 1.22 | 0.325 | 75.6% 
+ | Baselines 
+ | 4-gram, all 147M bytes | 97k | 1.81 | 0.529 | 58.8% 
+ | 5-gram, all 147M bytes | 393k | 1.51 | 0.447 | 65.6% 
+ | 6-gram, all 147M bytes | 1.3M | 1.35 | 0.399 | 69.5% 
+ | 7-gram, all 147M bytes | 3.4M | 1.24 | 0.365 | 72.2% 
+ | 8-gram, all 147M bytes | 7.6M | 1.17 | 0.342 | 74.0% 
+ | 8-gram, first 10M bytes (≈ data seen by the chain) | 2.4M | 1.29 | 0.357 | 73.2% 
+ | MLP, hidden 1024 | 638k | 1.29 | 0.366 | 72.3% 
+ | MLP, hidden 4096 | 2.4M | 1.22 | 0.349 | 73.7% 
+ | Transformer, 2 layers, width 64 | 110k | 1.34 | 0.383 | 70.8% 
+ | Transformer, 2 layers, width 128 | 417k | 1.19 | 0.345 | 73.7% 
+ | Transformer, 2 layers, width 128, 160k steps | 417k | 1.14 | 0.334 | 74.7% 
+ | Transformer, 4 layers, width 256 | 3.2M | 1.04 | 0.307 | 76.7% 
+ | | Image model | params | test accuracy | test bits/image (temp.-scaled) 
+ | MNIST 
+ | Shared tree χ=16, squared loss | 23k | 98.71% | – 
+ | Shared tree χ=32, squared loss | 175k | 98.75% | – 
+ | Shared tree χ=8, log-loss | 3k | 97.75% | 0.14 
+ | Shared tree χ=16, log-loss | 23k | 98.60% | 0.07 
+ | Shared tree χ=32, log-loss | 175k | 98.58% | 0.08 
+ | Shared tree χ=64, log-loss | 1.4M | 98.72% | 0.08 
+ | Shared tree χ=16, log-loss, 4k steps | 23k | 98.44% | 0.08 
+ | Shared tree χ=32, log-loss, 4k steps | 175k | 98.74% | 0.07 
+ | Unshared tree χ=32, log-loss | 2.1M | 98.56% | 0.08 
+ | Linear | 10k | 92.80% | 0.38 
+ | MLP, hidden 2048 | 2.1M | 98.57% | 0.07 
+ | CNN, 32/64 channels | 1.1M | 99.25% | 0.03 
+ | Fashion-MNIST 
+ | Shared tree χ=16, squared loss | 23k | 89.68% | – 
+ | Shared tree χ=32, squared loss | 175k | 89.32% | – 
+ | Shared tree χ=8, log-loss | 3k | 88.08% | 0.48 
+ | Shared tree χ=16, log-loss | 23k | 85.70% | 0.84 
+ | Shared tree χ=32, log-loss | 175k | 88.78% | 0.59 
+ | Shared tree χ=64, log-loss | 1.4M | 89.00% | 0.60 
+ | Shared tree χ=16, log-loss, 4k steps | 23k | 88.14% | 0.50 
+ | Shared tree χ=32, log-loss, 4k steps | 175k | 88.31% | 0.56 
+ | Unshared tree χ=32, log-loss | 2.1M | 88.76% | 0.59 
+ | Linear | 10k | 84.68% | 0.63 
+ | MLP, hidden 2048 | 2.1M | 90.41% | 0.42 
+ | CNN, 32/64 channels | 1.1M | 92.56% | 0.32 
+ Image log-loss is after fitting one temperature per model on validation; without it the long-trained log-loss trees score 5–17 bits per image on Fashion-MNIST because of a few wildly overconfident mistakes.
+ §5 How much of their width do they use?
+ How we measure it. For every bond (an edge of the tree, or the state between two bytes in the chain) we ask how many
+directions of the χ-dimensional state the model actually needs. The test: project the state onto its k most important directions at
+every bond at once and measure held-out loss. The directions come from the singular values of G 1/2 E 1/2 , where G is
+the second moment of the state and E that of the derivative of the output with respect to the state. This is balanced truncation from
+control theory (Moore 1981), also used for weighted automata (Balle et al.); it does not depend on the arbitrary choice of basis inside
+the network. The spectra themselves treat the two sides of a bond as independent, so we use them only to choose directions and judge
+the result by the truncated model's real loss.
+ The shared chain uses nearly all of its width. Cutting every state of the χ=128 chain to 96 directions costs 0.23 bits/byte, and cutting to 64 costs 0.66, leaving it far worse than a model trained at χ=64 from the start (1.24). The same pattern holds at every width: each chain needs nearly all of its χ. Its states also spread out: after a few bytes they occupy about 94 of 128 dimensions (PCA effective rank). So the information is distributed across the whole state rather than packed into a few important directions, and that is why width keeps paying.
+ Text trees need width at every level. In the balanced χ=32 tree, truncating any single level to 16 of 32 directions costs at least 0.37 bits/byte, and the leaf bonds (the byte embeddings) are the most sensitive (0.61 bits). There is no cheap level to compress.
+ But old context compresses well. The chain tree makes the age of the information explicit: the bond at height h carries a summary of the oldest h+1 bytes. Cutting any one of the bonds that summarise the 9 oldest bytes to just 4 directions costs at most 0.09 bits/byte; cutting the bond just below the root, which carries 15 of the 16 bytes including all the recent ones, costs 1.74. What the model needs from distant bytes is low-dimensional; what it needs from recent bytes is not.
+ Image trees need about half to three quarters of their width. Cutting every bond of the χ=32 MNIST tree to 16 directions moves val Brier from 0.032 to 0.048 (8 directions: 0.138). For Fashion-MNIST, cutting to 16 even improves it (0.220 → 0.193): the model has overfitted and truncation acts as a regulariser. Unlike text, the leaf bonds need the fewest directions (a patch is described by a few numbers) and the effective rank grows toward the root. This matches the literature's finding that these datasets have little long-range correlation, and our finding that accuracy saturates at χ≈16.
+ Over training, rank first collapses and then grows. From the copy initialisation the effective rank of every bond drops to about 1.5 within 50 steps (the model first learns one dominant direction) and then grows steadily; from a random initialisation it stays at its random value for about 150 steps, collapses, and then grows. This step-by-step growth is what theory predicts for gradient descent on tree tensor factorisations (Razin, Maman & Cohen 2022), though that theory assumes small initialisation. We saved few intermediate checkpoints, so the middle of training is coarsely sampled.
+ Model 
+ Held-out loss after projecting bonds onto their top-k directions (black: all bonds; coloured: only the bonds at one height of the tree). Hollow circles: separately trained models whose bond dimension equals k.
+ Model 
+ Bond measure 
+ Each edge's colour and width show its centred effective rank, exp(entropy) of the normalised squared spectrum after removing the mean state. Hover an edge for numbers. The red dot is the output.
+ §6 Where does the structure live?
+ Which context bytes matter? We replace one context byte's leaf state with its average and measure the extra bits. For the
+χ=128 chain the cost falls steeply with distance: 3.27 bits for the last byte, 2.36 for the one before, 0.68
+four back, 0.134 eight back and 0.003 sixteen back. For comparison, the data's mutual information between a byte and the byte
+k positions earlier is 1.12, 0.65, 0.18,
+0.043 and 0.013 bits at the same distances. The two are not the same quantity
+(one is conditional on the rest of the context, the other is not), but the model's reliance falls about as fast as the data's dependence out to
+roughly 12 bytes, and faster beyond: at 16 bytes back the model uses less than a quarter of what the marginal dependence would allow. That is
+the signature of a recurrence whose memory decays exponentially while the data's correlations decay as a power law.
+ Images. The patches that matter are central and follow the strokes and outlines; borders do not matter.
+ Left: extra bits per byte when one context byte is replaced by its average leaf state (log scale). Middle: plug-in mutual information between bytes k apart in the training text. Right: how many directions each state occupies: PCA effective rank of the chain's state after each byte, and the centred effective rank of the balanced tree's leaf bonds.
+ Patch importance (replace one patch by its average, ΔBrier)
+ Increase in val Brier when one 4×4 patch is replaced by its average (squared-loss χ=32 trees).
+ Byte embedding of the most recent leaf (gauge-invariant coordinates)
+ Each symbol's leaf state for the most recent byte, projected on the top two basis-free directions of that bond (balanced-truncation coordinates). Colours mark character classes the model was never told about.
+ Run 
+ Checkpoints at steps 0, 50, 100, 150, 250 and the end of training (step 0 plotted at 10). Right panel: val Brier score (computed from softmax probabilities for log-loss runs).
+ §7 Inductive bias: order, topology, sharing
+ Under log-loss, tree shape barely matters for text at χ=32: balanced, recency and chain trees all score 1.27 bits/byte (under squared
+loss the chain had been best). Randomly permuting the byte positions costs a little. For images, a raster-order tree is as good as the 2-D
+Z-order tree; only a random patch order hurts, and only on MNIST. Sharing one tensor per level is free for the image tree but costs a lot in
+the text tree, because text trees need different tensors at different positions unless the model is turned into a recurrence that predicts
+at every step.
+ | | Variant | params | bits/byte | accuracy 
+ | Text, log-loss, χ=32 (bits/byte) 
+ | Balanced tree, natural order (reference) | 536k | 1.27 | 72.7% 
+ | Balanced tree, fixed random byte order | 536k | 1.31 | 71.9% 
+ | Recency tree (blocks of 1, 1, 2, 4, 8 bytes back) | 536k | 1.27 | 72.7% 
+ | Chain tree (most recent byte at the root) | 536k | 1.27 | 72.6% 
+ | Balanced tree, one tensor per level | 175k | 1.39 | 70.6% 
+ | Balanced tree, random init instead of copy init | 536k | 1.29 | 72.2% 
+ | Images, log-loss, χ=16 (test accuracy) 
+ | MNIST: 2-D Z-order tree | 23k | – | 98.60% 
+ | MNIST: raster-order tree | 23k | – | 98.57% 
+ | MNIST: random patch order | 23k | – | 97.46% 
+ | Fashion: 2-D Z-order tree | 23k | – | 85.70% 
+ | Fashion: raster-order tree | 23k | – | 85.92% 
+ | Fashion: random patch order | 23k | – | 85.47% 
+ Test set. The pixel-leaf MNIST variant (1024 leaves) diverged under log-loss and is omitted.
+ §8 How this fits the literature
+ Tensor networks have been used for machine learning since about 2016, and most of the pieces of this study have precedents. Three
+background agents searched the literature (sequence models, image classifiers, and analyses of data and trained networks), checking every
+citation against its arXiv or publisher page; the full annotated lists, about 120 works, are in the project repository under
+ litreview/ . This section summarises what is known and where our results agree, disagree or add something.
+ The models are known model classes
+ The shared-core chain is a known language model. A uniform MPS with a softmax readout is essentially the tensor-train language
+model of Su et al. (2024) , and the u-MPS of
+ Miller, Rabusseau & Terilla (2021) . It is equivalent to a linear second-order RNN and to a
+weighted finite automaton ( Rabusseau, Li & Precup 2019 ), and to the multiplicative RNN of
+ Sutskever, Martens & Hinton (2011) without its tanh. Earlier
+proposals for MPS language models include Pestun, Terilla & Vlassopoulos (2017) and
+ Bradley, Stoudenmire & Terilla (2020) .
+ The tree over image patches is a known classifier. It is a weight-shared convolutional arithmetic circuit, i.e. a hierarchical
+Tucker decomposition ( Cohen, Sharir & Shashua 2016 ); tree classifiers on MNIST go back to
+ Liu et al. (2019) and Stoudenmire (2018) , and MPS
+classifiers to Stoudenmire & Schwab (2016) .
+ The tricks are known too. Leaves of the form [1, x] with a model initialised close to a sum of per-position terms appear in
+ Exponential Machines (Novikov, Trofimov & Oseledets) and the residual MPS of
+ Meng et al. ; "copy node" initialisation against exploding and vanishing products in
+ Barratt, Dborin & Wright (2022) .
+ Text: little prior evidence at this scale
+ Prior real-text results for these models are thin. Su et al. trained word-level models on Penn Treebank and WikiText-2 at rank ≤ 50 and
+saw overfitting beyond rank ≈ 25; the u-MPS was tested on a few thousand email addresses. We found no tensor-network model trained on
+TinyStories or on byte-level text at 10 8 bytes, and no comparison at matched parameters against n-grams, MLPs and transformers,
+so the capability numbers in §4 appear to be new. The nearest large-state comparison is hidden Markov models with 2 15 states
+( Chiu & Rush 2020 ), which, like our chain, beat n-grams but trail LSTMs. We also found no
+comparison of squared loss and log-loss for tensor-network language models; for neural classifiers
+ Hui & Belkin (2021) find squared loss competitive, which matches our image results but
+not our text results. A plausible reading is that a multilinear model is a much better model of log-probabilities than of probabilities,
+which a neural net, able to shape its outputs freely, does not need.
+ The data side is well studied. Mutual information in text decays as a power law with distance
+( Ebeling & Pöschel 1994 ; Lin & Tegmark
+2017 ), while finite-state models such as our chain can only produce exponential decay
+( Shen 2019 ). Lu et al. measured near volume-law
+mutual information for text and concluded that one-dimensional tensor networks describe it inefficiently, and
+ Chen et al. (L²M, 2025) argue that the state a language model needs grows with context length.
+Our observations fit: the chain uses all of its state, keeps improving with χ, and forgets geometrically.
+ Images: our numbers are in the established range
+ Pure tensor-network classifiers report about 98–99% on MNIST and 88–91% on Fashion-MNIST:
+ Efthymiou et al. (2019) 98% / 88%,
+ Glasser et al. ≈98.9% / 88.6%,
+ PEPS (Cheng et al.) 97.0% / 88.3%,
+ tree networks with rank constraints and tensor dropout (Chen & Barthel) 98.3% / 90.3%,
+and the residual MPS with dropout 98.98% / 90.76%. Our 98.7% / 89.7% is near the top of that range but does not exceed it.
+Hybrids with a convolutional front end, and wide multilinear networks such as
+ Π-nets and deep tree tensor networks (Nie et al. 2025) ,
+match CNNs, so our gap to the CNN is more likely due to one narrow tree over non-overlapping patches than to the lack of nonlinearities.
+Saturation in χ and near-perfect training accuracy are widely reported
+( Martyn et al. 2020 ; Efthymiou et al.), though
+ Strashko & Stoudenmire (2022) find less overfitting than expected for MPS. Layer-wise weight
+sharing being free matches Kodama et al. . The PEPS and tree papers find 2-D orderings better
+than 1-D ones; we did not see this, as a raster-order tree matched our Z-order tree. We found no tensor-network paper that reports calibration or held-out log-loss; the severe overconfidence of the
+log-loss trees, mostly removed by temperature scaling, mirrors Guo et al. (2017) for neural nets,
+but is an order of magnitude larger here.
+ Structure analysis: the method is classical, the application is new
+ The singular values of G 1/2 E 1/2 are Hankel singular values and our truncation test is balanced truncation
+( Moore 1981 ), worked out for weighted automata by
+ Balle, Panangaden & Precup and for tensor networks with loops by
+ Evenbly (2018) . Theory on which correlations a tree can carry cheaply goes back to
+ Cohen & Shashua (pooling geometry) and
+ Levine et al. (2018) , which explains why tree shape decides which correlations are cheap (the chain was our best tree under squared loss);
+ Levine et al. (2019) argue that reusing weights across positions raises capacity, consistent with
+the shared chain. On the data side, Convy et al. (2022) and Lu et al. find MNIST-like images
+close to area law, matching our small-χ saturation. What we did not find before: a held-out-loss truncation test on a trained tensor-network
+language model on natural text. The closest result, Tangpanitanon et al. (2022) , found
+entanglement saturating at small χ for MPS sentiment classifiers, the opposite of what our next-byte model does. Theory predicts that
+gradient descent learns tree factorisations with incrementally growing rank
+( Razin, Maman & Cohen 2022 ); our copy-style initialisation is far from the small
+initialisation that theory assumes.
+ What this study adds, honestly
+ New, as far as we can tell: byte-level tensor-network language models at 10 8 bytes compared at matched size against
+n-grams, MLPs and transformers; the controlled finding that weight sharing with per-position prediction, not tree shape or data, is what
+lets a tensor network beat an n-gram; the large squared-loss vs log-loss gap for text; and truncation tests showing that a trained
+tensor-network language model uses its full state.
+ Replications: image accuracy, saturation in χ, memorisation, cheap weight sharing, and the power-law mutual information of
+text. Not replicated: an advantage for 2-D over 1-D image orderings.
+ Not new: the model classes, the initialisation tricks, and the spectral analysis method.
+ §9 Limitations and next steps
+ Fixed budgets. Most runs stop at 40k steps (text) or 20k (images) and the larger text models were still improving. The rankings
+might shift with longer training, though the gaps between families are large.
+ Short context. Text models see 16 bytes, the regime where a linear recurrence is least disadvantaged. The context-length runs are a
+first look, not a scaling study.
+ Baselines are small. Two- and four-layer transformers without regularisation; Witten–Bell rather than Kneser–Ney n-grams
+(typically a few hundredths of a bit better); no LSTM baseline.
+ Bond spectra assume independent sides. They are used only to pick truncation directions; the conclusions rest on the truncated
+models' held-out loss. A learned (data-fitted) projector could keep more information per direction than balanced truncation does.
+ One dataset per modality. TinyStories is simple, repetitive English; MNIST and Fashion-MNIST are easy. The bias and capacity
+conclusions may not carry over to harder data.
+ Next steps suggested by the results and the literature: scan χ against context length; add depth (two stacked chains); try
+complex-valued or Born-rule readouts; initialise the chain spectrally from data; regularise image trees (dropout, rank constraints).
+exec
+/bin/bash -lc 'cat litreview/STUDY.md litreview/fable.md' in /lambda/nfs/general-experiments/ttn-real-data
+ succeeded in 0ms:
+# Our study (context for the literature review)
+
+We train tree tensor networks (TTNs) on natural data with SGD/Adam (JAX, float32) and analyse what they learn.
+
+Models: binary-tree TTNs (balanced trees, chain/MPS-shaped trees, "recency" trees), purely multilinear in leaf
+states (leaf = [1, embedding(x)] constant channel + learned embedding; copy-style near-identity init). Also a
+"shared-core chain" = uniform MPS language model: one core A (chi x d x chi) applied left to right over the
+context, linear readout at every position (a multiplicative / second-order RNN with no nonlinearity; equivalently
+a weighted finite automaton with a linear readout). Outputs are scores (squared loss) or logits (softmax log-loss).
+
+Tasks: (1) TinyStories next-byte prediction (73 symbols, 16-byte context, 147M training bytes);
+(2) MNIST / Fashion-MNIST classification from 4x4-patch leaves on a 2-D (Z-order) tree, weights shared per level.
+
+Main results so far:
+- Text, log-loss (bits per byte, lower better): shared-core chain chi=256 1.03, chi=128 1.10 (3 seeds within
+  0.001), chi=64 1.24, chi=32 1.50. Best Witten-Bell byte 8-gram on all 147M bytes 1.17. Small causal transformer
+  (2 layers, d=128, 417k params) 1.19; MLP (2.4M params) 1.22. Unshared balanced/chain trees plateau around 1.18-1.27
+  even at 4M params and behave like smoothed n-grams.
+- Squared loss trains text TTNs much worse than log-loss (chi=128 chain: 1.51 vs 1.10 bpb; even worse on Brier).
+- Levers that helped: putting the most recent byte next to the root, sharing one core with a prediction at every
+  position, width chi, log-loss. Null: extra bias / constant channels on internal bonds, one-hot leaves, longer
+  context, more data, larger batch, exact ALS vs SGD (SGD not optimiser-limited).
+- A joint "least-squares density" formulation (TTN outputs q(x_1..x_n), loss ||q||^2 - 2E[q]) works at 4-byte
+  windows but fails at 8 bytes.
+- Images: shared-weight TTN ~98.7% MNIST test, ~89.7% Fashion-MNIST (MLP 98.5 / 90.4, small CNN 99.3 / 92.6).
+  Accuracy saturates at chi~16; models memorise the training set; log-loss makes them badly overconfident
+  (held-out log-loss blows up), squared loss is better calibrated; shared vs unshared weights makes no difference.
+- Structure analysis: gauge-invariant bond spectra (singular values of G^{1/2} E^{1/2}: state Gram x environment
+  Gram, i.e. Schmidt spectrum under the product of marginals), balanced-truncation test of held-out loss vs kept
+  bond dimension k, leaf ablation by position, compared with plug-in mutual information of the data vs lag.
+  First look: the chi=64 shared-core chain needs nearly all of its bond dimension (truncating every bond to 48
+  of 64 raises 1.20 -> 1.62 bpb).
+# Fable's read on the TTN / MPS-LM study
+
+Written after reading `STUDY.md`, `models.py`, `train.py`, `analysis.py`, `baselines.py`, `run_sweeps.py`, the
+narrative in `report/narrative.py`, and every `results/*/result.json` (final metrics, validation curves, final
+training loss). I also re-ran the bond-spectrum analysis on `txt_mps_chi64_lr0.003_ce` to check one claim
+(section 2.5). Where I cite a paper I checked that it exists; where I say "I believe" I did not.
+
+## 0. The one-paragraph version
+
+The strongest, most defensible result is not "TTNs work on natural data" (that has been known since 2016) but a
+pair of contrasts that the literature has not made cleanly: (a) the *same* multilinear model is a poor next-byte
+predictor when its output is read as a probability (squared loss) and a competitive one when its output is read
+as a logit (log-loss), even measured by Brier score, which is the squared-loss objective; and (b) the thing that
+turns a tree tensor network into a competitive byte-level language model is not the tree, the bond dimension, or
+the data, but weight sharing plus a prediction at every position, i.e. turning it into a uniform MPS / weighted
+finite automaton with a softmax readout. Both contrasts are interpretable in ML terms (log-polynomial models,
+product-of-experts, linear 2-RNNs) and that is how I would frame the report. The transformer comparison is
+real but weaker than the study summary makes it sound, and the "effective rank ~1" spectrum claim is an artefact
+of measuring the wrong operator; both are fixable before writing up.
+
+## 1. Where this sits in the literature
+
+### 1.1 Tensor networks as supervised / generative ML models (the "capability" axis)
+
+- **Stoudenmire & Schwab, "Supervised learning with tensor networks" (NeurIPS 2016)** is the origin of the
+  image setup you use: local feature maps per pixel, an MPS over the pixels, a label leg, DMRG-style training,
+  99.03% on (downsampled) MNIST. Your MNIST number (98.7%) and the observation that accuracy saturates at a
+  small bond dimension are consistent with that paper and with everything that followed it. **Efthymiou,
+  Hidary & Leichenauer, "TensorNetwork for machine learning" (arXiv:1906.06329, 2019)** trained MPS classifiers
+  with autodiff instead of DMRG and report ~98% MNIST / ~88% Fashion-MNIST. **Stoudenmire, "Learning relevant
+  features of data with multi-scale tensor networks" (Quantum Sci. Technol. 2018)** is the TTN/MERA-style
+  coarse-graining version on MNIST. Your image results are, as far as I can tell, a replication of this body of
+  work with a cleaner baseline comparison (same loss, same optimiser, same step budget), not a new finding.
+  The honest statement is "a 2-D-tree TTN with shared cores sits between an MLP and a small CNN on both
+  datasets, as MPS classifiers have since 2016."
+- **Cohen, Sharir & Shashua, "On the expressive power of deep learning: a tensor analysis" (COLT 2016)** and
+  **Levine, Yakira, Cohen & Shashua, "Deep learning and quantum entanglement" (ICLR 2018)** are the theory
+  papers to cite for "a TTN over patches is a convolutional arithmetic circuit / hierarchical Tucker model; the
+  tree decides which input partitions can be correlated cheaply". Your Z-order vs raster vs random-permutation
+  ablation is a direct empirical test of their partition argument. Under squared loss the effect you measure is
+  small for images (which is itself worth saying: at chi >= 16 the tree can afford to route information
+  through a bad partition).
+- Generative TN models on images: **Han, Wang, Fan, Wang & Zhang, "Unsupervised generative modeling using
+  matrix product states" (PRX 2018)** and **Cheng, Wang, Xiang & Zhang, "Tree tensor networks for generative
+  modeling" (PRB 99, 155131, 2019)**. The latter is the closest precedent for a 2-D-structured TTN on MNIST
+  and makes the same argument you do for the Z-order tree. **Glasser, Sweke, Pancotti, Eisert & Cirac,
+  "Expressive power of tensor-network factorizations for probabilistic modeling" (NeurIPS 2019)** is the
+  reference for why a "least-squares density" (non-negative or Born-squared TN) can be exponentially less
+  expressive than a locally-normalised/HMM-style model; it is relevant to your T3 (joint ISE) failure.
+- Sequence / language modeling with MPS: **Miller, Rabusseau & Terilla, "Tensor networks for probabilistic
+  sequence modeling" (AISTATS 2021)** introduces the uniform MPS (u-MPS) you call the shared-core chain, with
+  Born-rule probabilities, and evaluates it on synthetic grammars and small real text. **Bradley, Stoudenmire &
+  Terilla, "Modeling sequences with quantum states: a look under the hood" (MLST 2020)** and **Pestun &
+  Vlassopoulos, "Tensor network language model" (arXiv:1710.10248)** are earlier conceptual proposals.
+  **Gallego & Orús, "Language design as information renormalization" (arXiv:1708.01525)** argue TTN/MPS for
+  text from a linguistics angle. There is also a 2024 paper, **Su, Zhou, Mo & Simonsen, "Language modeling
+  using tensor trains" (arXiv:2405.04590)**, which trains a tensor-train LM with a softmax readout and compares
+  it with small vanilla RNNs; I only read its abstract, but it is the closest precedent for "TT/MPS language
+  model with log-loss on real text" and you should read it and position against it. None of these, to my
+  knowledge, reports a byte-level MPS trained with cross-entropy on 10^8 bytes and compared at matched
+  parameter count with n-gram, MLP and transformer baselines. That comparison is new in its specifics; the
+  model class is not.
+- The model class has three other names your ML readers will know and you should use:
+  1. **Weighted finite automaton / linear second-order RNN.** Rabusseau, Li & Precup, "Connecting weighted
+     automata and recurrent neural networks through spectral learning" (AISTATS 2019) prove that WFAs and
+     linear 2-RNNs are the same thing; your `mpslm_apply` is exactly a linear 2-RNN (`h_t = A(h_{t-1}, e(x_t))`)
+     with a linear readout, and with softmax it is a WFA-with-softmax. The required bond dimension is then the
+     rank of the Hankel matrix of the function being modelled (Balle, Carreras, Luque & Quattoni, "Spectral
+     learning of weighted automata", Machine Learning 2014), which gives you a principled reading of the
+     truncation test (section 2.5).
+  2. **Multiplicative RNN.** Sutskever, Martens & Hinton, "Generating text with recurrent neural networks"
+     (ICML 2011) trained a character-level multiplicative RNN (with tanh). Yours is the nonlinearity-free
+     version.
+  3. **Exponential machines / polynomial logits.** Novikov, Trofimov & Oseledets, "Exponential machines"
+     (ICLR 2017 workshop, arXiv:1605.03795) parametrise a logit that is multilinear in `[1, x_i]` features with
+     a tensor-train weight tensor. Your TTN-with-constant-channel under log-loss is an exponential machine with
+     a tree instead of a train. This is the cleanest ML description of the model: a log-linear model whose
+     feature set is "all products of per-position features", with low-rank interaction tensor.
+
+### 1.2 Tensor networks as a lens on the structure of natural data (the "structure" axis)
+
+- **Lu, Kanász-Nagy, Kukuljan & Cirac, "Tensor networks and efficient descriptions of classical data"
+  (arXiv:2103.06872)** measure the mutual information between a subregion and its complement for images and
+  text. They find close-to-area-law scaling for images (so 2-D TNs should be efficient) and close-to-volume-law
+  scaling for text (so 1-D TNs should not be). **Convy, Huggins, Liao & Whaley, "Mutual information scaling for
+  tensor network machine learning" (MLST 2022, arXiv:2103.00105)** do the same with a logistic-regression MI
+  estimator and relate it to the bond dimension a probabilistic TN classifier needs. These two are your most
+  important comparison points for the structure analysis. Your plug-in MI-vs-lag curves and the "needs nearly
+  all of its bond dimension" finding for text are the empirical, trained-model side of their argument; the
+  image side (saturation at chi ~ 16) is the trained-model side of their area-law claim.
+- **Lin & Tegmark, "Critical behavior in physics and probabilistic formal languages" (Entropy 2017)** show MI
+  in text decays as a power law in lag, while Markov/HMM-type models give exponential decay. **Shen, "Mutual
+  information scaling and expressive power of sequence models" (arXiv:1905.04271)** makes the same point for
+  linear RNNs specifically and argues transformers carry long-range MI better. Your chain *is* a linear RNN, so
+  these papers predict exactly what you see: it is competitive at 16 bytes of context and would need chi to
+  grow fast with context length. That prediction is cheap to test and is the most interesting missing
+  experiment (section 4).
+- Gauge-invariant bond analysis: "balanced truncation" (`G^{1/2} E^{1/2}` singular values, projector
+  `G^{1/2} U_k U_k^T G^{-1/2}`) is Moore's 1981 balanced realisation from control theory applied to a tree, and
+  the same idea appears in the spectral-learning literature as Hankel SVD. I am not aware of it being applied
+  to trained TTN classifiers; the usual practice in the TN-ML papers is the canonical-form Schmidt spectrum,
+  which (as your docstring says) assumes the two sides of a cut are independent. Making that distinction
+  explicit, and showing that the product-of-marginals spectrum is misleading on dependent data, is a
+  contribution if you state it as one (section 2.5).
+
+### 1.3 What is known vs plausibly new, in one table
+
+| Finding | Status |
+|---|---|
+| TTN/MPS reach ~98-99% MNIST, ~88-90% Fashion; small chi suffices | Known (2016-2019) |
+| TTNs on images memorise the training set | Known in spirit (Stoudenmire & Schwab report ~99.95% train); worth stating but not a finding |
+| Log-loss makes interpolating classifiers overconfident; squared loss has a bounded optimum and is better calibrated at the end of training | Known for neural nets (Guo et al. 2017 on calibration; Hui & Belkin ICLR 2021 on square loss). Your baselines show it too (see 2.3). The TTN-specific amplification is a small new observation |
+| Shared-core chain (u-MPS / WFA with softmax) at 1.03 bpb vs 8-gram 1.17, MLP 1.22, 2-layer transformer 1.19 at 16-byte context | New in its specifics; caveats in 2.1 |
+| Squared loss is much worse than log-loss for text TTNs, *even on Brier* | Plausibly new and, I think, the most interesting result (2.2) |
+| Unshared trees behave like smoothed n-grams; recency-to-root helps; sharing + per-position loss is the lever | New as a controlled comparison |
+| Joint least-squares density works at 4 bytes, fails at 8 | Expected from the objective (2.4); Glasser et al. give the expressivity side |
+| Text needs almost all of its bond dimension; images saturate | Consistent with Lu et al. and Convy et al.; the trained-model version is new |
+
+## 2. The results themselves
+
+### 2.1 Shared-core chain vs transformer: true but over-sold
+
+What the data show: `txt_mps_chi128_ce` 1.102 bpb (536k params, three seeds within 0.002) vs
+`tb_tf_d128_L2_lr0.003_ce` 1.187 (417k). `txt_mps_chi256` 1.025 (2.1M). MLP h=4096 1.218 (2.4M). 8-gram
+1.169. So at this context length and budget the chain wins by 0.08-0.1 bpb. Things that weaken the claim:
+
+1. **The transformer baseline is weak and under-trained.** It is 2 layers, d=128, 4 heads, no dropout, no
+   weight decay, a learning-rate grid of two values, 40k steps of batch 256, and its validation bpb was still
+   falling steeply at the end (1.273 at step 15.9k, 1.187 at 40k, under a cosine schedule). The chain was also
+   still improving (1.18 -> 1.10) but less steeply. The 4-layer transformer was dropped from the CE sweep. A
+   d=256, 4-layer transformer, or the same transformer for 160k steps, might well cross 1.10. I would not write
+   "beats a transformer"; I would write "matches or beats the small transformers and MLPs we trained at this
+   context length, at equal parameter count and step budget", and I would run the one extra transformer
+   (section 4).
+2. **16 bytes of context is the regime where a linear recurrence is least disadvantaged.** Lin & Tegmark and
+   Shen (section 1.2) say the chain's advantage should shrink or reverse as context grows. The report should
+   either show the context-length scaling or say explicitly that the comparison is at short context.
+3. **Parameter count is not the right axis for the n-gram comparison.** The 8-gram "parameters" are 7.6M
+   stored counts; it uses all 147M bytes once and no gradient steps. The chain and transformer each see ~164M
+   targets (40k x 256 x 16). Fine, but say it. Also Witten-Bell is not the strongest smoothing; interpolated
+   Kneser-Ney typically gains a few hundredths of a bit at this order. Cheap to add (section 4).
+4. **TinyStories has known train/validation duplication.** A secondary source (appendix of arXiv:2406.03947)
+   reports ~30% of the original TinyStories validation set appears in the training set. You use V2 and split
+   the official validation file by story; I do not know whether V2 is clean. For 16-byte windows and bpb this
+   matters little (any 16-byte string of English recurs anyway), and it affects all models equally, so it does
+   not change the ranking, but it should be checked and stated (section 4).
+5. The chain is 16x cheaper per step than the balanced tree in supervised signal terms: it gets a target at
+   every position. The balanced tree gets one target per window. Your "more data / more steps is null" for the
+   balanced tree (160k steps, 4x) argues this is not the whole story, but it is a confound for the "sharing is
+   the lever" claim. The clean ablation is a *shared* balanced tree with per-position targets (a re-rooted or
+   causal tree), or an unshared chain with per-position readouts; `txt_chain_chi64_ce` (unshared chain, one
+   target) at 1.196 vs `txt_mps_chi64_ce` (shared, 16 targets) at 1.244 actually says the unshared chain is
+   *better* at chi=64, and only at chi=128+ does the shared chain pull ahead (and the unshared chain at chi=128
+   was not run). So "sharing one core with a prediction at every position" is the lever only in combination
+   with width. Be careful how this is phrased.
+
+### 2.2 Squared loss vs log-loss for text: this is the real finding, and I think the explanation is representational
+
+Numbers: `txt_chain_chi32` MSE 1.70 bpb / Brier 0.415 vs `txt_chain_chi32_ce` 1.27 bpb / Brier 0.361.
+`txt_mps_chi128` MSE Brier 0.372 vs CE Brier 0.323. The CE-trained model beats the MSE-trained model *on the
+MSE objective*. That rules out "the loss just measures different things" and leaves two hypotheses:
+
+- **Optimisation.** The MSE model is stuck. Against this: your ALS-vs-SGD comparison at n=4 one-hot found SGD
+  reaches the ALS solution. For this: that comparison is at n=4 and MSE only; it says nothing about whether the
+  MSE optimum of the class is as good as the CE optimum's Brier. And the lr grid for MSE was two values with
+  gradient clipping at 1.0 on a loss of scale 0.2, where gradients are tiny. Not excluded.
+- **Representation.** With a softmax readout and the constant channel, the copy-init TTN at tiny chi *is* a
+  log-linear model: logits = sum over positions of per-position tables, i.e. a product of experts
+  `p(y|x) ∝ Π_i g_i(y, x_i)`. Raising chi adds low-rank interaction terms in log-space. Under squared loss the
+  same architecture represents `p(y|x) = Σ_i g_i(y, x_i) + interactions`: an additive mixture of per-position
+  predictors. For text, a product of per-position experts is a far better low-order model than a sum of them
+  (this is why MaxEnt n-gram models, Rosenfeld 1996, and interpolated n-grams work the way they do). Evidence
+  already in your results: `tb_linear`, which is literally "sum of per-position tables", goes from 3.11 bpb
+  under MSE to 2.47 under CE, same direction and roughly the same ratio as the TTNs. So the conjecture is: the
+  conditional next-byte distribution has much lower multilinear rank in log-probability space than in
+  probability space.
+
+The cheap experiment that separates these (section 4): train the chain with **Brier loss on softmax outputs**
+(a proper scoring rule, same optimum as CE, but log-space parametrisation). If softmax+Brier ≈ softmax+CE
+>> raw+Brier, it is the parametrisation; if softmax+Brier ≈ raw+Brier, it is the objective/optimisation. I
+would bet on the former, and that is the headline-grade result: "multilinear models of text should be
+log-polynomial, not polynomial".
+
+Note this is the opposite of Hui & Belkin's conclusion that square loss is competitive with CE for NLP. They
+used neural nets whose last layer can shape the output freely; your model cannot, and the contrast is exactly
+what makes it interesting. Cite them and say so.
+
+### 2.3 Images: memorisation and calibration are not TTN-specific; the magnitude is
+
+All CE-trained image models, baselines included, drive training CE to ~0 and then their held-out CE rises:
+`ib_fashion_cnn_c32_lr0.001_ce` has min val CE 0.34 bits at step 2000 and 1.05 at the end; `ib_fashion_mlp_h2048`
+0.46 -> 0.81. The TTNs are far worse: `img_fashion_sh_chi16_ce` 0.51 -> 7.9 bits. So the right statement is
+"every unregularised interpolating classifier here overfits log-loss; the TTN overfits it an order of magnitude
+harder". A plausible TTN-specific reason worth one sentence: the logit scale of a depth-6 multilinear model is a
+product of six core norms, so a 20% growth in each core is a 3x logit scale for free, and nothing in the loss
+or architecture (no LayerNorm, no weight decay) stops it. The squared loss has a finite minimiser, so it cannot
+do this. Known in general (Guo et al., "On calibration of modern neural networks", ICML 2017), new in
+magnitude.
+
+Two presentation fixes: (i) report held-out CE at the best checkpoint (early stopping) for *every* image model,
+not only the TTN 4k runs, so the comparison is like for like; your 4k-step TTN runs land at 0.54-0.61 bits on
+Fashion, i.e. in the same band as the MLPs; (ii) report a clipped or median log-loss, or temperature-scaled
+log-loss (fit one scalar on val), because the mean is dominated by a handful of confidently wrong test points at
+the 1e-30 floor. If temperature scaling brings the TTN to ~0.6 bits, the honest summary is "overconfident, not
+wrong", which is a much smaller claim than "log-loss blows up".
+
+Also: `img_mnist_pixel_chi8_ce` diverged (training loss 2e24, 10% accuracy). With 1024 leaves the ±60 clip on
+the carried log-scale is exceeded. Drop it or fix the clip; do not let it into a table.
+
+"Accuracy saturates at chi ~ 16" and "shared vs unshared makes no difference" are both solid and consistent
+with the literature. "Models memorise the training set" is true of the MLP and CNN too, so do not present it as
+a property of TTNs.
+
+### 2.4 Joint least-squares density failing at 8 bytes: expected
+
+ISE `||q||^2 - 2 E_data[q]` weights errors by `p(x)`. The collision probability `Σ_x p(x)^2` of 8-byte windows is
+tiny, so the objective is dominated by the few frequent windows and the gradient signal from everything else
+vanishes relative to the `||q||^2` term, which penalises mass everywhere. This is the standard reason L2 density
+estimation is not used for high-entropy discrete distributions; Born-machine / log-likelihood training (Han et
+al. 2018; Miller et al. 2021) exists precisely to avoid it. I would keep T3 as a short negative result with this
+explanation and not spend more compute on it.
+
+### 2.5 Bond spectra: "effective rank ~1 but truncation to 48/64 hurts" is not a paradox, it is the wrong operator
+
+Two separate issues:
+
+1. **The uncentred spectrum is dominated by the mean state.** Every leaf state is `[1, e(x)]` and the copy
+   init passes the constant up, so `G = E[h h^T]` has a large `μ μ^T` component and `exp(entropy(s^2))` is
+   ~1 regardless of what the model does. Your `spectra_c` (centred) is the number to report; see the numbers
+   below.
+2. **`G^{1/2} E^{1/2}` assumes the two sides of the cut are independent.** The quantity that actually controls
+   the loss after projecting bond u onto `P` is `E_x ||J_u(x) (I-P) h_u(x)||^2`, where the same `x` appears on
+   both sides. When prefix and suffix are strongly dependent (text), the product-of-marginals spectrum can be
+   nearly rank-1 while this quantity is full-rank. Your truncation test measures the right thing; the spectrum
+   does not. Say this explicitly, and then either drop the spectrum from the text analysis or replace it with a
+   data-coupled version: solve `min_P E_x ||J_u(x)(I-P)h_u(x)||^2` over rank-k `P` (a few hundred Adam steps on a
+   chi x k factor per bond, on 20k held-out windows). If a *learned* rank-48 projector recovers the full loss,
+   the bond is not really used and the balanced truncation was just a bad basis; if it does not, the state
+   genuinely needs 64 dimensions on the data, which is the Hankel-rank statement from spectral learning.
+
+In WFA language: the chain's bond-t state must linearly separate every context whose next-byte distribution
+differs, because the readout is linear. Needing all 64 (or 128, 256) dimensions is then not surprising at all:
+it is the rank of the data's Hankel matrix restricted to what the model has learned, and natural-language
+Hankel spectra decay slowly. That is also why chi keeps paying off (1.50 -> 1.24 -> 1.10 -> 1.03 for 32 ->
+256) with no sign of saturation, whereas the image TTN saturates at 16. This contrast *is* the structure
+result, and it matches Lu et al. / Convy et al. Put the chi-scaling curves of text and images side by side.
+
+**I checked point 1 by re-running `mps_analyze` on `txt_mps_chi64_lr0.003_ce` (5k windows for the Grams, 10k for
+evaluation).** Uncentred effective rank per bond: 1.03 at bond 0 rising to ~4 at bonds 14-15, with
+`s_2/s_1 ≈ 0.03-0.35`: the mean state is 3-30x everything else. Centred effective rank: 15, 25, 27, 27, 27,
+26, 26, 27, 29, 32, 35, 38, 41, 43, 38, 13 (bonds 0..15 of 64), and the 48th centred singular value is still
+13-23% of the first on bonds 1-14. Truncation on this run: k=32 2.31 bpb, k=48 1.71, k=56 1.46, full 1.28.
+So "effective rank ~1" is the constant channel, full stop; the centred spectrum is broad and agrees with the
+truncation test. Report `spectra_c`/`eff_rank_c`, say why, and keep the truncation curve as the primary
+measure. (Leaf ablation on the same run, bits lost when byte t is replaced by its mean, t = 16 back .. 1 back:
+0.001, 0.003, 0.007, 0.009, 0.018, 0.029, 0.044, 0.06, 0.11, 0.19, 0.29, 0.47, 0.74, 1.48, 2.60, 3.51. That is a
+clean, roughly geometric recency profile, halving every ~1.3 bytes, which is the exponential-decay signature
+Lin & Tegmark and Shen predict for a linear recurrence. It is a nice figure.)
+
+### 2.6 Smaller things
+
+- The STUDY numbers quote the chi=64 chain at 1.20 bpb; `result.json` has 1.244 test / 1.237 val on 100k
+  windows. The 1.20 is presumably a 20k-window subset. Use one evaluation set everywhere.
+- "Longer context, more data, larger batch: null" was established under squared loss on the balanced tree.
+  Under log-loss on the chain none of these has been tested, and for the chain (a recurrence) context length
+  is the interesting one. Do not carry the "null" over.
+- `txt_chi64_long` (100k steps) is listed in the narrative but the CE scan ran only 40k steps for everything;
+  all CE text models were still improving at the end. State that all numbers are at a fixed 40k-step budget.
+- The report narrative still says "Squared loss throughout" and "Apple M4 laptop". It needs rewriting for the
+  log-loss results, not patching.
+
+## 3. Framing and headline
+
+For a reader who knows ML but not tensor networks, do not lead with "tensor networks". Lead with the model
+class in their language and let the TN vocabulary be the second paragraph:
+
+> A tree tensor network is a network with no nonlinearities: every node multiplies its two inputs with a
+> trilinear map, so the whole model is a polynomial in the input features whose monomials are organised by a
+> tree. With a softmax on top it is a log-linear model over all products of per-position features, with a
+> low-rank interaction tensor (an "exponential machine"). The chain version with one shared core is a linear
+> second-order RNN, equivalently a weighted finite automaton, with a softmax readout.
+
+Candidate headline (pick one, the first is my preference):
+
+1. **"Polynomial models of text should be polynomial in log-probability."** The same architecture is a weak
+   next-byte predictor as a probability model and a competitive one as a logit model, even by Brier score; the
+   constant channel plus softmax makes it a product of per-position experts at init, and bond dimension buys
+   low-rank interactions on top. (Needs the softmax+Brier control in section 4 to be safe.)
+2. **"A nonlinearity-free recurrent model matches small transformers on byte-level TinyStories at 16 bytes of
+   context, and it does so by using every dimension of its state."** True, interpretable, and ties the
+   capability result to the structure result. Needs the stronger transformer baseline and a context-length
+   scan to be safe.
+3. For the image half, one subsection, not a headline: "on MNIST/Fashion a 2-D-tree polynomial classifier sits
+   between an MLP and a small CNN, saturates at bond dimension 16, memorises like everything else, and is
+   extremely overconfident under log-loss because its logit scale is a product of six core norms."
+
+Honesty items that belong in the first screen of the report: fixed 40k-step budget with models still improving;
+transformer baseline is 2 layers; comparison is at 16-byte context; n-gram is Witten-Bell on all data; possible
+TinyStories train/val overlap; all image CE numbers are end-of-training unless marked.
+
+## 4. Cheap things to run or check before writing up
+
+Ordered by information per GPU-minute. All are hours, not days, on the A10.
+
+1. **Softmax + Brier loss on the chain (chi=128, one lr, one seed).** The single most informative run; decides
+   whether 2.2 is representational or optimisational. ~1 hour.
+2. **Context-length scan for the CE chain**: n = 8, 16, 32, 64 at chi=128, same budget. Tests the Lin-Tegmark /
+   Shen prediction that a linear recurrence stops paying for context, and makes the transformer comparison
+   honest (run the transformer at the same n). ~4 runs.
+3. **One stronger transformer under CE**: d=256, 4 layers, lr 1e-3 and 3e-4, 40k steps; and the existing
+   d=128 L2 for 160k steps. If either crosses 1.10, soften the claim; if not, the claim is safe. ~3 runs.
+4. **Interpolated Kneser-Ney 8- and 10-gram** instead of (or next to) Witten-Bell. Pure CPU, under an hour.
+5. **Dedup check**: fraction of validation stories (or of 64-byte validation windows) that occur verbatim in the
+   147M training bytes. A hash set over the training file; minutes. Report the number.
+6. **Early-stopped and temperature-scaled held-out CE for all image models**, from the curves you already have
+   (best-checkpoint val CE is already in `result.json`; temperature scaling needs the saved params, which you
+   have). No training.
+7. **Centred spectra and a learned rank-k projector for the chi=64 chain** (section 2.5). One script, ~20
+   minutes.
+8. **Unshared chain at chi=128 under CE** (`txt_chain_chi128_ce`) so the "sharing is the lever" claim has the
+   matched comparison at the width where it is made. One run.
+9. Drop or fix `img_mnist_pixel_chi8_ce`.
+
+Things I would *not* spend more time on: T3 joint density; more squared-loss text runs; more image seeds; the
+MI-vs-lag plug-in estimates beyond what you have (they will say what Lu et al. and Lin & Tegmark already say).
+
+## Sources checked
+
+- Stoudenmire & Schwab 2016, arXiv:1605.05775. Efthymiou, Hidary, Leichenauer 2019, arXiv:1906.06329.
+- Cohen, Sharir, Shashua 2016 (COLT); Levine, Yakira, Cohen, Shashua 2018 (ICLR).
+- Han et al. 2018 (PRX 8, 031012); Cheng, Wang, Xiang, Zhang 2019 (PRB 99, 155131); Glasser et al. 2019 (NeurIPS).
+- Miller, Rabusseau, Terilla 2021 (AISTATS, PMLR 130); Bradley, Stoudenmire, Terilla 2020 (MLST 1, 035008);
+  Pestun & Vlassopoulos 2017, arXiv:1710.10248; Gallego & Orús, arXiv:1708.01525; Su, Zhou, Mo, Simonsen 2024,
+  arXiv:2405.04590.
+- Rabusseau, Li, Precup 2019 (AISTATS, PMLR 89); Balle, Carreras, Luque, Quattoni 2014 (Machine Learning);
+  Sutskever, Martens, Hinton 2011 (ICML); Novikov, Trofimov, Oseledets, arXiv:1605.03795.
+- Lu, Kanász-Nagy, Kukuljan, Cirac, arXiv:2103.06872; Convy, Huggins, Liao, Whaley, arXiv:2103.00105 (MLST 2022);
+  Lin & Tegmark 2017 (Entropy 19, 299); Shen 2019, arXiv:1905.04271.
+- Hui & Belkin 2021 (ICLR), arXiv:2006.07322; Guo, Pleiss, Sun, Weinberger 2017 (ICML).
+- TinyStories overlap: appendix of arXiv:2406.03947 (secondary source; not verified for V2).
+
+exec
+/bin/bash -lc 'cat litreview/sequences.md litreview/images.md litreview/structure.md' in /lambda/nfs/general-experiments/ttn-real-data
+ succeeded in 0ms:
+# Literature review: tensor networks for sequence and language modelling
+
+Scope: MPS / tensor-train / TTN / Born-machine models of sequences and text, and the model families they are
+equivalent to (weighted finite automata, linear second-order and multiplicative RNNs, HMMs, linear RNNs / SSMs).
+It also covers loss and training choices and analyses of how much "entanglement" or bond dimension language
+needs. Every entry below was checked against an arXiv, publisher or proceedings page, and numbers are quoted
+only where a primary source gave them. Items marked *(abstract only)* were checked only at abstract level.
+
+## 1. Overview
+
+The physics-inspired line of work on tensor-network language models began in 2017. Pestun, Terilla and
+Vlassopoulos framed language as a translation-invariant MPS with the Born rule, Pestun and Vlassopoulos proposed
+tree/DAG networks, and Gallego and Orús argued for a renormalization-style tree. Most of these papers are
+conceptual, and their experiments use synthetic grammars (parity, Tomita, Motzkin), tiny alphabets or small
+real-text sets such as email addresses. Training is usually DMRG-style sweeps or Adam on a Born-rule NLL. A
+second line, from automata theory, shows that uniform MPS, Born machines, HMMs, predictive state representations
+and weighted finite automata are the same or nested model classes (Glasser et al. 2019; Adhikary/Srinivasan et
+al. 2021). It also shows that a WFA is exactly a *linear second-order RNN* (Rabusseau et al. 2019) and gives
+spectral (Hankel-SVD) learning algorithms with canonical forms and truncation theory. A third line, from
+NLP and deep learning, built multiplicative and tensor-product RNNs (Giles 1992; Sutskever et al. 2011; Wu et
+al. 2016) and, more recently, explicit tensor-train language models with softmax readouts on PTB and WikiText-2
+(TSLM 2019; TTLM 2024). The closest prior art to our shared-core chain is TTLM: a uniform, purely multilinear
+core with a softmax readout at each position. TTLM was tested only at the word level with ranks of 50 or less,
+and it overfit beyond rank about 25. On the data side, two-point mutual information in text decays roughly as a
+power law (Ebeling and Pöschel 1994; Lin and Tegmark 2017). Bipartite MI grows sub-volume but as a power law
+(Hilberg; Chen et al. 2025, "L2M"), which implies that a recurrent or MPS state must grow with context length.
+Analyses of trained TN language models' entanglement are rare. The one we found (Tangpanitanon et al. 2022) is
+on sentiment classification, not language modelling. We found no prior tensor-network work on TinyStories or on
+byte-level natural text at our scale, and no head-to-head of squared loss and log-loss for TN language models.
+
+## 2. Works (most relevant first)
+
+### A. Direct prior art: tensor-network language models with real text
+
+1. **Su, Zhou, Mo, Simonsen (2024). "Language Modeling Using Tensor Trains."** arXiv:2405.04590.
+   https://arxiv.org/abs/2405.04590
+   TTLM is a uniform tensor-train language model with recurrence h_t = f(x_t)^T G h_{t-1}, no nonlinearity in
+   the recurrence, and softmax(V h_t) readout, trained with cross-entropy, SGD and truncated BPTT. The authors
+   show that second-order RNNs, recurrent arithmetic circuits and multiplicative-integration RNNs are special
+   cases once a nonlinearity is added. At rank or hidden size 20, test perplexity on WikiText-2 / PTB was 82.3 /
+   99.3 for TTLM-Large, 94.9 / 106.8 for TTLM-Tiny, 96.6 / 115.3 for a vanilla RNN and 96.0 / 108.2 for a
+   second-order RNN. The *unfactored* base TTLM did very badly (546 / 560). TTLM-Large got worse beyond rank
+   about 25 (overfitting), the vanilla RNN kept improving up to 40, and adding tanh slowed the best validation
+   perplexity.
+   *Relation:* this is essentially our shared-core chain (multilinear, uniform core, logit readout at every
+   position), so the architecture is not new. What our study adds is byte level, chi up to 256 with clean,
+   seed-stable gains (1.50 → 1.24 → 1.10 → 1.03 bpb), much more data (147M bytes), and baselines (WB 8-gram,
+   transformer, MLP) that it beats. TTLM saw overfitting and a ceiling at small ranks.
+
+2. **Miller, Rabusseau, Terilla (2021). "Tensor Networks for Probabilistic Sequence Modeling."** AISTATS 2021,
+   PMLR 130:3079–3087. arXiv:2003.01039. https://arxiv.org/abs/2003.01039
+   A uniform MPS (u-MPS) Born machine trained with Adam on NLL. Its evaluation can be parallelised to depth
+   O(log n), and the paper gives regex-conditioned sampling. On Tomita grammars and a Motzkin (context-free)
+   language at bond dimension 20–50, the u-MPS generalised to longer strings better than LSTM, HMM and
+   transformer baselines. The only real text was about 4k email addresses (bond dimension 50, per-character test
+   perplexity 7.3, about 2.9 bits/char), with no n-gram or neural baseline.
+   *Relation:* the canonical u-MPS sequence model. We use a logit readout instead of the Born rule and test on
+   natural text at much larger scale with strong baselines. Their real-text evidence is very thin.
+
+3. **Zhang, Zhang, Ma, Gu, Su, Song (2019). "A Generalized Language Model in Tensor Space" (TSLM).** AAAI 2019,
+   33:7450–7458. arXiv:1901.11167. https://arxiv.org/abs/1901.11167
+   This models a sentence as a tensor-product space of word vectors, shows the representation generalises
+   n-gram models, and decomposes it into a recursive (RNN-like) computation of conditional probabilities. It is
+   evaluated on PTB and WikiText. *(abstract only)*
+   *Relation:* an early "TN contains n-grams" argument. It matches our finding that unshared trees behave like
+   smoothed n-grams and that sharing and recurrence are what move a model past them.
+
+4. **Pestun, Terilla, Vlassopoulos (2017). "Language as a matrix product state."** arXiv:1711.01416.
+   https://arxiv.org/abs/1711.01416
+   Proposes modelling language as a translation-invariant MPS with Born-rule probabilities (a "trace-density"
+   model), motivated by the fixed-range limits of n-grams and HMMs. It is conceptual, with no large-scale
+   experiments.
+   *Relation:* the original proposal behind our shared-core chain. We test it empirically, with a logit
+   readout instead of the Born rule.
+
+5. **Pestun, Vlassopoulos (2017). "Tensor network language model."** arXiv:1710.10248.
+   https://arxiv.org/abs/1710.10248
+   Defines a language model on a DAG (trees in particular) with multilinear maps at the vertices, gives an
+   algebro-geometric analysis of the parameter space for trees, and discusses translation. Theory only.
+   *Relation:* the conceptual ancestor of our unshared balanced and recency trees. We find that such trees,
+   without sharing, plateau at n-gram-like 1.18–1.27 bpb.
+
+6. **Gallego, Orús (2022). "Language Design as Information Renormalization."** SN Computer Science 3:140.
+   arXiv:1708.01525. https://arxiv.org/abs/1708.01525
+   Interprets Chomsky's MERGE as a coarse-graining tensor (PCFG-like), so a TTN/MERA-style network gives
+   power-law-decaying correlations in language. Theoretical.
+   *Relation:* motivates balanced trees for text. Our results run the other way: with the shared chain plus
+   recency bias at a 16-byte context, balanced trees did *worse*. But a 16-byte window is far too short to test
+   their long-range argument.
+
+7. **Bradley, Stoudenmire, Terilla (2020). "Modeling sequences with quantum states: a look under the hood."**
+   Machine Learning: Science and Technology 1(3). arXiv:1910.07425. https://arxiv.org/abs/1910.07425
+   Uses a DMRG-like algorithm that builds an MPS from the reduced densities of the empirical distribution, with
+   an analysis of generalisation error against training fraction on even-parity bitstrings.
+   *Relation:* the exact or sweeping style of training. Our ALS-vs-SGD comparison found SGD is not
+   optimiser-limited, and this was on real text rather than parity.
+
+8. **Stokes, Terilla (2019). "Probabilistic Modeling with Matrix Product States."** Entropy 21(12):1236.
+   arXiv:1902.06888. https://arxiv.org/abs/1902.06888
+   A gradient-free, DMRG-adapted training procedure for MPS Born machines, demonstrated on parity learning.
+   *Relation:* the same remark as for item 7. Their DMRG-style training is a sweep alternative, and we found
+   exact ALS no better than SGD on our 4-byte setting.
+
+9. **Bradley, Vlassopoulos (2021). "Language Modeling with Reduced Densities."** Compositionality (Nov 2021).
+   arXiv:2007.03834. https://arxiv.org/abs/2007.03834
+   A category-theoretic account in which text statistics map to reduced density operators, whose Loewner order
+   models entailment. Theory only.
+   *Relation:* the background for reading bond spectra as "meaning" subspaces. Our G^{1/2}E^{1/2} spectra are
+   a concrete, gauge-invariant version of reduced-density spectra.
+
+10. **Tangpanitanon, Mangkang, Bhadola, Minato, Angelakis, Chotibut (2022). "Explainable natural language
+    processing with matrix product states."** New Journal of Physics 24:053032. arXiv:2112.08628.
+    https://arxiv.org/abs/2112.08628
+    Maps single-layer recurrent arithmetic circuits (RACs) to MPS for movie-review sentiment classification. The
+    entanglement entropy saturates well below the area-law maximum log2(chi), and accuracy stops improving once
+    it does (about 99% training accuracy at a small chi*).
+    *Relation:* the closest prior "entanglement of a trained text TN" analysis. It *contrasts* with our
+    next-byte finding: our chi=64 chain uses nearly all of its bond dimension (truncating to 48 raises loss from
+    1.20 to 1.62 bpb). Classification can be served by a small chi, while language modelling apparently needs
+    more.
+
+11. **Harvey, Yeung, Meichanetzidis (2025). "Sequence processing with quantum-inspired tensor networks."**
+    Scientific Reports, doi:10.1038/s41598-024-84295-2 (arXiv:2308.07865). https://arxiv.org/abs/2308.07865
+    Unitary, log-treewidth tree and MPS-like networks for binary sequence classification (bioinformatics and
+    NLP), also run on trapped-ion hardware. *(abstract only)*
+    *Relation:* classification only, small scale. Not a language model.
+
+12. **van der Poel, Zhao (2024). "Entangling Machine Learning with Quantum Tensor Networks."** arXiv:2403.12969.
+    https://arxiv.org/abs/2403.12969
+    Factored-core MPS models of Motzkin spin chains as a proxy for language-like long-range correlations,
+    trained for valid-string classification. *(abstract only)*
+    *Relation:* still synthetic. We found no evidence that this line has reached natural text.
+
+13. **Hou, Li, You (2023/2025). "Sequential learning on a Tensor Network Born machine with Trainable Token
+    Embedding."** arXiv:2311.05050. https://arxiv.org/abs/2311.05050
+    An MPS Born machine with trainable POVM-based token embeddings in place of one-hot physical indices, applied
+    to RNA sequences. It reports lower NLL than one-hot embeddings and says it beats GPT-2 on single-site
+    statistics. *(abstract only)*
+    *Relation:* learned embeddings beat one-hot leaves, which agrees with our null result for one-hot leaves.
+
+### B. Equivalent model classes: WFAs, HMMs, Born machines, second-order and multiplicative RNNs
+
+14. **Rabusseau, Li, Precup (2019). "Connecting Weighted Automata and Recurrent Neural Networks through
+    Spectral Learning."** AISTATS 2019, PMLR 89:1630–1639. arXiv:1807.01406. https://arxiv.org/abs/1807.01406
+    Proves that WFAs and *linear second-order RNNs* are equally expressive on discrete sequences, and gives a
+    provable spectral (Hankel-tensor, low-rank) learning algorithm for linear 2-RNNs.
+    *Relation:* our shared-core chain *is* a linear 2-RNN, so its hidden state is a WFA state. The softmax
+    readout makes the output distribution log-linear in that state, so it is no longer a WFA probability. This
+    is the formal equivalence our framing relies on.
+
+15. **Li, Precup, Rabusseau (2024). "Connecting Weighted Automata, Tensor Networks and Recurrent Neural
+    Networks through Spectral Learning."** Machine Learning (2024). arXiv:2010.10029.
+    https://arxiv.org/abs/2010.10029
+    The journal extension adds the WFA ↔ tensor-train (MPS) correspondence and scales spectral learning to very
+    large Hankel matrices using TT structure.
+    *Relation:* the same equivalence, stated directly in tensor-network language.
+
+16. **Adhikary, Srinivasan, Miller, Rabusseau, Boots (2021). "Quantum Tensor Networks, Stochastic Processes,
+    and Weighted Automata."** AISTATS 2021, PMLR 130:2080–2088. arXiv:2010.10653.
+    https://arxiv.org/abs/2010.10653
+    (The arXiv version lists Srinivasan first.) Shows that uniform MPS, Born machines and locally purified states
+    have equivalent representations, for infinitely long sequences, as PSRs, HMMs, hidden quantum Markov models
+    and stochastic or probabilistic WFAs.
+    *Relation:* places our uniform chain in the WFA/PSR family.
+
+17. **Glasser, Sweke, Pancotti, Eisert, Cirac (2019). "Expressive power of tensor-network factorizations for
+    probabilistic modeling."** NeurIPS 2019. arXiv:1907.03741. https://arxiv.org/abs/1907.03741
+    Non-negative MPS ≡ HMMs, Born machines and locally purified states. The paper proves *unbounded* separations
+    in the bond dimension each needs for some distributions, shows complex tensors can be arbitrarily cheaper
+    than real ones, and shows LPS dominate.
+    *Relation:* explains why the parametrisation matters (unconstrained real cores with a logit readout, in our
+    case). We did not try Born, complex or LPS readouts.
+
+18. **Chiu, Rush (2020). "Scaling Hidden Markov Language Models."** EMNLP 2020, pp. 1341–1349.
+    arXiv:2011.04640. https://arxiv.org/abs/2011.04640
+    HMMs with up to 2^15–2^16 states (the non-negative MPS / WFA analogue). Test perplexity was PTB 116.0 and
+    WikiText-2 158.2, against 141.2 / 234.3 for a Kneser-Ney 5-gram and 88.8 / 117.5 for a 2×256 LSTM.
+    Perplexity kept improving with more states, with diminishing returns.
+    *Relation:* the closest "large-state finite-automaton LM on real text" result. Like our chain, a large
+    linear-state model clearly beats n-grams, but in their case it stays behind LSTMs. Our chain uses far
+    fewer states (chi=256) without the non-negativity constraint.
+
+19. **Giles, Miller, Chen, Chen, Sun, Lee (1992). "Learning and Extracting Finite State Automata with
+    Second-Order Recurrent Neural Networks."** Neural Computation 4(3):393–405. doi:10.1162/neco.1992.4.3.393
+    Second-order (input × state tensor) RNNs learn regular grammars, and finite automata can be extracted from
+    them.
+    *Relation:* the historical origin of the "core A (chi × d × chi)" recurrence. Theirs had a sigmoid. Ours is
+    purely multilinear.
+
+20. **Sutskever, Martens, Hinton (2011). "Generating Text with Recurrent Neural Networks."** ICML 2011,
+    pp. 1017–1024. https://www.cs.utoronto.ca/~ilya/pubs/2011/LANG-RNN.pdf
+    The multiplicative RNN, with an input-dependent factored transition tensor plus tanh, trained with
+    Hessian-free optimisation on character-level text. It surpassed the sequence memoizer. The commonly cited
+    figure is 1.60 bits/char on the Hutter Wikipedia data, quoted in later papers' tables (e.g. HyperNetworks,
+    arXiv:1609.09106) on a slightly different split.
+    *Relation:* the nearest character-level predecessor of our shared-core byte model. Our chain removes the
+    tanh and keeps the multiplicative core. The bpb values are not comparable (different corpus; TinyStories is
+    much easier).
+
+21. **Wu, Zhang, Zhang, Bengio, Salakhutdinov (2016). "On Multiplicative Integration with Recurrent Neural
+    Networks."** NeurIPS 2016, pp. 2856–2864. arXiv:1606.06630. https://arxiv.org/abs/1606.06630
+    Replaces W x + U h with a Hadamard product (W x) ⊙ (U h). This adds almost no parameters and gives gains on
+    character LM and other tasks.
+    *Relation:* the Hadamard form is a rank-restricted (CP-like) version of our full core A. RACs (item 23) and
+    TTLM build on it.
+
+22. **Khrulkov, Novikov, Oseledets (2018). "Expressive power of recurrent neural networks."** ICLR 2018.
+    arXiv:1711.00811. https://arxiv.org/abs/1711.00811
+    Identifies multiplicative RNNs with TT decompositions and proves that a shallow (CP / canonical) network
+    needs exponentially larger width to emulate a TT-RNN.
+    *Relation:* theory for why the chain (TT) can do better than flat or low-depth factorisations. It agrees
+    with the chain beating our unshared and MLP baselines.
+
+23. **Levine, Sharir, Ziv, Shashua (2017/2018). "On the Long-Term Memory of Deep Recurrent Networks."**
+    arXiv:1710.09431 (ICLR 2018 workshop track). https://arxiv.org/abs/1710.09431
+    Defines the Start–End separation rank for recurrent arithmetic circuits (multiplicative-integration RNNs
+    viewed as TNs) and proves that depth increases it combinatorially.
+    *Relation:* separation rank is the TN bond rank across a cut, the quantity our bond-spectrum and truncation
+    analysis measures. Their claim that depth matters suggests a two-layer chain as an untried lever.
+
+24. **Levine, Sharir, Cohen, Shashua (2019). "Quantum Entanglement in Deep Learning Architectures."** Physical
+    Review Letters 122:065301. arXiv:1803.09780. https://arxiv.org/abs/1803.09780
+    TN equivalents of deep convolutional and recurrent networks. "Information reuse" lets them support
+    volume-law entanglement, unlike single MPS or RBM.
+    *Relation:* a single-layer chain is limited to entanglement of at most log chi across any cut. That fits our
+    observation that bond dimension is saturated.
+
+25. **Yu, Zheng, Anandkumar, Yue (2017/2019). "Long-term Forecasting using Higher Order Tensor RNNs"** (earlier
+    title "Long-term Forecasting using Tensor-Train RNNs"). arXiv:1711.00073. https://arxiv.org/abs/1711.00073
+    Higher-order state-transition tensors compressed in TT format, with approximation guarantees. They report
+    5–12% better long-term prediction than RNN/LSTM on continuous time series.
+    *Relation:* a "tensor-train RNN" in name, but for multivariate forecasting with nonlinearities, not
+    discrete text.
+
+26. **Hsu, Kakade, Zhang (2012). "A Spectral Algorithm for Learning Hidden Markov Models."** Journal of
+    Computer and System Sciences (2012); COLT 2009. arXiv:0811.4413. https://arxiv.org/abs/0811.4413
+    **Balle, Carreras, Luque, Quattoni (2014). "Spectral learning of weighted automata: a forward-backward
+    perspective."** Machine Learning 96:33–63. doi:10.1007/s10994-013-5416-x
+    Provable, SVD-based (Hankel-matrix) learning of HMMs and WFAs from substring statistics, applied to NLP.
+    *Relation:* the non-gradient alternative for exactly our model class. We did not try spectral
+    initialisation. Our ALS experiment is a related "exact" baseline.
+
+27. **Balle, Panangaden, Precup (2015). "A Canonical Form for Weighted Automata and Applications to
+    Approximate Minimization."** LICS 2015. arXiv:1501.06841 (extended: "Singular Value Automata and
+    Approximate Minimization," arXiv:1711.05994). https://arxiv.org/abs/1501.06841
+    An SVD canonical form of a WFA's (infinite) Hankel matrix, obtained by truncation for approximate
+    minimisation, with error bounds.
+    *Relation:* this is the automata-theory version of our "balanced truncation" analysis. Our G^{1/2}E^{1/2}
+    singular values are Hankel singular values under a particular weighting (product of marginals over a finite
+    context). The idea of reading bond usage this way is established. What our study adds is measuring it on a
+    trained byte-level LM.
+
+### C. Linear RNNs / state-space models (the modern relatives)
+
+28. **Katharopoulos, Vyas, Pappas, Fleuret (2020). "Transformers are RNNs: Fast Autoregressive Transformers with
+    Linear Attention."** ICML 2020. arXiv:2006.16236. https://arxiv.org/abs/2006.16236
+    **Orvieto, Smith, Gu, Fernando, Gulcehre, Pascanu, De (2023). "Resurrecting Recurrent Neural Networks for
+    Long Sequences" (LRU).** ICML 2023, PMLR 202:26670–26698. arXiv:2303.06349.
+    https://arxiv.org/abs/2303.06349
+    **Gu, Dao (2023). "Mamba: Linear-Time Sequence Modeling with Selective State Spaces."** arXiv:2312.00752.
+    https://arxiv.org/abs/2312.00752
+    Linear attention is a linear RNN with a matrix-valued state. LRU shows that a linear, diagonal recurrence
+    with good initialisation and normalisation matches deep SSMs. Mamba makes the (diagonal) transition
+    input-dependent, a structured special case of a second-order, input-dependent transition A(x_t), and
+    reaches transformer-level LM quality.
+    *Relation:* our chain is the dense, unstructured, single-layer extreme of "input-dependent linear
+    recurrence". Mamba-style models restrict A(x) to diagonal or low-rank but stack layers with nonlinear mixing.
+    Our copy-style near-identity init is analogous to LRU's near-unit-modulus init.
+
+29. **Arora, Eyuboglu, Timalsina, Johnson, Poli, Zou, Rudra, Ré (2024). "Zoology: Measuring and Improving Recall
+    in Efficient Language Models."** ICLR 2024. arXiv:2312.04927. https://arxiv.org/abs/2312.04927
+    Attention-free (gated-convolution and recurrent) models trail attention by up to 2.1 perplexity on the
+    Pile, with 82% of the gap due to associative recall. For recall, state dimension must grow with sequence
+    length.
+    *Relation:* an independent argument that fixed-state recurrent models are state-size-limited, which agrees
+    with our finding that every unit of chi is used. At a 16-byte context, recall is a minor factor.
+
+### D. Statistics of language relevant to bond dimension
+
+30. **Lin, Tegmark (2017). "Critical Behavior in Physics and Probabilistic Formal Languages."** Entropy
+    19(7):299. arXiv:1606.06737. https://arxiv.org/abs/1606.06737
+    Proves that MI decays exponentially with distance under any probabilistic regular grammar (any finite-state
+    HMM / Markov model) and can decay as a power law under context-free grammars. Plug-in MI on enwik8, French
+    text and Slate articles decays roughly as a power law. An LSTM's generated text reproduces the slope but
+    underestimates long-range MI. A bigram Markov model's MI dies off by distance of about 10.
+    *Relation:* the standard reason to expect any finite-chi MPS/WFA to eventually fail at long range. Our
+    data-MI-vs-lag analysis repeats theirs on TinyStories bytes. At a 16-byte context we are in the regime where
+    finite chi is not yet the limit.
+
+31. **Ebeling, Pöschel (1994). "Entropy and long-range correlations in literary English."** Europhysics
+    Letters 26(4):241–246. arXiv:cond-mat/0204108. https://arxiv.org/abs/cond-mat/0204108
+    Letter-level MI and block entropies of *Moby Dick* and Grimm's tales, with correlations out to a few hundred
+    letters and power-law scaling.
+    *Relation:* the original character-level measurement our plug-in MI-vs-lag curve should be compared with.
+
+32. **Takahashi, Tanaka-Ishii (2019). "Evaluating Computational Language Models with Scaling Properties of
+    Natural Language."** Computational Linguistics 45(3):481–513. doi:10.1162/coli_a_00355
+    Tests n-grams, PCFGs, Pitman–Yor, neural LMs and GANs against Zipf, Heaps, Ebeling, Taylor and long-range
+    correlation laws. Only gated RNNs (LSTM, GRU, QRNN) reproduce long memory.
+    *Relation:* a ready-made battery for checking whether our chain's samples have long memory, which our study
+    has not done.
+
+33. **Shen (2019). "Mutual Information Scaling and Expressive Power of Sequence Models."** arXiv:1905.04271.
+    https://arxiv.org/abs/1905.04271
+    Shows MI in linear RNNs (and empirically in LSTMs) decays exponentially with time lag, while transformers
+    capture power-law MI more efficiently.
+    *Relation:* predicts that our multilinear chain (a linear RNN in the state) has exponentially decaying MI at
+    fixed chi. That doesn't matter at 16 bytes, but it limits longer contexts. It may also explain the null
+    result for "longer context".
+
+34. **Chen, Mayné i Comas, Jin, Luo, Soljačić (2025). "L²M: Mutual Information Scaling Law for Long-Context
+    Language Modeling."** NeurIPS 2025. arXiv:2503.04725. https://arxiv.org/abs/2503.04725
+    Measures *bipartite* MI between adjacent text blocks, which grows as a sub-volume power law (relaxed
+    Hilberg). They derive that a model's history state must grow at least that fast, and verify it on
+    transformers and SSMs. The paper draws an explicit analogy to entanglement scaling.
+    *Relation:* the most direct statement of "what bond dimension text needs". Our truncation result (nearly
+    all chi used at 16 bytes) is consistent with it. A chi-vs-context-length sweep against their bound would be
+    a natural and possibly new experiment for TNs.
+
+35. **Dębowski (2020). *Information Theory Meets Power Laws: Stochastic Processes and Language Models.***
+    Wiley, ISBN 9781119625384.
+    A book-length treatment of Hilberg's conjecture (block mutual information grows as a sublinear power of
+    length) and its consequences for language models.
+    *Relation:* the theoretical background for items 30 and 34.
+
+### E. Loss and training choices
+
+36. **Han, Wang, Fan, Wang, Zhang (2018). "Unsupervised Generative Modeling Using Matrix Product States."**
+    Physical Review X 8:031012. arXiv:1709.01662. https://arxiv.org/abs/1709.01662
+    **Cheng, Wang, Xiang, Zhang (2019). "Tree tensor networks for generative modeling."** Physical Review B
+    99:155131. arXiv:1901.02217. https://arxiv.org/abs/1901.02217
+    Born-machine MPS and then TTN, trained by NLL with DMRG-like two-site sweeps that adapt bond dimension. The
+    TTN beats the MPS on binary MNIST log-likelihood because it shortens correlation paths. These are images,
+    not text.
+    *Relation:* the reference TN generative-training recipe. We use SGD/Adam with a logit readout instead. Their
+    TTN-beats-MPS result on images does not carry over to our text setting, where the shared chain wins.
+
+37. **Novikov, Panov, Oseledets (2021). "Tensor-Train Density Estimation."** UAI 2021, PMLR 161:1321–1331.
+    arXiv:2108.00089. https://arxiv.org/abs/2108.00089
+    A (non-Born) TT expansion of a density trained with Riemannian optimisation. The paper explicitly notes that
+    a *direct L2 loss between p and q_θ* is tractable for this model.
+    *Relation:* prior art for our "least-squares density" formulation (||q||² − 2E[q]). That formulation
+    exists. Our new information is that it works on 4-byte but fails on 8-byte text windows.
+
+38. **Hur, Hoskins, Lindsey, Stoudenmire, Khoo (2023). "Generative modeling via tensor train sketching."**
+    Applied and Computational Harmonic Analysis 67. arXiv:2202.11788. https://arxiv.org/abs/2202.11788
+    Non-iterative estimation of TT densities from samples by solving small linear systems per core. Sample
+    complexity is logarithmic in dimension for Markov-like models.
+    *Relation:* another "exact / linear-algebra" alternative to SGD, akin to our ALS check.
+
+39. **Ben-Dov, Chen (2025). "Regularized second-order optimization of tensor-network Born machines."**
+    arXiv:2501.18691. https://arxiv.org/abs/2501.18691
+    **Tang, Khoo, Ying (2025). "Initialization and training of matrix product state probabilistic models."**
+    arXiv:2505.06419. https://arxiv.org/abs/2505.06419
+    Recent work on optimisation difficulties of MPS Born machines. One paper uses a regularised Newton method
+    because single-core NLL has no closed form. The other identifies a "causality trap", where trained MPS
+    behave like causal models that miss non-local correlations. *(abstract only)*
+    *Relation:* shows that Born-machine training is still considered hard. Our logit-readout chain trained
+    cleanly (three seeds within 0.001 bpb), which may be an argument for logit readouts over the Born rule.
+
+40. **Hui, Belkin (2021). "Evaluation of Neural Architectures Trained with Square Loss vs Cross-Entropy in
+    Classification Tasks."** ICLR 2021. arXiv:2006.07322. https://arxiv.org/abs/2006.07322
+    Finds square loss comparable to or better than cross-entropy across NLP, ASR and vision *classification*
+    benchmarks. The abstract does not mention language modelling.
+    *Relation:* our results split. For image TTNs, squared loss gives better calibration with similar accuracy,
+    which agrees. For next-byte text, squared loss is much worse (1.51 vs 1.10 bpb), which contradicts any
+    expectation that their result carries over to language modelling. We found no TN-LM paper that compares the
+    two. TN language models use either Born NLL (u-MPS, Han et al.) or softmax CE (TTLM, TSLM).
+
+### F. Dataset
+
+41. **Eldan, Li (2023). "TinyStories: How Small Can Language Models Be and Still Speak Coherent English?"**
+    arXiv:2305.07759. https://arxiv.org/abs/2305.07759
+    A synthetic GPT-3.5/4-generated corpus of children's stories, on which models under 10M parameters (even a
+    single transformer block) produce fluent text.
+    *Relation:* our corpus. We found no prior tensor-network work on TinyStories.
+
+## 3. Gaps / what seems new in our study (honest assessment)
+
+**Already done before (we should not claim novelty):**
+- *The shared-core multilinear chain with a softmax readout at every position.* It is a linear second-order
+  RNN, equivalently a WFA state with a log-linear readout (Rabusseau et al. 2019), and it is essentially TTLM
+  (Su et al. 2024). It is also a uniform MPS (Miller et al. 2021; Pestun et al. 2017), and the multiplicative
+  RNN without tanh (Sutskever et al. 2011). TSLM (2019) already argued that TN language models generalise
+  n-grams.
+- *Tree-shaped TN language models* were proposed (Pestun and Vlassopoulos 2017; Gallego and Orús 2022). TTN
+  generative models exist for images (Cheng et al. 2019).
+- *Least-squares (L2) density fitting with tensor trains* exists (TTDE, Novikov et al. 2021).
+- *Reading bond usage through Hankel / balanced singular values and truncation* is standard in WFA
+  approximate minimisation (Balle, Panangaden and Precup 2015). Entanglement-entropy saturation versus chi was
+  studied for MPS text classifiers (Tangpanitanon et al. 2022).
+- *MI-vs-lag of text* (Ebeling and Pöschel 1994; Lin and Tegmark 2017) and *bipartite MI scaling implying
+  state growth* (Chen et al. 2025).
+
+**Apparently new or under-reported (we did not find prior work):**
+- *A TN language model on byte-level natural text at this scale with strong baselines.* Prior real-text TN
+  language models are word-level PTB/WikiText with rank ≤ 50 (TTLM, which overfit beyond rank about 25) or tiny
+  email sets (u-MPS). We found no TN language model on TinyStories. Clean, seed-stable scaling with chi up to
+  256, ending below a Witten-Bell 8-gram fit to all 147M bytes and a small transformer at matched 16-byte
+  context, does not appear in the literature. *Caveat:* the transformer is small (417k params) and the context
+  is short, so this is not evidence that TNs rival transformers in general. HMMs with about 2^15 states (Chiu
+  and Rush 2020) also beat n-grams but stayed behind LSTMs.
+- *A controlled ablation separating which levers matter.* Weight sharing with a prediction at every position,
+  recency placement near the root, width chi and log-loss help. Extra bias / constant channels, one-hot leaves,
+  more data and longer context did not. Unshared trees behaving like smoothed n-grams even at 4M params is a
+  new empirical observation consistent with older theory.
+- *Squared loss versus log-loss for TN language models.* Not found. Our sharp gap on text (1.51 vs 1.10 bpb),
+  set against squared loss's better calibration on images, refines Hui and Belkin (2021) rather than
+  contradicting them: their claim concerns classification.
+- *Exact ALS versus SGD on real text for the same TN.* The physics literature mostly assumes sweeps, and the
+  recent literature (Ben-Dov and Chen 2025; Tang et al. 2025) treats Born-machine optimisation as hard. Our
+  null result for SGD with a logit readout is new but small (4-byte windows).
+- *A gauge-invariant bond spectrum under the product of marginals, plus a truncation test, for a trained
+  byte-level LM.* The finding that the chi=64 chain needs almost all of its bonds contrasts with the
+  low-entanglement saturation seen for sentiment classification (Tangpanitanon et al. 2022). It is consistent
+  with L2M and Zoology state-size arguments. The weighting by product of marginals is our own choice, and the
+  balanced-truncation idea itself is not.
+
+**Obvious follow-ups suggested by the literature:** a chi-vs-context-length sweep tested against the L2M
+bipartite-MI bound; Born or complex readouts (Glasser et al.: complex cores can be far cheaper); spectral (Hankel)
+initialisation of the chain; a two-layer or "deep" chain, since Levine et al. show depth multiplies
+separation rank; and the Takahashi and Tanaka-Ishii long-memory tests on chain samples.
+# Literature review: tensor networks for supervised learning and image classification
+
+Scope: MPS / TTN / PEPS / MERA-style classifiers on MNIST, Fashion-MNIST (F-MNIST) and CIFAR; weight sharing, orderings and leaf design; expressive power and inductive bias; training pathologies (memorisation, calibration, initialisation, loss choice). Every entry below was checked against its arXiv or proceedings page. Numbers marked "(paper)" were read from the paper's own text. Numbers taken from a secondary table say so.
+
+## 1. Overview
+
+The field began with Stoudenmire & Schwab (2016). They trained an MPS on cos/sin pixel features of 14x14 MNIST with DMRG-style sweeps and squared loss, and reached 0.97% test error at χ=120. Later work changed the training (SGD/Adam with autodiff and softmax cross-entropy; Efthymiou et al. 2019), the geometry (2-D hierarchical TTNs, MERA-inspired isometric trees, PEPS, entangled-plaquette and string-bond states) and the leaves (patches and "squeezed" blocks instead of single pixels). On MNIST and F-MNIST the results have stayed in a narrow band. Pure tensor-network classifiers reach about 98-99% on MNIST and 88-91% on F-MNIST. Beating that takes a CNN front end (CNN-PEPS 91.2%, CNN-snake-SBS 92.3% on F-MNIST) or extra machinery such as residual or polynomial-network blocks, dropout and normalisation (ResMPS 91.5%, DTTN 92.4% on F-MNIST). CIFAR-10 is still weak for classical TN classifiers. DCTN reports at most 54.8%, and Liu et al. use only binary CIFAR tasks. The one exception is the multilinear "deep tree TN" DTTN (2025): its LayerNorm variant reports 95% on CIFAR-10, but it looks much more like a modern polynomial network than a classical TTN. Three findings recur:
+- Every expressive TN classifier memorises the training set: near 100% training accuracy at modest χ, with test accuracy that saturates early.
+- 2-D-aware geometries beat 1-D snakes at equal bond dimension.
+- Training needs care with norms and initialisation. Gradients explode or vanish over many sites, and the fixes are copy/identity-style initialisation and norm regularisation.
+
+On the theory side, the Cohen–Shashua line shows that a convolutional arithmetic circuit (linear maps plus product pooling) is exactly a hierarchical Tucker / tree tensor network. Pooling geometry sets which input partitions can carry high separation rank (bond dimension). Data suit such models exactly when they have low "entanglement" across the tree's canonical partitions.
+
+Our shared-weight, patch-leaf, Z-order TTN is in effect a weight-shared ConvAC. Its accuracy (98.7 / 89.7) sits at the top of the pure-TN range, not above it. Our observations of memorisation, of χ saturating at ~16, and of sharing making no difference all agree with prior reports. The calibration contrast between log-loss and squared loss, and the gauge-invariant bond-spectrum and balanced-truncation analysis, have little direct precedent that we could find.
+
+## 2. Works
+
+### 2.1 Tensor-network classifiers (empirical)
+
+1. **Stoudenmire, E. M. & Schwab, D. J. (2016). "Supervised Learning with Tensor Networks."** NeurIPS 29. arXiv:1605.05775 (arXiv title: "Supervised Learning with Quantum-Inspired Tensor Networks"). https://arxiv.org/abs/1605.05775
+   One MPS with a label index, applied to the product feature map φ(x)=[cos(πx/2), sin(πx/2)] over 14x14 downsampled MNIST pixels in a zig-zag 1-D order. It was trained with DMRG-like two-site sweeps on a quadratic cost. Test error was about 5% at χ=10, 2% at χ=20 and 0.97% at χ=120, with training error 0.05% (paper).
+   *Relation:* This is the baseline for our image setup. They show the same memorisation (training error almost zero) and fast saturation in χ. We use SGD, a 2-D tree, learned patch embeddings with a constant channel, and shared weights rather than pixel cos/sin leaves on a snake.
+
+2. **Novikov, A., Trofimov, M. & Oseledets, I. (2016/2017). "Exponential Machines."** ICLR 2017 workshop. arXiv:1605.03795. https://arxiv.org/abs/1605.03795
+   A predictor with every multiplicative feature interaction, ∏_k x_k^{i_k} with i_k∈{0,1}. In other words the leaves are [1, x_k] and the weight tensor is stored as a tensor train. It is trained with stochastic Riemannian optimisation, which beat SGD on the cores in their experiments. Random Gaussian initialisation of the cores slowed or froze training, which they attribute to vanishing/exploding gradients and to high-order terms dominating. Initialising the TT as a linear model, so that low-order terms dominate, fixed it (paper).
+   *Relation:* This is the direct ancestor of our leaf = [1, embedding] and our near-identity init. Our null result for extra constant channels on internal bonds, and our observation that plain SGD is not optimiser-limited (exact ALS gives no gain), add to their SGD vs Riemannian comparison.
+
+3. **Efthymiou, S., Hidary, J. & Leichenauer, S. (2019). "TensorNetwork for Machine Learning."** arXiv:1906.06329. https://arxiv.org/abs/1906.06329
+   An MPS on full 28x28 images with cos/sin features, trained by autodiff with Adam (lr 1e-4, batch 50) on softmax cross-entropy. Results were ~98% on MNIST and ~88% on F-MNIST, with essentially no dependence on χ and training accuracy near 100%. On MNIST, cross-entropy and the original squared loss gave "no significant difference in terms of final accuracies" (paper).
+   *Relation:* This agrees with our accuracy saturation in χ and with loss choice mattering little for image accuracy. It reports nothing on calibration or held-out log-loss, which is where we find that the losses differ sharply.
+
+4. **Glasser, I., Pancotti, N. & Cirac, J. I. (2018/2020). "From probabilistic graphical models to generalized tensor networks for supervised learning."** IEEE Access 8 (2020). arXiv:1806.05964. https://arxiv.org/abs/1806.05964
+   Introduces "generalized" TNs that can copy inputs: string-bond states (snake-SBS, 2D-SBS), entangled plaquette states (EPS) with translation-invariant 2x2 plaquettes, EPS-SBS, and CNN-snake-SBS. Training uses SGD on cross-entropy. All networks reach near 100% training accuracy for bond dimension >6. F-MNIST test accuracy: EPS-SBS 88.6%, snake-SBS 89.2%, CNN-snake-SBS 92.3% (paper). EPS-SBS reaches about 98.9% on MNIST (as tabulated by Meng et al., below). The authors write that "better regularization techniques or network architectures have to be developed".
+   *Relation:* This agrees with our memorisation finding. It is an early instance of weight sharing (translation-invariant plaquettes) in image TNs. The 89% F-MNIST ceiling without a CNN matches our 89.7%.
+
+5. **Liu, D., Ran, S.-J., Wittek, P., Peng, C., Blázquez García, R., Su, G. & Lewenstein, M. (2019). "Machine learning by unitary tensor network of hierarchical tree structure."** New J. Phys. 21, 073059. arXiv:1710.04833 (earlier title: "Machine Learning by Two-Dimensional Hierarchical Tensor Networks: A Quantum Information Theoretic Perspective on Deep Architectures"). https://arxiv.org/abs/1710.04833
+   A 2-D hierarchical TTN of isometric ("unitary") tensors on 16x16 MNIST, built as one-vs-all classifiers and trained with a MERA-inspired environment/SVD update. Bond dimension was about 8-10. Results: 98% train, 95% test for 10 classes; binary CIFAR-10 (horses vs planes) on grayscale. Test accuracy fell for χ>4 with 1000 samples per class, an overfitting effect that more data removed (paper).
+   *Relation:* This is the closest precursor to our 2-D Z-order binary TTN for images. Ours is unconstrained (non-isometric), trained end-to-end on 10 classes, shares weights and reaches higher accuracy (98.7%).
+
+6. **Stoudenmire, E. M. (2018). "Learning relevant features of data with multi-scale tensor networks."** Quantum Sci. Technol. 3, 034003. arXiv:1801.00315. https://arxiv.org/abs/1801.00315
+   Builds a layered tree of isometries without supervision. Each layer keeps the top eigenvectors of a reduced covariance ("density") matrix of the data features, chosen by a truncation-error cutoff ε. Only the top tensor is then trained for classification. Pixels are grouped in raster (row-by-row) order, and the author suggests 2-D grouping might work better. Results: MNIST 97.44% at ε=1e-3; 98.08% at ε=6e-4, with top bonds 328/444; 98.11% when supervised weights are mixed in. F-MNIST 88.97% test, 95.38% train (paper).
+   *Relation:* Choosing bond dimensions from a data-Gram eigenspectrum is a close conceptual relative of our bond-spectrum / truncation analysis. The difference is that our spectrum uses both the state Gram and the environment Gram of a trained supervised model (balanced truncation), not the data covariance alone.
+
+7. **Martyn, J., Vidal, G., Roberts, C. & Leichenauer, S. (2020). "Entanglement and Tensor Networks for Supervised Image Classification."** arXiv:2007.06082. https://arxiv.org/abs/2007.06082
+   Asks what state the Stoudenmire–Schwab MPS has learned. The natural candidate, the sum of the class's training images, has a flat or slowly decaying Schmidt spectrum across the top/bottom half cut. That state would need χ≈N_train, so the χ=120 MPS cannot represent it. They then use "block product states" (a small PEPS or MPS inside each n×n block, product across blocks) trained with Adam on NLL plus a log-norm regulariser. With 2x2 blocks these reach 99.97% training accuracy. Test accuracy is only 94.7-95.5% on MNIST and 86.5-87.3% on F-MNIST (paper). The conclusion is that long-range entanglement may not be needed, but these models overfit badly.
+   *Relation:* Their Schmidt-spectrum analysis of a data-defined state is the nearest precedent for our bond spectra. Ours applies a gauge-invariant spectrum to the trained model. Their result supports our memorisation finding and shows that patch/block leaves alone (with no cross-block bonds) are not enough.
+
+8. **Cheng, S., Wang, L. & Zhang, P. (2021). "Supervised learning with projected entangled pair states."** Phys. Rev. B 103, 125117. arXiv:2009.09932. https://arxiv.org/abs/2009.09932
+   A PEPS over the pixel grid with the label on the central tensor, trained with Adam on softmax cross-entropy. Tensors are initialised uniformly in [0, 0.01]. MNIST: PEPS best test 97.02% at D=5, training already 99.68% at D=2 and 99.99% at D=3. CNN-PEPS: 99.31%. PEPS clearly beats an MPS at equal D. F-MNIST: PEPS 88.3%, CNN-PEPS 91.2%, MLP 88.3% (paper).
+   *Relation:* It supports 2-D geometry over 1-D at fixed bond dimension, and very fast memorisation at tiny D. Our TTN without a CNN (89.7% F-MNIST) is slightly above their pure PEPS.
+
+9. **Cheng, S., Wang, L., Xiang, T. & Zhang, P. (2019). "Tree tensor networks for generative modeling."** Phys. Rev. B 99, 155131. arXiv:1901.02217. https://arxiv.org/abs/1901.02217
+   A Born-machine TTN for (binarised) MNIST, with a 2-D tree layout. It gives better log-likelihood than an MPS because correlations decay polynomially in the tree rather than exponentially along a chain.
+   *Relation:* This is the generative counterpart. It supports the 2-D tree over the snake MPS, and it connects to our "least-squares density" experiments (which are on text, not images).
+
+10. **Sun, Z.-Z., Peng, C., Liu, D., Ran, S.-J. & Su, G. (2020). "Generative tensor network classification model for supervised machine learning."** Phys. Rev. B 101, 075135. arXiv:1903.10742. https://arxiv.org/abs/1903.10742
+    One generative MPS per class, with classification by Hilbert-space fidelity. MNIST reaches 97.6% at χ=32 and F-MNIST about 88.2%. Training is reported to be much faster than a discriminative MPS (paper).
+    *Relation:* A generative-classifier alternative. Its accuracy is comparable to discriminative TNs and below ours.
+
+11. **Selvan, R. & Dam, E. B. (2020). "Tensor Networks for Medical Image Classification."** MIDL 2020, PMLR 121:721-732. arXiv:2004.10076. https://arxiv.org/abs/2004.10076. Follow-up: **Selvan, R., Ørting, S. & Dam, E. B. (2021). "Locally orderless tensor networks for classifying two- and three-dimensional medical images."** MELBA 2021:5. arXiv:2009.12280. https://arxiv.org/abs/2009.12280
+    LoTeNet "squeezes" k×k patches into the feature dimension, summarises each patch with a small MPS into a vector, and stacks these layers hierarchically. Cross-entropy, Adam, χ=5. It is close to CNN AUCs on PCam (0.943 vs 0.96) and better on LIDC, with roughly 10x less GPU memory (paper).
+    *Relation:* This is the closest precedent for patch leaves plus hierarchical aggregation, essentially a patch-leaf tree of MPS blocks. Our learned linear patch embedding with a constant channel, feeding a strictly multilinear tree, is a variation on it.
+
+12. **Blagoveschensky, P. & Phan, A. H. (2020). "Deep convolutional tensor network."** NeurIPS 2020 workshop on Quantum Tensor Networks in ML. arXiv:2005.14506. https://arxiv.org/abs/2005.14506
+    Stacks EPS layers with weight sharing (convolution-like) and locality. One EPS layer reaches 98.75% on MNIST and 89.38% on F-MNIST. Adding depth increases overfitting: F-MNIST drops to 87.65% with two layers and 75.94% with three. CIFAR-10 stays at 38.6-54.8%. All models reach about 100% training accuracy unless stopped early (paper).
+    *Relation:* It matches our accuracies almost exactly with shared weights, and it documents the memorisation regime. It suggests that depth and sharing do not by themselves close the gap to CNNs, which agrees with our "shared vs unshared makes no difference".
+
+13. **Meng, Y.-M., Zhang, J., Zhang, P., Gao, C. & Ran, S.-J. (2023). "Residual Matrix Product State for Machine Learning."** SciPost Phys. 14, 142. arXiv:2012.11841. https://arxiv.org/abs/2012.11841
+    Uses the feature map φ(x)=(1, x). The "simple ResMPS" is exactly an MPS whose tensors have an identity slice, T[1]=I, plus a learned slice, so each site is "identity + update". With dropout, sResMPS reaches 98.98% on MNIST and 90.76% on F-MNIST; with ReLU, aResMPS reaches 99.00% / 91.46% (paper). The paper also tabulates earlier TN results: MPS 98.55/88, unitary tree TN 95, EPS-SBS 98.85/88.6, PEPS 88.3, CNN-PEPS 91.2.
+    *Relation:* Its [1, x] leaves with an identity-plus-residual structure are essentially our copy-style near-identity init with a constant channel, so that part of our design is not new. Their linear sResMPS with dropout slightly beats our F-MNIST number, which suggests regularisation is the remaining lever.
+
+14. **Chen, H. & Barthel, T. (2024). "Machine learning with tree tensor networks, CP rank constraints, and tensor dropout."** IEEE TPAMI 46, 7825. arXiv:2305.19440. https://arxiv.org/abs/2305.19440
+    A 2-D TTN with branching ratio b=4 on 16x16 cos/sin pixel features, Born-rule class probabilities, NLL loss, and Adam with Gaussian init (σ=0.4). A full (unconstrained) TTN overfits: MNIST validation is stuck at 92-93% for m>4, and F-MNIST validation reaches only ~84% while training is ~100%. CP-rank-constrained tensors with tensor dropout reach 98.3% on MNIST and 90.3% on F-MNIST (paper).
+    *Relation:* This is the most directly comparable modern TTN classifier. Our unconstrained, shared-weight patch-leaf TTN reaches 98.7 / 89.7 without CP constraints. The difference is likely the patch embedding and weight sharing, which counter the overfitting they see in full TTNs. We have not tested CP-rank or tensor-dropout regularisation.
+
+15. **Kodama, N. X., Bocharov, A. & da Silva, M. P. (2022/2025). "Image Classification by Throwing Quantum Kitchen Sinks at Tensor Networks."** Phys. Rev. A 111, 012630 (2025). arXiv:2208.13895. https://arxiv.org/abs/2208.13895
+    A TTN over random non-local ("quantum kitchen sink") features, trained with Adam. It imposes layer-wise weight sharing ("translational symmetry") on the TTN. Sharing hurt at χ=2. At χ=4 it was neutral to slightly better on 3-vs-5 MNIST (0.44% → 0.35% error), with large parameter savings (paper).
+    *Relation:* This is a direct precedent for per-level weight sharing in a TTN classifier. Its "neutral at adequate χ" result agrees with our finding that sharing makes no difference.
+
+16. **Nie, C., Chen, J. & Chen, Y. (2025). "Deep Tree Tensor Networks for Image Recognition."** arXiv:2502.09928, also a NeurIPS 2025 poster ("Deep Tree Tensor Networks"). https://arxiv.org/abs/2502.09928
+    A tree-shaped multilinear network of "antisymmetric interacting modules" (two linear branches combined by a Hadamard product, no activations). It models feature interactions of order 2^L. Reported results: 99.30% MNIST, 92.36% F-MNIST, 95.0% CIFAR-10 (LayerNorm variant), and up to 82.4% ImageNet top-1. The base model uses BatchNorm during training (folded at inference); LayerNorm is optional (read from the arXiv HTML; not independently checked).
+    *Relation:* This qualifies any claim that multilinear tree models are inherently capped near MLP accuracy. With wide channels, overlapping or mixing linear layers, normalisation and modern training, a polynomial tree reaches CNN-level accuracy. Our gap to the CNN (98.7 vs 99.3; 89.7 vs 92.6) is therefore probably architectural (one tree, narrow bonds, non-overlapping patches), not a consequence of multilinearity itself.
+
+17. **Grant, E., Benedetti, M., Cao, S., Hallam, A., Lockhart, J., Stojevic, V., Green, A. G. & Severini, S. (2018). "Hierarchical quantum classifiers."** npj Quantum Inf. 4, 65. arXiv:1804.03680. https://arxiv.org/abs/1804.03680. Related: **Huggins, W., Patil, P., Mitchell, B., Whaley, K. B. & Stoudenmire, E. M. (2019). "Towards quantum machine learning with tensor networks."** arXiv:1803.11537 (journal version, believed Quantum Sci. Technol. 2019, not verified). https://arxiv.org/abs/1803.11537
+    TTN- and MERA-shaped unitary circuits as classifiers (Iris, MNIST binary tasks), and tree/MPS circuits for discriminative and generative learning.
+    *Relation:* These are the MERA/TTN "quantum" lineage. Their models are unitary and low-χ, and they are not competitive with our classical, unconstrained TTN. They are background only.
+
+18. **Wall, M. L. & D'Aguanno, G. (2021). "Tree-tensor-network classifiers for machine learning: From quantum-inspired to quantum-assisted."** Phys. Rev. A 104 (2021). arXiv:2104.02249. https://arxiv.org/abs/2104.02249. Also **Reyes, J. & Stoudenmire, E. M. (2021). "Multi-scale tensor network architecture for machine learning."** Mach. Learn.: Sci. Technol. 2(3) (2021). arXiv:2001.08286. https://arxiv.org/abs/2001.08286
+    The first uses unsupervised TTN isometries as a feature extractor followed by a linear classifier (MNIST, human activity recognition). The second coarse-grains with wavelets (MERA-like layers) and then trains an MPS by DMRG.
+    *Relation:* More hierarchical/MERA-style variants. Neither changes the accuracy picture.
+
+### 2.2 Expressive power and inductive bias
+
+19. **Cohen, N., Sharir, O. & Shashua, A. (2016). "On the Expressive Power of Deep Learning: A Tensor Analysis."** COLT 2016, PMLR 49:698-728. arXiv:1509.05009. https://arxiv.org/abs/1509.05009
+    Convolutional arithmetic circuits (ConvACs: locally applied linear maps, multiplicative pooling, weight sharing) are equivalent to hierarchical Tucker decompositions, i.e. TTNs, while shallow ones correspond to CP. Almost all functions realised by a polynomial-size deep ConvAC need exponential size when shallow.
+    *Relation:* Our image model (patch embedding, then a binary product-pooling tree with per-level shared linear maps) is a ConvAC/HT model. The theory therefore applies directly, and our model is not a new architecture class.
+
+20. **Cohen, N. & Shashua, A. (2016). "Convolutional Rectifier Networks as Generalized Tensor Decompositions."** ICML 2016, PMLR 48:955-963. arXiv:1603.00162. https://arxiv.org/abs/1603.00162
+    Replacing products with ReLU/max-pooling gives "generalized" tensor decompositions. Depth efficiency is weaker for rectifier networks than for ConvACs.
+    *Relation:* This is the formal link between our multilinear TTN and the CNN baseline. Greater depth efficiency does not imply better learnability, and our CNN still wins.
+
+21. **Cohen, N. & Shashua, A. (2017). "Inductive Bias of Deep Convolutional Networks through Pooling Geometry."** ICLR 2017. arXiv:1605.06743. https://arxiv.org/abs/1605.06743
+    Separation rank across a partition measures the correlations a network can model. Pooling geometry decides which partitions can get exponential separation rank. Contiguous pooling favours interleaved partitions over coarse ones (left/right, top/bottom), which suits natural images.
+    *Relation:* Our Z-order tree is a contiguous pooling geometry. Our per-bond spectra are empirical measurements of exactly these separation ranks (bond usage) for the canonical tree partitions.
+
+22. **Levine, Y., Yakira, D., Cohen, N. & Shashua, A. (2018). "Deep Learning and Quantum Entanglement: Fundamental Connections with Implications to Network Design."** ICLR 2018. arXiv:1704.01552. https://arxiv.org/abs/1704.01552
+    Maps ConvACs to TNs. The entanglement (correlation) a network can support across a partition is bounded by a min-cut over its channel widths, so per-layer widths control the inductive bias. The authors confirm this empirically on ReLU ConvNets.
+    *Relation:* This is the theoretical basis for reading bond dimension as correlation capacity across a cut. It agrees with our finding that width χ is a main lever for text. For images, accuracy saturates at χ~16, which suggests the required cut ranks are small.
+
+23. **Levine, Y., Sharir, O., Cohen, N. & Shashua, A. (2019). "Quantum Entanglement in Deep Learning Architectures."** Phys. Rev. Lett. 122, 065301. arXiv:1803.09780. https://arxiv.org/abs/1803.09780
+    Deep convolutional and recurrent networks reuse information (overlapping/copying), which lets them support volume-law entanglement, beyond what a TTN or MPS of polynomial χ can.
+    *Relation:* It explains a structural limit of strict trees like ours (no input reuse or overlap) relative to CNNs, and why generalized TNs with copying (Glasser; DCTN) and overlapping models can do better.
+
+24. **Khrulkov, V., Novikov, A. & Oseledets, I. (2018). "Expressive power of recurrent neural networks."** ICLR 2018. arXiv:1711.00811. https://arxiv.org/abs/1711.00811
+    Tensor-train ("recurrent TT") networks correspond to multiplicative RNNs. Emulating them with a shallow CP network needs exponentially larger width, the RNN analogue of Cohen et al.
+    *Relation:* Our shared-core chain is exactly a recurrent TT network with shared cores. This is its expressivity theory (more relevant to the text half of the study).
+
+25. **Khrulkov, V., Hrinchuk, O. & Oseledets, I. (2019). "Generalized Tensor Models for Recurrent Neural Networks."** ICLR 2019. arXiv:1901.10801. https://arxiv.org/abs/1901.10801
+    Extends the result to RNNs with ReLU-style nonlinearities, which keep universality and depth efficiency.
+    *Relation:* Background for comparing the multilinear chain against nonlinear sequence models.
+
+26. **Levine, Y., Sharir, O., Ziv, A. & Shashua, A. (2017). "Benefits of Depth for Long-Term Memory of Recurrent Networks"** (arXiv v1 title: "On the Long-Term Memory of Deep Recurrent Networks"). arXiv:1710.09431. https://arxiv.org/abs/1710.09431
+    Defines the Start-End separation rank of recurrent arithmetic circuits. A shallow RAC's rank is bounded by its width (independent of length); deep RACs reach combinatorially higher rank. The deep case was posed as a conjecture, later proved in arXiv:2003.10163.
+    *Relation:* Our chain's bond χ caps exactly this Start-End rank. Our finding that the χ=64 chain uses nearly its whole bond dimension is consistent with long-range memory being rank-limited.
+
+27. **Glasser, I., Sweke, R., Pancotti, N., Eisert, J. & Cirac, J. I. (2019). "Expressive power of tensor-network factorizations for probabilistic modeling."** NeurIPS 2019. arXiv:1907.03741 (subtitle: "with applications from hidden Markov models to quantum machine learning"). https://arxiv.org/abs/1907.03741
+    Proves unbounded separations in required bond dimension between non-negative MPS (≈HMMs), real/complex Born machines and locally purified states.
+    *Relation:* Relevant to our density formulation, where q is a signed multilinear "least-squares density" rather than a Born or non-negative model. That parameterisation is not covered by these separations.
+
+28. **Convy, I., Huggins, W., Liao, H. & Whaley, K. B. (2022). "Mutual information scaling for tensor network machine learning."** Mach. Learn.: Sci. Technol. (2022), doi:10.1088/2632-2153/ac44a9. arXiv:2103.00105. https://arxiv.org/abs/2103.00105
+    Data mutual information across a bipartition lower-bounds the entanglement a probabilistic TN classifier needs. MI is estimated by logistic regression. Tiny Images shows clear boundary-law MI scaling. MNIST looks more like a strongly correlated (volume-law-ish) Gaussian model that bends over, so the evidence there is less clear (paper).
+    *Relation:* This is the closest precedent for our "bond spectra vs plug-in MI of the data" comparison. They measure MI only, while we compare it against what the trained model's bonds actually use. Their MNIST result is a caution against assuming a low-entanglement area law for MNIST.
+
+29. **Alexander, Y., De La Vega, N., Razin, N. & Cohen, N. (2023). "What Makes Data Suitable for a Locally Connected Neural Network? A Necessary and Sufficient Condition Based on Quantum Entanglement."** NeurIPS 2023. arXiv:2303.11249. https://arxiv.org/abs/2303.11249
+    A locally connected network (and its TN equivalent) can fit a distribution accurately iff the data have low entanglement under the canonical partitions of the tree. The paper also proposes a feature-reordering preprocessing that lowers this entanglement.
+    *Relation:* This gives a formal rationale for our leaf-placement results: on text, putting the most recent byte next to the root helps, and leaf ablation by position is informative. It also suggests reordering leaves to minimise cut entanglement as a principled follow-up.
+
+30. **Razin, N., Maman, A. & Cohen, N. (2022). "Implicit Regularization in Hierarchical Tensor Factorization and Deep Convolutional Neural Networks."** ICML 2022, PMLR 162:18422-18462. arXiv:2201.11729. https://arxiv.org/abs/2201.11729
+    Gradient descent on hierarchical tensor factorizations (TTNs) is implicitly biased toward low hierarchical tensor rank, which for ConvACs means a bias toward locality.
+    *Relation:* It predicts what our bond spectra should show under SGD (low effective rank). For the text chain it is somewhat at odds with our observation that the χ=64 chain fills its bond dimension, which may reflect data that is genuinely high-rank across cuts.
+
+31. **Khavari, B. & Rabusseau, G. (2021). "Lower and Upper Bounds on the VC-Dimension of Tensor Network Models"** (NeurIPS 2021 title: "Lower and Upper Bounds on the Pseudo-Dimension of Tensor Network Models"). arXiv:2106.11827. https://arxiv.org/abs/2106.11827
+    VC/pseudo-dimension of any linear TN model is O(N_params · log #nodes), with a bound for MPS classifiers as a function of bond dimension.
+    *Relation:* Parameter-count capacity bounds are consistent with weight sharing reducing capacity, but our "sharing makes no difference" result shows these bounds are loose in practice.
+
+### 2.3 Training issues: memorisation, initialisation, loss, calibration
+
+32. **Barratt, F., Dborin, J. & Wright, L. (2021/2022). "Improvements to Gradient Descent Methods for Quantum Tensor Network Machine Learning."** NeurIPS 2021 workshop on Quantum Tensor Networks in ML. arXiv:2203.03366. https://arxiv.org/abs/2203.03366
+    Gradient-trained TNs suffer exploding or vanishing gradients from naive initialisation. The paper proposes "copy node" initialisation, which replaces a fraction of nodes with copy (generalised identity) tensors to get a well-scaled effective linear map, plus a gradient-based bond-dimension regulariser.
+    *Relation:* Our copy-style near-identity init is essentially this idea, so it is not new. Our log-domain, normalised contraction addresses the same exploding/vanishing-product problem at the forward-pass level.
+
+33. **Strashko, A. & Stoudenmire, E. M. (2022). "Generalization and Overfitting in Matrix Product State Machine Learning Architectures."** arXiv:2208.04372. https://arxiv.org/abs/2208.04372
+    On synthetic data that an MPS can represent exactly, test error has a minimum at an optimal χ* and overfitting appears at larger χ. On more complex data overfitting is weaker, and on MNIST they "do not find any signatures of overfitting" in test accuracy as χ grows (paper).
+    *Relation:* This agrees with our finding that accuracy saturates and does not degrade. Our held-out log-loss blowing up under cross-entropy shows that memorisation is still there and hurts probabilistic quality even when accuracy is flat.
+
+34. **Hui, L. & Belkin, M. (2021). "Evaluation of Neural Architectures Trained with Square Loss vs Cross-Entropy in Classification Tasks."** ICLR 2021. arXiv:2006.07322. https://arxiv.org/abs/2006.07322
+    Across NLP, speech and vision benchmarks, square loss matches or beats cross-entropy on accuracy. Cross-entropy has a slight edge in vision, and square loss is less sensitive to initialisation.
+    *Relation:* Our image results (similar accuracy, better calibration with squared loss) agree. Our text results (log-loss far better in bits per byte) are not a contradiction, because there the metric is log-loss itself and the output space is 73-way next-symbol prediction. Squared loss does not optimise that metric.
+
+35. **Guo, C., Pleiss, G., Sun, Y. & Weinberger, K. Q. (2017). "On Calibration of Modern Neural Networks."** ICML 2017. arXiv:1706.04599. https://arxiv.org/abs/1706.04599
+    High-capacity networks trained with NLL become overconfident: NLL overfits while accuracy does not. Temperature scaling fixes much of this.
+    *Relation:* Our TN finding (log-loss TTNs memorise, held-out log-loss blows up, squared loss is better calibrated) is the same phenomenon in a multilinear model. Temperature scaling is an obvious missing baseline for us.
+
+### 2.4 Surveys and cross-references
+
+36. **Sengupta, R., Adhikary, S., Oseledets, I. & Biamonte, J. (2022). "Tensor networks in machine learning."** European Mathematical Society Magazine 126, 4-12. arXiv:2207.02851. https://arxiv.org/abs/2207.02851
+    A short survey of TN models as learners and of TN factorisation of data.
+
+37. **Miller, J., Rabusseau, G. & Terilla, J. (2021). "Tensor Networks for Probabilistic Sequence Modeling."** AISTATS 2021, PMLR 130:3079-3087. arXiv:2003.01039. https://arxiv.org/abs/2003.01039
+    The uniform MPS (one shared core) as a sequence model, with O(log n)-depth parallel evaluation and regex-conditioned sampling.
+    *Relation:* This is the text-side precedent for our shared-core chain (it belongs to the text review, listed here for cross-reference).
+
+38. **Chrysos, G. G., Moschoglou, S., Bouritsas, G., Panagakis, Y., Deng, J. & Zafeiriou, S. (2020). "Π-nets: Deep Polynomial Neural Networks."** CVPR 2020, pp. 7325-7335. arXiv:2003.03828. https://arxiv.org/abs/2003.03828
+    The output is a high-order polynomial of the input, built from Hadamard products and skip connections. It gives good results without activation functions on images, audio and graphs.
+    *Relation:* Like DTTN, it shows that multilinear/polynomial models can be competitive on images once given CNN-style width and structure. That is the comparison class our "TTN vs CNN" gap should be read against.
+
+Also verified but only peripherally relevant: Ran, S.-J. (2019), "Bayesian Tensor Network with Polynomial Complexity for Probabilistic Machine Learning," arXiv:1912.12923 (tree-structured BTN for image recognition; ~86.9% F-MNIST per Meng et al.'s table). Wright, L. et al. (2022), "Deterministic Tensor Network Classifiers," arXiv:2205.09768 (MNIST/F-MNIST without variational training).
+
+## 3. Gaps / what seems new in our study
+
+The following have clearly been done before, and we should not claim them:
+- **Accuracy.** Pure-TN classifiers at ~98-99% MNIST and ~88-91% F-MNIST are well established: Stoudenmire & Schwab; Efthymiou; Glasser; Cheng (PEPS); DCTN; ResMPS; Chen & Barthel. Our 98.7 / 89.7 sits at the top of that range but does not exceed it. Linear sResMPS with dropout (99.0 / 90.8) and low-rank TTN with dropout (98.3 / 90.3) are equal or better. CNN-hybrid TNs and DTTN do much better.
+- **Memorisation.** Near-100% training accuracy at small χ, with test accuracy saturating early, is reported in Glasser, Cheng (PEPS), Martyn, DCTN, Chen & Barthel and Liu. Accuracy not degrading with χ on MNIST matches Efthymiou and Strashko & Stoudenmire.
+- **2-D trees, patch leaves and weight sharing.** 2-D hierarchical trees (Liu; Chen & Barthel; Cheng 2019), patch/block leaves (LoTeNet; Martyn's block product states; EPS/DCTN) and weight sharing (EPS translation-invariant plaquettes; DCTN; Kodama's layer-wise TTN sharing, neutral at χ=4) all exist. The architecture as a whole is a weight-shared ConvAC (Cohen, Sharir & Shashua 2016).
+- **Leaves and initialisation.** Leaves with a constant channel [1, x] and identity/copy-style initialisation are in Novikov et al. (Exponential Machines), ResMPS and Barratt et al.
+- **Loss and accuracy.** Efthymiou found that squared loss vs cross-entropy makes little difference to TN image accuracy.
+
+The following seem new, or at least under-explored. We found no prior TN paper on each, but our search was not exhaustive:
+- **Calibration of TN classifiers.** We found no paper that measures calibration or held-out log-loss of TN image classifiers, or that contrasts squared loss with log-loss on that axis. The literature reports accuracy only. Our result is that log-loss TTNs are badly overconfident while squared loss is better calibrated. It matches the general picture for neural nets (Guo et al. 2017; Hui & Belkin 2021) but appears undocumented for TNs. A temperature-scaling baseline would strengthen it.
+- **Gauge-invariant bond analysis of a trained supervised model.** Prior analyses use the Schmidt spectrum of a data-defined state (Martyn et al.), data-covariance eigenvalues for unsupervised truncation (Stoudenmire 2018), data MI scaling (Convy et al.) or theoretical min-cut bounds (Levine et al.). We found none that computes, for a trained model, the singular values of G^{1/2}E^{1/2} (state Gram × environment Gram, i.e. the Schmidt spectrum under the product of marginals) and checks it with a balanced-truncation test of held-out loss. Putting that next to the data's MI is a natural empirical test of the Levine / Alexander et al. theory.
+- **Images vs text in the same framework.** A controlled comparison where images saturate at χ~16 and are insensitive to sharing, while text needs χ≥128, needs weight sharing with per-position readout and needs the most recent byte near the root. That contrast directly illustrates the "low cut entanglement" vs "high cut entanglement" distinction of Alexander et al. and Convy et al., and we have not seen it drawn empirically.
+- **SGD vs exact ALS.** Our finding that SGD is not optimiser-limited relative to exact ALS adds to the scattered evidence (Novikov et al.: Riemannian beats SGD; Efthymiou: autodiff matches DMRG accuracy) without contradicting it.
+
+Open threats to novelty and interpretation:
+- **The CNN gap.** DTTN (2025) and Π-nets show multilinear/polynomial models can match CNNs on images. Our gap should be attributed to the strict single-tree, non-overlapping, narrow-bond architecture, not to multilinearity.
+- **Untested regularisers.** Our χ-saturation and memorisation results could change under the CP-rank constraints and tensor dropout of Chen & Barthel, or the dropout of ResMPS. We have not tested either.
+# Literature review: tensor networks as probes of data structure, and what trained TNs learn
+
+## 1. Overview
+
+There is a well-established line of work that uses many-body ideas (entanglement entropy, area and volume laws, mutual-information (MI) scaling) to ask which tensor network (TN) geometry suits a dataset. Its main empirical claims fit our results. Simple image datasets (MNIST, Fashion-MNIST) are close to boundary/area-law scaling and need little bond dimension (Lu et al.; Convy et al.; Martyn et al.). Natural-language text has power-law two-point MI (Ebeling & Pöschel; Lin & Tegmark) and near-volume-law bipartite MI (Lu et al.; Chen et al. 2025), so 1-D area-law TNs should be bond-dimension hungry on text.
+
+On the theory side, the Cohen/Shashua/Levine group showed that the topology of a tree/hierarchical network fixes which partitions it can entangle. This is the "pooling geometry" argument, and it predicts that the choice of tree matters. Razin, Maman and Cohen showed that gradient descent on (hierarchical) tensor factorisations from small init greedily grows (hierarchical) rank, which is the closest theory to a "rank over training" study.
+
+Interpretability work on *trained* TNs mostly reads entanglement spectra of canonical-form (Born-machine / normalised) states, mostly on MNIST-type classifiers and sentiment text. It reports that entanglement rises during training and that small bond dimension usually suffices for classification. Our gauge-invariant bond spectrum (singular values of G^{1/2}E^{1/2}, i.e. state Gram times environment Gram) is in substance the Hankel singular value / balanced-truncation construction from control theory and weighted-automata minimisation (Moore 1981; Balle, Panangaden & Precup 2019). Applying it to trained TN language models, weighted by the data, and reporting held-out loss against kept rank seems to be rare in the TN-ML literature, though not a new idea in itself.
+
+## 2. Works (most relevant first)
+
+All entries below were checked against their arXiv abstract page or publisher listing (title, authors, year, venue).
+
+### A. Correlation / entanglement structure of classical data measured for TNs
+
+1. **Lu, Kanász-Nagy, Kukuljan, Cirac. "Tensor networks and efficient descriptions of classical data."** arXiv:2103.06872 (2021); Phys. Rev. A 111, 032409 (2025). https://arxiv.org/abs/2103.06872
+   They estimate how the MI between a subregion and its complement scales with subregion size, using neural MI estimators. Simple image datasets come out close to area law (complex ones such as CIFAR-10 exceed it). Wikipedia text shows power-law growth with an exponent near volume law (~0.82), so 1-D TNs are unlikely to describe text efficiently.
+   *Relation:* This is the most direct prior work. It predicts what we see: text TNs keep gaining from larger chi (chi=256 still improving, and the chi=64 chain uses almost all of its bonds), while image TNs saturate at chi~16. Our analysis adds evidence from *trained* models (truncation curves) rather than data-side MI estimates.
+
+2. **Convy, Huggins, Liao, Whaley. "Mutual information scaling for tensor network machine learning."** Mach. Learn.: Sci. Technol. 3, 015017 (2022); arXiv:2103.00105. https://arxiv.org/abs/2103.00105
+   They show that the MI across a cut lower-bounds the entanglement a probabilistic TN classifier needs. They estimate MI with a logistic-regression method (validated on Gaussians) and find boundary-law scaling in Tiny Images; MNIST is also analysed.
+   *Relation:* This supplies the formal link (data MI bounds the required bond dimension) that justifies comparing our plug-in MI vs lag with bond usage. They did not study text or trained-model truncation.
+
+3. **Martyn, Vidal, Roberts, Leichenauer. "Entanglement and tensor networks for supervised image classification."** arXiv:2007.06082 (2020). https://arxiv.org/abs/2007.06082
+   For MNIST MPS classifiers they show that a natural "candidate state" built from the training set is far too entangled to be approximated by the networks used in prior work. Block-structured, low-entanglement TNs still fit the training data very well but overfit.
+   *Relation:* Agrees with our image findings: accuracy saturates at small chi, the models memorise the training set, and held-out generalisation, not capacity, is the bottleneck.
+
+4. **Lin & Tegmark. "Critical behavior in physics and probabilistic formal languages."** Entropy 19, 299 (2017); arXiv:1606.06737 (arXiv title "Criticality in Formal Languages and Statistical Physics"). https://arxiv.org/abs/1606.06737
+   Two-symbol MI decays exponentially for probabilistic regular grammars / Markov processes and can decay as a power law for context-free (hierarchical) grammars. Natural-language corpora show power-law MI.
+   *Relation:* Our "plug-in MI vs lag" measurement repeats their analysis on TinyStories bytes. Their result implies that a uniform MPS (= weighted finite automaton, a regular-language model) has exponentially decaying correlations asymptotically. With a 16-byte context this is not the binding constraint, which fits our "longer context = null" result.
+
+5. **Ebeling & Pöschel. "Entropy and long-range correlations in literary English."** Europhys. Lett. 26(4), 241–246 (1994); arXiv:cond-mat/0204108 (preprint chao-dyn/9309005). https://arxiv.org/abs/cond-mat/0204108
+   This is the classic measurement of letter-pair MI and block entropies in Moby Dick and Grimm's tales. It finds power-law scaling and correlations reaching a few hundred letters.
+   *Relation:* This is the original source for character-level MI decay in text. Our MI-vs-lag curve is a re-measurement, not a new finding.
+
+6. **Chen, Mayné i Comas, Jin, Luo, Soljačić. "L²M: Mutual information scaling law for long-context language modeling."** arXiv:2503.04725 (2025). https://arxiv.org/abs/2503.04725
+   They measure *bipartite* MI (past block vs future block) in natural language and find power-law growth distinct from two-point MI decay. From this they derive a lower bound on how a model's history state must grow with context length, checked on transformers and SSMs.
+   *Relation:* This gives the modern version of the "state size must grow" argument. A uniform MPS has a fixed chi-dimensional state, so the bound gives one explanation of why chi is our main lever on text. We have not tested whether the needed chi grows with context length.
+
+7. **Shen. "Mutual information scaling and expressive power of sequence models."** arXiv:1905.04271 (2019). https://arxiv.org/abs/1905.04271
+   Shows that MI in RNNs (including LSTMs) decays exponentially with distance while Transformers can capture power-law MI more efficiently.
+   *Relation:* This is the same argument applied to our shared-core chain (a linear second-order RNN). With a short (16-byte) context, our transformer baseline (1.19 bpb) is *not* better than the chi>=128 chain, consistent with long-range MI not mattering at this context length.
+
+8. **Zhang, Ya-Hui. "Entanglement entropy of target functions for image classification and convolutional neural network."** arXiv:1710.05520 (2017). https://arxiv.org/abs/1710.05520
+   Argues that target functions of reasonable image-classification problems obey a sub-volume (boundary-type) entanglement bound and draws CNN-width implications.
+   *Relation:* This is an early theoretical counterpart to our "images saturate at chi~16" observation.
+
+9. **Dymarsky & Pavlenko. "Tensor network to learn the wavefunction of data."** arXiv:2111.08014 (2021); Phys. Rev. Research 4, 043111 (2022). https://arxiv.org/abs/2111.08014
+   They train an MPS to classify and generate MNIST and treat it as the "wavefunction" of all plausible digit images. They then characterise it with entanglement entropy, Hamming distances and effective dimension.
+   *Relation:* An example of using a trained TN as an instrument for dataset structure (the data's own entanglement), which is what our structure analysis aims at for text.
+
+10. **Ruderman & Bialek. "Statistics of natural images: Scaling in the woods."** Phys. Rev. Lett. 73, 814 (1994). https://link.aps.org/doi/10.1103/PhysRevLett.73.814
+    The classic result that natural images have scale-invariant statistics and power-law spectra.
+    *Relation:* This is background for image correlation structure. MNIST and Fashion-MNIST are far simpler than natural images, which is consistent with the low chi our image models need.
+
+### B. Network geometry vs. which correlations it can carry
+
+11. **Cohen & Shashua. "Inductive bias of deep convolutional networks through pooling geometry."** ICLR 2017; arXiv:1605.06743. https://arxiv.org/abs/1605.06743
+    For convolutional arithmetic circuits, which are hierarchical (tree) tensor decompositions, they show that separation rank across a partition is set by the pooling geometry. Contiguous pooling favours interleaved partitions, and other geometries favour other partitions.
+    *Relation:* This is the theoretical basis for our finding that *where* leaves sit in the tree matters (most-recent byte next to the root helps). Our result is an empirical text-domain instance of this known principle.
+
+12. **Levine, Yakira, Cohen, Shashua. "Deep learning and quantum entanglement: Fundamental connections with implications to network design."** ICLR 2018; arXiv:1704.01552. https://arxiv.org/abs/1704.01552
+    Maps ConvACs to TNs and shows that the entanglement a network can express across a cut is bounded by a min-cut over its channel widths (bond dimensions).
+    *Relation:* This gives the "bond dimension along the root path bounds the correlations" picture that underlies our chain vs balanced vs recency-tree comparison.
+
+13. **Levine, Sharir, Cohen, Shashua. "Quantum entanglement in deep learning architectures."** Phys. Rev. Lett. 122, 065301 (2019); arXiv:1803.09780. https://arxiv.org/abs/1803.09780
+    Shows that information reuse (overlapping, weight-shared recurrent/convolutional structure) raises entanglement capacity, up to volume law, relative to tree-like TNs.
+    *Relation:* This is a plausible explanation for why the shared-core chain with a prediction at every position beats unshared trees on text. Information reuse across positions adds capacity a single tree lacks. Whether reuse or sharing is the mechanism is an open question for our study.
+
+14. **Alexander, De La Vega, Razin, Cohen. "What makes data suitable for a locally connected neural network? A necessary and sufficient condition based on quantum entanglement."** NeurIPS 2023; arXiv:2303.11249. https://arxiv.org/abs/2303.11249
+    Proves that locally connected networks can fit a distribution iff its "quantum entanglement" across canonical feature partitions is low. Proposes a feature re-ordering preprocessing that lowers that entanglement.
+    *Relation:* Very close in spirit to our leaf-placement/recency-tree experiments. Their re-ordering is a principled way to choose leaf order that we could compare against our hand-designed "recency" tree.
+
+15. **Silvi, Giovannetti, Montangero, Rizzi, Cirac, Fazio. "Homogeneous binary trees as ground states of quantum critical Hamiltonians."** Phys. Rev. A 81, 062335 (2010); arXiv:0912.0466. https://arxiv.org/abs/0912.0466
+    Shows that uniform binary-tree tensor states have power-law two-point correlations. Tree distance grows like log(lag), whereas MPS correlations decay exponentially.
+    *Relation:* This is the theory for "trees can carry power-law correlations, chains cannot". In our data, unshared balanced trees do *not* beat the shared chain on text. With a 16-byte context, asymptotic correlation decay is not what limits performance.
+
+16. **Vidal. "Class of quantum many-body states that can be efficiently simulated" (MERA).** Phys. Rev. Lett. 101, 110501 (2008); arXiv:quant-ph/0610099. https://arxiv.org/abs/quant-ph/0610099
+    Introduces MERA, a tree-plus-disentanglers network that captures critical (log-violated area law) correlations efficiently.
+    *Relation:* This is the standard "next step beyond TTN" for critical/power-law data. We did not try disentanglers.
+
+17. **Gallego & Orús. "Language design as information renormalization."** SN Computer Science 3, 140 (2022); arXiv:1708.01525. https://arxiv.org/abs/1708.01525
+    Interprets syntactic MERGE as coarse-graining and argues that tree/MERA-like TN language models reproduce slowly decaying correlations in language.
+    *Relation:* This is the linguistic motivation for tree TNs on text. Our evidence that unshared trees act like smoothed n-grams is a negative empirical data point for this picture at the byte level and with a short context.
+
+### C. What trained TNs learn: spectra, entanglement, truncation, gauge
+
+18. **Liu, Ran, Wittek, Peng, Blázquez García, Su, Lewenstein. "Machine learning by unitary tensor network of hierarchical tree structure."** New J. Phys. 21, 073059 (2019); arXiv:1710.04833. https://arxiv.org/abs/1710.04833
+    They train 2-D hierarchical (tree) TNs on MNIST/CIFAR with a MERA-style algorithm. They read entanglement entropy and fidelity of the trained class states, and fix bond dimension at the smallest value reaching the target accuracy.
+    *Relation:* This is the closest prior work to our 2-D Z-order image TTN, and it also finds that small bond dimension suffices. Their analysis uses unitary/isometric (canonical) gauge; ours uses a data-weighted gauge-invariant spectrum.
+
+19. **Anagiannis & Cheng. "Entangled q-convolutional neural nets."** Mach. Learn.: Sci. Technol. 2, 045026 (2021); arXiv:2103.11785. https://arxiv.org/abs/2103.11785 (DOI 10.1088/2632-2153/ac2800)
+    For a CNN-like model with a TN description, trained on MNIST/Fashion-MNIST, each label is a quantum state. Entanglement entropy across left/right and up/down cuts rises during training and is negatively correlated with the cost.
+    *Relation:* This is the main precedent for tracking "entanglement over training" on the same image datasets. A rank-over-training curve for our TTNs would be a direct comparison.
+
+20. **Tangpanitanon, Mangkang, Bhadola, Minato, Angelakis, Chotibut. "Explainable natural language processing with matrix product states."** New J. Phys. 24, 053032 (2022); arXiv:2112.08628. https://arxiv.org/abs/2112.08628
+    They map recurrent arithmetic circuits (linear multiplicative RNNs, our shared-core-chain family) to MPS and use entanglement entropy to analyse sentiment models. Entanglement saturates, so beyond a small bond dimension accuracy stops improving.
+    *Relation:* Same model class as our shared-core chain, but on a classification task. Our next-byte LM result (chi=64 needs nearly all its bonds, and performance still improves at chi=256) is the opposite regime, as the near-volume-law MI of text predicts.
+
+21. **Bradley, Stoudenmire, Terilla. "Modeling sequences with quantum states: a look under the hood."** Mach. Learn.: Sci. Technol. 1, 035008 (2020); arXiv:1910.07425. https://arxiv.org/abs/1910.07425
+    Explains how DMRG-style training of an MPS Born machine builds the model from reduced density matrices and their spectra (SVD truncation as the learning step). Gives generalisation estimates on the even-parity dataset.
+    *Relation:* Here the truncated spectrum *is* the learning mechanism, which is a conceptual precursor to our truncation test. Our G^{1/2}E^{1/2} spectrum plays the role of their reduced-density spectra for a model that is not a normalised Born machine.
+
+22. **Balle, Panangaden, Precup. "Singular value automata and approximate minimization."** Math. Struct. Comput. Sci. 29, 1444–1478 (2019); arXiv:1711.05994. https://arxiv.org/abs/1711.05994
+    Defines an SVD of the (infinite) Hankel matrix of a weighted automaton via its forward/backward Gramians, a canonical form from it, and approximate minimisation by truncation with error bounds.
+    *Relation:* Our shared-core chain is a WFA with a readout, and our "state Gram x environment Gram" spectrum is essentially this Hankel singular-value construction (data-weighted rather than l2 over all strings). This prior art should be cited for the method.
+
+23. **Moore. "Principal component analysis in linear systems: Controllability, observability, and model reduction."** IEEE Trans. Automatic Control AC-26(1), 17–32 (1981). https://doi.org/10.1109/TAC.1981.1102568 (DOI recalled from memory, not confirmed by the check; bibliographic details confirmed through secondary listings)
+    Introduces balanced truncation: the Hankel singular values are the square roots of the eigenvalues of the product of the controllability and observability Gramians, and the low ones are truncated.
+    *Relation:* Our "balanced-truncation test" is this method applied per TN bond.
+
+24. **Evenbly. "Gauge fixing, canonical forms and optimal truncations in tensor networks with closed loops."** Phys. Rev. B 98, 085155 (2018); arXiv:1801.05390. https://arxiv.org/abs/1801.05390
+    Uses environment-based gauge fixing to define canonical forms and optimal single-bond truncations for general networks.
+    *Relation:* This is the standard TN reference for "truncate a bond optimally using both sides' environments". On a tree our construction is the loop-free special case with data-weighted environments.
+
+25. **Chahine, Nazari, Rus, Rusch. "The curious case of in-training compression of state space models."** arXiv:2510.02823 (2025). https://arxiv.org/abs/2510.02823
+    Tracks Hankel singular values of linear SSMs *during training* and applies balanced truncation mid-training. Starting large and shrinking beats training small from the start.
+    *Relation:* This is a very recent, closely analogous use of balanced truncation as a rank-over-training diagnostic and compression step, for a linear recurrent model similar to our shared-core chain. It is worth comparing against directly.
+
+26. **Convy & Whaley. "Interaction decompositions for tensor network regression."** Mach. Learn.: Sci. Technol. 3, 045027 (2022); arXiv:2208.06029. https://arxiv.org/abs/2208.06029
+    Decomposes trained tensor-ring/TTN regressors on (Fashion-)MNIST by polynomial interaction degree. They find standard models use their degrees inefficiently, and a model restricted to a small subset of degrees matches or beats the full model.
+    *Relation:* This is a different "what did it learn" decomposition from bond spectra. Our leaf-ablation-by-position analysis is a coarse cousin; an interaction-degree breakdown on text would test the "smoothed n-gram" interpretation of unshared trees directly.
+
+27. **Strashko & Stoudenmire. "Generalization and overfitting in matrix product state machine learning architectures."** arXiv:2208.04372 (2022). https://arxiv.org/abs/2208.04372
+    On synthetic data an MPS models exactly, larger models overfit. On MNIST they see little or no overfitting.
+    *Relation:* Partly in tension with our finding that image TTNs memorise the training set and that log-loss makes held-out loss blow up. The difference may come from loss, shared weights, or 4x4-patch leaves.
+
+28. **Pozas-Kerstjens, Hernández-Santana, Pareja Monturiol, Castrillón López, Scarpa, González-Guillén, Pérez-García. "Privacy-preserving machine learning with tensor networks."** Quantum 8, 1425 (2024); arXiv:2202.12319. https://arxiv.org/abs/2202.12319
+    They introduce a canonical form for MPS that also fixes the residual gauge left by SVD-based forms, and use it to argue that trained TN parameters leak nothing beyond the learned function.
+    *Relation:* This supports our decision to analyse only gauge-invariant quantities. Raw trained cores carry arbitrary gauge (and our copy-style init picks a particular one).
+
+29. **Stoudenmire. "Learning relevant features of data with multi-scale tensor networks."** Quantum Sci. Technol. 3, 034003 (2018); arXiv:1801.00315. https://arxiv.org/abs/1801.00315
+    Builds a tree TN layer by layer, unsupervised, by keeping the leading eigenvectors of data-reduced density matrices (a covariance-style coarse-graining). Only the top layer is trained supervised; results on MNIST and Fashion-MNIST.
+    *Relation:* This is a data-side truncation of a TTN, and the closest prior "which directions on each bond carry the data" analysis on our image datasets. Ours truncates a *trained* model using data and environment together.
+
+### D. Training dynamics, implicit low-rank bias, staged learning
+
+30. **Razin, Maman, Cohen. "Implicit regularization in hierarchical tensor factorization and deep convolutional neural networks."** ICML 2022; arXiv:2201.11729. https://arxiv.org/abs/2201.11729
+    Gradient descent on hierarchical tensor factorisations, i.e. tree TNs, implicitly favours low *hierarchical* tensor rank (rank across tree bonds) and so a bias toward locality. They add a regulariser that counters it.
+    *Relation:* This is the most directly relevant theory for "bond rank over training" in a TTN. It predicts incremental growth of bond rank from small init. Our copy-style near-identity init is *not* small, so the prediction may not apply as-is. That is worth testing and stating.
+
+31. **Razin, Maman, Cohen. "Implicit regularization in tensor factorization."** ICML 2021; arXiv:2102.09972. https://arxiv.org/abs/2102.09972
+    Shows gradient descent from near-zero init on CP factorisations acts like greedy low-tensor-rank search, with rank components learned one at a time.
+    *Relation:* This is the CP precursor of the paper above, and the source of the "incremental rank learning" picture.
+
+32. **Saxe, McClelland, Ganguli. "Exact solutions to the nonlinear dynamics of learning in deep linear neural networks."** ICLR 2014; arXiv:1312.6120. https://arxiv.org/abs/1312.6120
+    Gives exact solutions showing sigmoidal, stage-like learning of singular modes in deep linear networks from small, balanced init.
+    *Relation:* This is the template for Saxe-style staged learning in multilinear models, the subject of the sibling tensor-network-dynamics project. Our TTNs are multilinear in leaf states, so an analogous mode-by-mode picture per bond is plausible but unshown on real data.
+
+33. **Arora, Cohen, Hu, Luo. "Implicit regularization in deep matrix factorization."** NeurIPS 2019; arXiv:1905.13655. https://arxiv.org/abs/1905.13655
+    Depth strengthens gradient descent's bias toward low rank, and the bias is not captured by norms.
+    *Relation:* This is background for why deeper trees (more factors per path) might show sharper rank staging.
+
+34. **Li, Luo, Lyu. "Towards resolving the implicit bias of gradient descent for matrix factorization: Greedy low-rank learning."** ICLR 2021; arXiv:2012.09839. https://arxiv.org/abs/2012.09839
+    From infinitesimal init, gradient flow equals a greedy rank-by-rank algorithm.
+    *Relation:* This motivates an "effective rank vs step" plot per bond.
+
+35. **Gissin, Shalev-Shwartz, Daniely. "The implicit bias of depth: How incremental learning drives generalization."** ICLR 2020; arXiv:1909.12051. https://arxiv.org/abs/1909.12051
+    Incremental (one-mode-at-a-time) learning needs exponentially small init in shallow models but only polynomially small init in deep ones.
+    *Relation:* Relevant to whether staged rank growth should be visible at practical init scales in our deep (height ~4–5) trees.
+
+36. **Ge, Ren, Wang, Zhou. "Understanding deflation process in over-parametrized tensor decomposition."** NeurIPS 2021; arXiv:2106.06573. https://arxiv.org/abs/2106.06573
+    Gradient flow on over-parametrised tensor decomposition fits larger components first, like deflation.
+    *Relation:* Another instance of "largest modes first" for tensor models.
+
+37. **Du, Hu, Lee. "Algorithmic regularization in learning deep homogeneous models: Layers are automatically balanced."** NeurIPS 2018; arXiv:1806.00900. https://arxiv.org/abs/1806.00900
+    Gradient flow conserves differences of squared layer norms, so layers stay balanced from small init.
+    *Relation:* This is the matrix version of the conserved bond Gramians and balanced gauge used in the sibling theory project. Gradient flow conserves the *gauge* part, so gauge-invariant spectra are the right quantities to track over training.
+
+### E. Model-class context (uniform MPS = WFA = linear second-order RNN)
+
+38. **Miller, Rabusseau, Terilla. "Tensor networks for probabilistic sequence modeling."** AISTATS 2021; arXiv:2003.01039. https://arxiv.org/abs/2003.01039
+    A uniform MPS for sequences, with parallel evaluation and regular-expression-constrained sampling.
+    *Relation:* This is the same model class as our shared-core chain (Born-rule probabilities there, logits/scores here).
+
+39. **Rabusseau, Li, Precup. "Connecting weighted automata and recurrent neural networks through spectral learning."** AISTATS 2019; arXiv:1807.01406. https://arxiv.org/abs/1807.01406
+    Proves that WFAs and linear second-order RNNs are equivalent and learns them spectrally from low-rank Hankel sub-blocks.
+    *Relation:* Gives the formal identity behind our "multiplicative RNN = WFA" description. It also suggests a spectral (Hankel-SVD) baseline that would show how much of the chain's bond spectrum is visible in the data's Hankel matrix alone.
+
+40. **Pestun, Terilla, Vlassopoulos. "Language as a matrix product state."** arXiv:1711.01416 (2017). https://arxiv.org/abs/1711.01416
+    Proposes a shift-invariant MPS (Born rule) as a statistical model of language.
+    *Relation:* An early statement of the uniform-MPS-as-LM idea that our best text model realises.
+
+Also checked and possibly useful: Cohen, Sharir & Shashua, "On the expressive power of deep learning: A tensor analysis," COLT 2016, arXiv:1509.05009 (depth efficiency of hierarchical (tree) vs CP decompositions). Takahashi & Tanaka-Ishii, "Evaluating computational language models with scaling properties of natural language," Computational Linguistics 45(3), 2019, arXiv:1906.09379 (whether LMs reproduce long-range correlation of text). Cagnetta & Wyart, "Towards a theory of how the structure of language is acquired by deep neural networks," NeurIPS 2024, arXiv:2406.00048 (finite data limits the range of correlations a model can use). Hikihara et al., "Automatic structural optimization of tree tensor networks," Phys. Rev. Research 5, 013031 (2023), arXiv:2209.03196 (re-wiring a TTN to minimise bond entanglement). Han et al., "Unsupervised generative modeling using matrix product states," PRX 8, 031012 (2018), arXiv:1709.01662. Cheng, Wang, Xiang, Zhang, "Tree tensor networks for generative modeling," PRB 99, 155131 (2019), arXiv:1901.02217 (TTN beats MPS on binary MNIST because of 2-D correlations). Ran & Su, "Tensor networks for interpretable and efficient quantum-inspired machine learning," Intelligent Computing 2, 0061 (2023), arXiv:2311.11258 (review). Balle, Carreras, Luque, Quattoni, "Spectral learning of weighted automata: A forward-backward perspective," Machine Learning 96, 33–63 (2014).
+
+## 3. Gaps / what seems new in our study (honest assessment)
+
+**Not new (prior work already covers it):**
+- **MI vs lag of text, and the power-law decay.** Ebeling & Pöschel (1994) and Lin & Tegmark (2017) measured this. Lu et al. (2021/2025) and Chen et al. (2025) measured the bipartite, near-volume-law version and drew the explicit TN conclusion: 1-D area-law TNs are inefficient on text. Our MI curve is a replication on TinyStories bytes.
+- **Images need little bond dimension.** Martyn et al., Liu et al. (2019), Convy et al., Lu et al. and Zhang (2017) all report or predict it. The same papers report overfitting/memorisation of MNIST by TN classifiers (Martyn et al.), though Strashko & Stoudenmire report the opposite.
+- **Tree geometry / leaf placement decides which correlations are cheap.** Cohen & Shashua (2017), Levine et al. (2018) and Alexander et al. (2023) establish this in theory and give re-ordering methods. "Most recent byte next to the root helps" is an expected instance of it.
+- **The gauge-invariant bond spectrum and balanced truncation.** As a method this is Hankel singular values / balanced truncation (Moore 1981), already worked out for weighted automata (Balle, Panangaden & Precup 2019) and for TN environments (Evenbly 2018). We should cite these rather than present the construction as new.
+- **Entanglement increasing over training.** Anagiannis & Cheng report it on MNIST and Fashion-MNIST.
+
+**Plausibly new or under-explored:**
+- **A data-weighted truncation test on trained TN *language models*, measured in held-out bits per byte vs kept rank.** It shows the chi=64 shared chain uses almost all of its bond dimension (1.20 → 1.62 bpb at k=48). Prior trained-TN spectra are mostly entropies of canonical-form Born states on classifiers, or sentiment models where entanglement *saturates* (Tangpanitanon et al.). I found no prior bpb-vs-truncation study of TN LMs on natural text. Chahine et al. (2025) do the analogous thing for SSMs.
+- **A controlled comparison on the same text task:** shared uniform MPS vs unshared balanced/chain/recency trees vs n-gram, transformer and MLP baselines. It finds that unshared trees act like smoothed n-grams while the shared chain beats an 8-gram and a small transformer. Information reuse (Levine et al. 2019) gives a theoretical hint, but I found no direct empirical precedent.
+- **Linking data MI to *trained-model* bond usage on the same dataset.** Prior work does one side or the other: data MI (Lu, Convy) or trained-model entanglement (Liu, Anagiannis & Cheng). Putting the two on one plot would be a modest but real contribution.
+- **Rank over training.** Razin et al. (2022) predict incremental hierarchical-rank growth for tree factorisations from *small* init, and Saxe-type staging is well understood in matrices. I found no measurement of bond-spectrum evolution over training for TTNs on real data. Caveat: our near-identity copy init is far from the small-init regime those theories assume. Any staging we see (or fail to see) should be read with that in mind, and a small-init control run would make the comparison clean.
+
+**Searched for and not found:**
+- Any prior TN (MPS/TTN) language model trained on TinyStories.
+- A 2023–2026 paper that does a gauge-invariant bond-spectrum or truncation analysis of trained TN language models.
+
+Coverage may still be incomplete, especially for venue-only (non-arXiv) papers and very recent preprints.
+
+exec
+/bin/bash -lc "sed -n '175,330p' litreview/fable.md" in /lambda/nfs/general-experiments/ttn-real-data
+ succeeded in 0ms:
+  conditional next-byte distribution has much lower multilinear rank in log-probability space than in
+  probability space.
+
+The cheap experiment that separates these (section 4): train the chain with **Brier loss on softmax outputs**
+(a proper scoring rule, same optimum as CE, but log-space parametrisation). If softmax+Brier ≈ softmax+CE
+>> raw+Brier, it is the parametrisation; if softmax+Brier ≈ raw+Brier, it is the objective/optimisation. I
+would bet on the former, and that is the headline-grade result: "multilinear models of text should be
+log-polynomial, not polynomial".
+
+Note this is the opposite of Hui & Belkin's conclusion that square loss is competitive with CE for NLP. They
+used neural nets whose last layer can shape the output freely; your model cannot, and the contrast is exactly
+what makes it interesting. Cite them and say so.
+
+### 2.3 Images: memorisation and calibration are not TTN-specific; the magnitude is
+
+All CE-trained image models, baselines included, drive training CE to ~0 and then their held-out CE rises:
+`ib_fashion_cnn_c32_lr0.001_ce` has min val CE 0.34 bits at step 2000 and 1.05 at the end; `ib_fashion_mlp_h2048`
+0.46 -> 0.81. The TTNs are far worse: `img_fashion_sh_chi16_ce` 0.51 -> 7.9 bits. So the right statement is
+"every unregularised interpolating classifier here overfits log-loss; the TTN overfits it an order of magnitude
+harder". A plausible TTN-specific reason worth one sentence: the logit scale of a depth-6 multilinear model is a
+product of six core norms, so a 20% growth in each core is a 3x logit scale for free, and nothing in the loss
+or architecture (no LayerNorm, no weight decay) stops it. The squared loss has a finite minimiser, so it cannot
+do this. Known in general (Guo et al., "On calibration of modern neural networks", ICML 2017), new in
+magnitude.
+
+Two presentation fixes: (i) report held-out CE at the best checkpoint (early stopping) for *every* image model,
+not only the TTN 4k runs, so the comparison is like for like; your 4k-step TTN runs land at 0.54-0.61 bits on
+Fashion, i.e. in the same band as the MLPs; (ii) report a clipped or median log-loss, or temperature-scaled
+log-loss (fit one scalar on val), because the mean is dominated by a handful of confidently wrong test points at
+the 1e-30 floor. If temperature scaling brings the TTN to ~0.6 bits, the honest summary is "overconfident, not
+wrong", which is a much smaller claim than "log-loss blows up".
+
+Also: `img_mnist_pixel_chi8_ce` diverged (training loss 2e24, 10% accuracy). With 1024 leaves the ±60 clip on
+the carried log-scale is exceeded. Drop it or fix the clip; do not let it into a table.
+
+"Accuracy saturates at chi ~ 16" and "shared vs unshared makes no difference" are both solid and consistent
+with the literature. "Models memorise the training set" is true of the MLP and CNN too, so do not present it as
+a property of TTNs.
+
+### 2.4 Joint least-squares density failing at 8 bytes: expected
+
+ISE `||q||^2 - 2 E_data[q]` weights errors by `p(x)`. The collision probability `Σ_x p(x)^2` of 8-byte windows is
+tiny, so the objective is dominated by the few frequent windows and the gradient signal from everything else
+vanishes relative to the `||q||^2` term, which penalises mass everywhere. This is the standard reason L2 density
+estimation is not used for high-entropy discrete distributions; Born-machine / log-likelihood training (Han et
+al. 2018; Miller et al. 2021) exists precisely to avoid it. I would keep T3 as a short negative result with this
+explanation and not spend more compute on it.
+
+### 2.5 Bond spectra: "effective rank ~1 but truncation to 48/64 hurts" is not a paradox, it is the wrong operator
+
+Two separate issues:
+
+1. **The uncentred spectrum is dominated by the mean state.** Every leaf state is `[1, e(x)]` and the copy
+   init passes the constant up, so `G = E[h h^T]` has a large `μ μ^T` component and `exp(entropy(s^2))` is
+   ~1 regardless of what the model does. Your `spectra_c` (centred) is the number to report; see the numbers
+   below.
+2. **`G^{1/2} E^{1/2}` assumes the two sides of the cut are independent.** The quantity that actually controls
+   the loss after projecting bond u onto `P` is `E_x ||J_u(x) (I-P) h_u(x)||^2`, where the same `x` appears on
+   both sides. When prefix and suffix are strongly dependent (text), the product-of-marginals spectrum can be
+   nearly rank-1 while this quantity is full-rank. Your truncation test measures the right thing; the spectrum
+   does not. Say this explicitly, and then either drop the spectrum from the text analysis or replace it with a
+   data-coupled version: solve `min_P E_x ||J_u(x)(I-P)h_u(x)||^2` over rank-k `P` (a few hundred Adam steps on a
+   chi x k factor per bond, on 20k held-out windows). If a *learned* rank-48 projector recovers the full loss,
+   the bond is not really used and the balanced truncation was just a bad basis; if it does not, the state
+   genuinely needs 64 dimensions on the data, which is the Hankel-rank statement from spectral learning.
+
+In WFA language: the chain's bond-t state must linearly separate every context whose next-byte distribution
+differs, because the readout is linear. Needing all 64 (or 128, 256) dimensions is then not surprising at all:
+it is the rank of the data's Hankel matrix restricted to what the model has learned, and natural-language
+Hankel spectra decay slowly. That is also why chi keeps paying off (1.50 -> 1.24 -> 1.10 -> 1.03 for 32 ->
+256) with no sign of saturation, whereas the image TTN saturates at 16. This contrast *is* the structure
+result, and it matches Lu et al. / Convy et al. Put the chi-scaling curves of text and images side by side.
+
+**I checked point 1 by re-running `mps_analyze` on `txt_mps_chi64_lr0.003_ce` (5k windows for the Grams, 10k for
+evaluation).** Uncentred effective rank per bond: 1.03 at bond 0 rising to ~4 at bonds 14-15, with
+`s_2/s_1 ≈ 0.03-0.35`: the mean state is 3-30x everything else. Centred effective rank: 15, 25, 27, 27, 27,
+26, 26, 27, 29, 32, 35, 38, 41, 43, 38, 13 (bonds 0..15 of 64), and the 48th centred singular value is still
+13-23% of the first on bonds 1-14. Truncation on this run: k=32 2.31 bpb, k=48 1.71, k=56 1.46, full 1.28.
+So "effective rank ~1" is the constant channel, full stop; the centred spectrum is broad and agrees with the
+truncation test. Report `spectra_c`/`eff_rank_c`, say why, and keep the truncation curve as the primary
+measure. (Leaf ablation on the same run, bits lost when byte t is replaced by its mean, t = 16 back .. 1 back:
+0.001, 0.003, 0.007, 0.009, 0.018, 0.029, 0.044, 0.06, 0.11, 0.19, 0.29, 0.47, 0.74, 1.48, 2.60, 3.51. That is a
+clean, roughly geometric recency profile, halving every ~1.3 bytes, which is the exponential-decay signature
+Lin & Tegmark and Shen predict for a linear recurrence. It is a nice figure.)
+
+### 2.6 Smaller things
+
+- The STUDY numbers quote the chi=64 chain at 1.20 bpb; `result.json` has 1.244 test / 1.237 val on 100k
+  windows. The 1.20 is presumably a 20k-window subset. Use one evaluation set everywhere.
+- "Longer context, more data, larger batch: null" was established under squared loss on the balanced tree.
+  Under log-loss on the chain none of these has been tested, and for the chain (a recurrence) context length
+  is the interesting one. Do not carry the "null" over.
+- `txt_chi64_long` (100k steps) is listed in the narrative but the CE scan ran only 40k steps for everything;
+  all CE text models were still improving at the end. State that all numbers are at a fixed 40k-step budget.
+- The report narrative still says "Squared loss throughout" and "Apple M4 laptop". It needs rewriting for the
+  log-loss results, not patching.
+
+## 3. Framing and headline
+
+For a reader who knows ML but not tensor networks, do not lead with "tensor networks". Lead with the model
+class in their language and let the TN vocabulary be the second paragraph:
+
+> A tree tensor network is a network with no nonlinearities: every node multiplies its two inputs with a
+> trilinear map, so the whole model is a polynomial in the input features whose monomials are organised by a
+> tree. With a softmax on top it is a log-linear model over all products of per-position features, with a
+> low-rank interaction tensor (an "exponential machine"). The chain version with one shared core is a linear
+> second-order RNN, equivalently a weighted finite automaton, with a softmax readout.
+
+Candidate headline (pick one, the first is my preference):
+
+1. **"Polynomial models of text should be polynomial in log-probability."** The same architecture is a weak
+   next-byte predictor as a probability model and a competitive one as a logit model, even by Brier score; the
+   constant channel plus softmax makes it a product of per-position experts at init, and bond dimension buys
+   low-rank interactions on top. (Needs the softmax+Brier control in section 4 to be safe.)
+2. **"A nonlinearity-free recurrent model matches small transformers on byte-level TinyStories at 16 bytes of
+   context, and it does so by using every dimension of its state."** True, interpretable, and ties the
+   capability result to the structure result. Needs the stronger transformer baseline and a context-length
+   scan to be safe.
+3. For the image half, one subsection, not a headline: "on MNIST/Fashion a 2-D-tree polynomial classifier sits
+   between an MLP and a small CNN, saturates at bond dimension 16, memorises like everything else, and is
+   extremely overconfident under log-loss because its logit scale is a product of six core norms."
+
+Honesty items that belong in the first screen of the report: fixed 40k-step budget with models still improving;
+transformer baseline is 2 layers; comparison is at 16-byte context; n-gram is Witten-Bell on all data; possible
+TinyStories train/val overlap; all image CE numbers are end-of-training unless marked.
+
+## 4. Cheap things to run or check before writing up
+
+Ordered by information per GPU-minute. All are hours, not days, on the A10.
+
+1. **Softmax + Brier loss on the chain (chi=128, one lr, one seed).** The single most informative run; decides
+   whether 2.2 is representational or optimisational. ~1 hour.
+2. **Context-length scan for the CE chain**: n = 8, 16, 32, 64 at chi=128, same budget. Tests the Lin-Tegmark /
+   Shen prediction that a linear recurrence stops paying for context, and makes the transformer comparison
+   honest (run the transformer at the same n). ~4 runs.
+3. **One stronger transformer under CE**: d=256, 4 layers, lr 1e-3 and 3e-4, 40k steps; and the existing
+   d=128 L2 for 160k steps. If either crosses 1.10, soften the claim; if not, the claim is safe. ~3 runs.
+4. **Interpolated Kneser-Ney 8- and 10-gram** instead of (or next to) Witten-Bell. Pure CPU, under an hour.
+5. **Dedup check**: fraction of validation stories (or of 64-byte validation windows) that occur verbatim in the
+   147M training bytes. A hash set over the training file; minutes. Report the number.
+6. **Early-stopped and temperature-scaled held-out CE for all image models**, from the curves you already have
+   (best-checkpoint val CE is already in `result.json`; temperature scaling needs the saved params, which you
+   have). No training.
+7. **Centred spectra and a learned rank-k projector for the chi=64 chain** (section 2.5). One script, ~20
+   minutes.
+8. **Unshared chain at chi=128 under CE** (`txt_chain_chi128_ce`) so the "sharing is the lever" claim has the
+   matched comparison at the width where it is made. One run.
+9. Drop or fix `img_mnist_pixel_chi8_ce`.
+
+Things I would *not* spend more time on: T3 joint density; more squared-loss text runs; more image seeds; the
+MI-vs-lag plug-in estimates beyond what you have (they will say what Lu et al. and Lin & Tegmark already say).
+
+## Sources checked
+
+- Stoudenmire & Schwab 2016, arXiv:1605.05775. Efthymiou, Hidary, Leichenauer 2019, arXiv:1906.06329.
+- Cohen, Sharir, Shashua 2016 (COLT); Levine, Yakira, Cohen, Shashua 2018 (ICLR).
+
+exec
+/bin/bash -lc "rg -n 'def mpslm|norm|log_norm|softmax|environment|jacrev|center' models.py analysis.py | head -90" in /lambda/nfs/general-experiments/ttn-real-data
+ succeeded in 0ms:
+analysis.py:4:  G_u = E_x[h_u h_u^T]            (true, unnormalised subtree state)
+analysis.py:5:  E_u = E_x[J_u^T J_u]            (J_u = d f / d h_u, the environment)
+analysis.py:58:            zz = jax.random.normal(k, (H.shape[0], C))
+analysis.py:210:    ln = jnp.log(jnp.linalg.norm(leaf, axis=-1))
+analysis.py:216:    Also returns normalised states hn [B, n, chi] and true log-scales [B, n]."""
+analysis.py:225:        nv = jnp.linalg.norm(v, axis=-1) + 1e-30
+analysis.py:244:            nw = jnp.linalg.norm(w, axis=-1) + 1e-30
+analysis.py:257:                (J,) = vjp(jax.random.normal(k, (x.shape[0], V)))
+analysis.py:271:        else:                    # G on normalised states, E on sc * L (the Jacobian w.r.t. the normalised state)
+analysis.py:292:    m = mean / jnp.linalg.norm(mean)
+analysis.py:295:    ln = jnp.where(sel, jnp.log(jnp.linalg.norm(mean)), ln)
+analysis.py:304:    m = mean / jnp.linalg.norm(mean)
+analysis.py:306:    ln = ln.at[:, t].set(jnp.log(jnp.linalg.norm(mean)))
+models.py:7:Contraction runs in the log domain: every non-root state is normalised and its
+models.py:8:log-norm carried along, which computes exactly the same multilinear function
+models.py:94:    """Std of i.i.d. Gaussian core entries such that, for unit-norm children,
+models.py:108:        E = jax.random.normal(keys[0], (vocab, ce))
+models.py:109:        p["emb"] = E / jnp.linalg.norm(E, axis=1, keepdims=True)
+models.py:112:        A = jax.random.normal(keys[0], shape)
+models.py:113:        p["emb"] = A / jnp.sqrt(chi)  # unit-norm features -> ~unit-norm leaf states
+models.py:120:        W = jax.random.normal(keys[s + 1], shape) * std
+models.py:163:    return_states also the normalised pool states [B, P, chi] and log-norms [B, P]
+models.py:166:    nrm = jnp.linalg.norm(H, axis=-1, keepdims=True) + 1e-30
+models.py:179:        vn = jnp.linalg.norm(v, axis=-1, keepdims=True) + 1e-30
+models.py:188:def gram_norm_sq(p, tree: Tree, G_leaf):
+models.py:206:    and an additive perturbation delta[:, pos] added to, the (unnormalised) state of every
+models.py:207:    non-root pool position. Used for bond truncation and environment Jacobians."""
+models.py:219:    nrm = jnp.linalg.norm(H, axis=-1, keepdims=True) + 1e-30
+models.py:233:        # undo the carried scale so tweaks act on the true state, then renormalise
+models.py:236:        vn = jnp.linalg.norm(v, axis=-1, keepdims=True) + 1e-30
+models.py:254:        E = jax.random.normal(keys[0], (V, dims[0] - 1))
+models.py:255:        p["emb"] = E / jnp.linalg.norm(E, axis=1, keepdims=True)
+models.py:263:        W = jax.random.normal(keys[l], (k, din, din, out)) * std
+models.py:288:    nrm = jnp.linalg.norm(H, axis=-1, keepdims=True)
+models.py:302:        vn = jnp.linalg.norm(v, axis=-1, keepdims=True) + 1e-30
+models.py:313:    E = jax.random.normal(k[0], (V, d - 1))
+models.py:314:    A = jax.random.normal(k[1], (chi, d, chi)) * median_preserving_std(chi, d, chi) * init_scale
+models.py:324:    return {"emb": E / jnp.linalg.norm(E, axis=1, keepdims=True), "A": A, "h0": h0,
+models.py:325:            "B": jax.random.normal(k[2], (chi, V)) * out_scale / np.sqrt(chi)}
+models.py:328:def mpslm_apply(p, x, all_positions=True):
+models.py:338:        vn = jnp.linalg.norm(v, axis=-1, keepdims=True) + 1e-30
+models.py:343:    leafn = leaf / jnp.linalg.norm(leaf, axis=-1, keepdims=True)
+models.py:346:    # leaves were normalised; restore their norms (multilinear: product of leaf norms)
+models.py:347:    scale = jnp.exp(jnp.cumsum(jnp.log(jnp.linalg.norm(leaf, axis=-1)), axis=1))[..., None]
+
+web search: 
+web search: Shen 2019 mutual information scaling expressive power sequence models linear RNN softmax ...
+codex
+The follow-up checks strengthen the output-parametrisation result and address several of Fable’s concerns. The remaining weak point is the interpretation: failed truncation, byte-ablation curves and sparse rank checkpoints don’t yet establish necessary state dimension, a memory limit or a learning mechanism. That gap looks like the most worthwhile research opportunity.
+codex
+- **Keep the output-parametrisation finding:** it is the clearest result with theoretical potential.
+- **Treat “full state usage” and staged rank growth as hypotheses:** the diagnostics establish sensitivity, not necessary dimension or a learning mechanism.
+- **Pursue a controlled study of predictive rank and its acquisition.** Deprioritise image benchmarks and the contest with small transformers.
+
+### What deserves attention
+
+My assessment: this is a useful exploratory study that has identified a promising theoretical question, but has not yet answered it. Its value is in choosing that question, rather than accumulating more capability numbers.
+
+The strongest finding is the **raw-output versus softmax parametrisation contrast**. The follow-up Brier experiment matters: softmax+Brier nearly matches softmax+cross-entropy on Brier and accuracy, substantially outperforming raw-output squared loss. This improves considerably on Fable’s original, still speculative interpretation.
+
+However, cross-entropy retains a meaningful log-loss advantage: 1.10 versus 1.22 bits/byte. Thus parametrisation explains much of the Brier gap; the training objective still affects probability quality. “Text conditionals admit simpler low-rank representations through logits” is an attractive conjecture, not yet an established explanation.
+
+The second interesting observation is that **width continues buying predictive performance in the shared chain**, whereas the image classifiers saturate. Combined with the truncation results, this makes language prediction a potentially useful setting for studying how factorised models acquire predictive complexity.
+
+Skim the image accuracy, central-patch importance, memorisation, cheap weight sharing and joint-density failure. They are useful sanity checks. The chain’s competitiveness is also useful reassurance that the model learns something substantial. I would not make beating these transformers a research objective.
+
+### What I would not yet believe
+
+**“The model needs its whole width.”** What you have established is that a particular simultaneous projection damages the trained computation. Errors can accumulate across recurrent steps; the chosen directions need not minimise predictive loss; compression may require adaptation. Indeed, the compressed 128-dimensional model performing worse than a model trained at 64 is a reason to investigate the compression procedure before interpreting it as intrinsic complexity.
+
+Check single-cut interventions, learned projectors and fine-tuned compressed models. Ordinary state PCA also depends on the internal basis, so its effective dimension cannot independently establish necessary predictive dimension.
+
+**“Sharing is the decisive mechanism.”** Sharing, supervision at every position, achievable width and training exposure change together. The report acknowledges much of this but still makes causal claims stronger than the design supports. A shared/unshared × final-position/all-position experiment at matched width is needed. Equal step counts do not equalise these comparisons.
+
+**“The recurrence exhibits its theoretical exponential-memory limitation.”** Replacing a byte embedding by its mean is an intervention on the model, not a measurement of conditional information in the data. Marginal mutual information supplies neither the relevant denominator nor an upper bound on useful information after conditioning on intervening bytes. Consequently, “uses less than a quarter of what marginal dependence would allow” has no justified interpretation.
+
+Moreover, transferring [Shen’s correlation-decay results](https://arxiv.org/abs/1905.04271) to this input-dependent multiplicative recurrence with softmax conditionals requires checking assumptions. The observed recency curve alone cannot establish the claimed mechanism.
+
+**“Rank growth confirms learning theory.”** A few effective-rank snapshots under Adam and copy initialisation are suggestive. They do not test mode-by-mode acquisition under the conditions of [hierarchical-factorisation theory](https://proceedings.mlr.press/v162/razin22a.html). Matching qualitative curve shapes is particularly weak evidence here.
+
+Finally, four-byte ALS agreeing with SGD does not establish that optimisation is unimportant for the larger models.
+
+### The project I would pursue
+
+I would pursue **when predictive modes become learnable, and whether their acquisition is controlled by target rank or optimisation dynamics**.
+
+Start with a teacher–student experiment using the existing architecture. Construct conditional distributions with known, adjustable interaction structure and controlled strengths of predictive modes. Include targets simple in probability space and targets simple in logit space. Train overparameterised students with raw+Brier, softmax+Brier and softmax+cross-entropy.
+
+Use dense checkpoints, several initialisation scales, and gradient descent alongside Adam. Track recovery of known functional modes and held-out predictive error, rather than only entropy summaries of internal spectra. Measure compressibility with learned projections and subsequent fine-tuning.
+
+The decisive questions are concrete: Does a weaker target mode appear later? How does its acquisition time depend on initialisation, depth and loss? Does the apparent rank-growth story survive changing optimiser? Can a broad trained representation implement a low-rank target?
+
+Then use TinyStories as the natural-data test of whichever mechanism survives. More compute should buy repeated, well-controlled learning trajectories and longer-context validation.
+
+This is more valuable than immediately stacking chains, trying complex tensors or adding Born-rule readouts. I would also drop further MNIST tuning and broad architecture sweeps.
+
+### What everyone seems to be missing
+
+The central missing distinction is **rank of what function, under what distribution, for what prediction task?**
+
+A low-rank logit tensor need not yield a low-rank probability tensor. Softmax also ignores context-dependent shifts shared by all logits, so raw-logit sensitivity can count directions irrelevant to prediction. Diagnostics should respect that invariance and weight errors by their predictive consequences.
+
+Likewise, image classification and next-byte prediction differ in supervision and required output information, not merely in “image versus text structure.” Their width contrast cannot isolate modality.
+
+The strongest eventual contribution would define a task-relevant notion of approximate predictive rank, show how learning acquires it, and explain when it differs from internal state dimension. The current study provides a good experimental foothold for that project.
+tokens used
+33,109
+- **Keep the output-parametrisation finding:** it is the clearest result with theoretical potential.
+- **Treat “full state usage” and staged rank growth as hypotheses:** the diagnostics establish sensitivity, not necessary dimension or a learning mechanism.
+- **Pursue a controlled study of predictive rank and its acquisition.** Deprioritise image benchmarks and the contest with small transformers.
+
+### What deserves attention
+
+My assessment: this is a useful exploratory study that has identified a promising theoretical question, but has not yet answered it. Its value is in choosing that question, rather than accumulating more capability numbers.
+
+The strongest finding is the **raw-output versus softmax parametrisation contrast**. The follow-up Brier experiment matters: softmax+Brier nearly matches softmax+cross-entropy on Brier and accuracy, substantially outperforming raw-output squared loss. This improves considerably on Fable’s original, still speculative interpretation.
+
+However, cross-entropy retains a meaningful log-loss advantage: 1.10 versus 1.22 bits/byte. Thus parametrisation explains much of the Brier gap; the training objective still affects probability quality. “Text conditionals admit simpler low-rank representations through logits” is an attractive conjecture, not yet an established explanation.
+
+The second interesting observation is that **width continues buying predictive performance in the shared chain**, whereas the image classifiers saturate. Combined with the truncation results, this makes language prediction a potentially useful setting for studying how factorised models acquire predictive complexity.
+
+Skim the image accuracy, central-patch importance, memorisation, cheap weight sharing and joint-density failure. They are useful sanity checks. The chain’s competitiveness is also useful reassurance that the model learns something substantial. I would not make beating these transformers a research objective.
+
+### What I would not yet believe
+
+**“The model needs its whole width.”** What you have established is that a particular simultaneous projection damages the trained computation. Errors can accumulate across recurrent steps; the chosen directions need not minimise predictive loss; compression may require adaptation. Indeed, the compressed 128-dimensional model performing worse than a model trained at 64 is a reason to investigate the compression procedure before interpreting it as intrinsic complexity.
+
+Check single-cut interventions, learned projectors and fine-tuned compressed models. Ordinary state PCA also depends on the internal basis, so its effective dimension cannot independently establish necessary predictive dimension.
+
+**“Sharing is the decisive mechanism.”** Sharing, supervision at every position, achievable width and training exposure change together. The report acknowledges much of this but still makes causal claims stronger than the design supports. A shared/unshared × final-position/all-position experiment at matched width is needed. Equal step counts do not equalise these comparisons.
+
+**“The recurrence exhibits its theoretical exponential-memory limitation.”** Replacing a byte embedding by its mean is an intervention on the model, not a measurement of conditional information in the data. Marginal mutual information supplies neither the relevant denominator nor an upper bound on useful information after conditioning on intervening bytes. Consequently, “uses less than a quarter of what marginal dependence would allow” has no justified interpretation.
+
+Moreover, transferring [Shen’s correlation-decay results](https://arxiv.org/abs/1905.04271) to this input-dependent multiplicative recurrence with softmax conditionals requires checking assumptions. The observed recency curve alone cannot establish the claimed mechanism.
+
+**“Rank growth confirms learning theory.”** A few effective-rank snapshots under Adam and copy initialisation are suggestive. They do not test mode-by-mode acquisition under the conditions of [hierarchical-factorisation theory](https://proceedings.mlr.press/v162/razin22a.html). Matching qualitative curve shapes is particularly weak evidence here.
+
+Finally, four-byte ALS agreeing with SGD does not establish that optimisation is unimportant for the larger models.
+
+### The project I would pursue
+
+I would pursue **when predictive modes become learnable, and whether their acquisition is controlled by target rank or optimisation dynamics**.
+
+Start with a teacher–student experiment using the existing architecture. Construct conditional distributions with known, adjustable interaction structure and controlled strengths of predictive modes. Include targets simple in probability space and targets simple in logit space. Train overparameterised students with raw+Brier, softmax+Brier and softmax+cross-entropy.
+
+Use dense checkpoints, several initialisation scales, and gradient descent alongside Adam. Track recovery of known functional modes and held-out predictive error, rather than only entropy summaries of internal spectra. Measure compressibility with learned projections and subsequent fine-tuning.
+
+The decisive questions are concrete: Does a weaker target mode appear later? How does its acquisition time depend on initialisation, depth and loss? Does the apparent rank-growth story survive changing optimiser? Can a broad trained representation implement a low-rank target?
+
+Then use TinyStories as the natural-data test of whichever mechanism survives. More compute should buy repeated, well-controlled learning trajectories and longer-context validation.
+
+This is more valuable than immediately stacking chains, trying complex tensors or adding Born-rule readouts. I would also drop further MNIST tuning and broad architecture sweeps.
+
+### What everyone seems to be missing
+
+The central missing distinction is **rank of what function, under what distribution, for what prediction task?**
+
+A low-rank logit tensor need not yield a low-rank probability tensor. Softmax also ignores context-dependent shifts shared by all logits, so raw-logit sensitivity can count directions irrelevant to prediction. Diagnostics should respect that invariance and weight errors by their predictive consequences.
+
+Likewise, image classification and next-byte prediction differ in supervision and required output information, not merely in “image versus text structure.” Their width contrast cannot isolate modality.
+
+The strongest eventual contribution would define a task-relevant notion of approximate predictive rank, show how learning acquires it, and explain when it differs from internal state dimension. The current study provides a good experimental foothold for that project.
+ASTRA_EXIT 0
