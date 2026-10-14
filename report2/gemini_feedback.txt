@@ -1,0 +1,12 @@
+Reviewers flagged these problems in your previous draft of the summary and blurbs; avoid them in the new version:
+- "inflating parameter norm 56-fold": it is the SQUARED norm that grows 56-fold; and balancing "reduces the squared norm by 93% while preserving predictions" — do not say 93% of the norm "sits in directions that do not alter predictions" (the gauge orbit is curved, not an additive split).
+- "obeys the gradient-flow conservation law almost perfectly": SGD's charge drifts by 1-10% of the bond Gramians; what is predicted to within 2.5% is the SIZE of that drift (the eta^2 step-size term). Say that.
+- The block structure is in the MNIST LOG-LOSS tree only, tested one core at a time, and it is visible in the trained gauge too at the middle levels; balancing reveals it at the first two levels. Not "exclusively visible in the balanced gauge", not "MNIST models".
+- "massive norm in unreachable directions": it is about a quarter of the first-level core's norm.
+- Memory decay at boundaries and "matching trigram statistics" are separate findings (the trigram match is about ORDER sensitivity).
+- §7: the state directions' deletion cost is dominated by the MEAN state, not "mean fluctuations".
+- Byte-class structure is present in the trained gauge too (eta^2 up to 0.60), cleaner when balanced (0.74); do not say interpretable structure appears "only" in the balanced gauge.
+- Control runs: Adam generates imbalance even from a balanced start (13.7x on the chain, 2.05x on the tree), so the optimiser drives it; on the tree the initialisation also adds to it (6.6x from the copy start). Do not say 'not the initialisation' without that qualification.
+- 'predicted to within 2.5%' refers to the Frobenius norm (size) of the drift.
+- 'about a quarter' of the first-level core's SQUARED norm.
+- Note the new section numbering: §1 norm, §2 charge and Tucker spectra, §3 Adam vs SGD, §4 trees and images, §5 bytes as operators, §6 behaviour, §7 singular vectors. Use keys s1, s2, s6 (=§3 Adam vs SGD), s5 (=§4 trees), s4 (=§5 bytes as operators), s4b (=§6 behaviour), s3 (=§7 singular vectors) — i.e. the keys refer to content, not section numbers.

@@ -17,6 +17,7 @@ import optax
 
 import baselines as BL
 import data as D
+import gauge as GA
 import models as M
 
 RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
@@ -24,7 +25,7 @@ RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 DEFAULTS = dict(task="text", model="ttn", form="cond", chi=16, n=16, topo="balanced", shared=False,
                 leaf="patch", init_scale=1.0, lr=3e-3, steps=20000, batch=256, seed=0, warmup=0.02,
                 d=64, h=256, const=False, copy=False, layers=2, c1=16, c2=32, n_train=None, n_eval_curve=20000,
-                n_eval=100000, save_params=True, ckpts=0, dataset="mnist", adam_eps=1e-8)
+                n_eval=100000, save_params=True, ckpts=0, dataset="mnist", adam_eps=1e-8, opt="adam", init="default")
 
 
 # --------------------------------------------------------------------------- tasks
@@ -329,6 +330,36 @@ def log_steps(total, k=16):
     return sorted(set(s.tolist()) | {total})
 
 
+def ckpt_steps(total, k, ch):
+    """k log-spaced checkpoint steps on the chunk grid (multiples of ch) in [ch, total]; denser log grid until
+    k distinct grid points survive the rounding (or every chunk boundary if there are fewer than k)."""
+    if k <= 0:
+        return set()
+    grid_max = max(1, int(round(total / ch)))
+    if grid_max <= k:
+        return set((ch * np.arange(1, grid_max + 1)).tolist())
+    m = k
+    while True:
+        s = np.unique(np.clip(np.round(np.logspace(0, np.log10(grid_max), m)), 1, grid_max).astype(int))
+        if len(s) >= k:
+            return set((ch * s).tolist())
+        m += 1
+
+
+def balance_init(p, cfg, tree):
+    """init='small_balanced': move the (small, random) initial model to the min-norm point of its gauge orbit, so every
+    conserved bond imbalance of gradient flow starts at 0. For log-loss outputs the softmax-invisible row means of B are
+    removed first (their gradient is 0, so they stay 0)."""
+    if cfg["model"] == "mpslm":
+        if out_kind(cfg) == "ce":
+            p = {**p, "B": p["B"] - jnp.mean(p["B"], 1, keepdims=True)}
+        p, info = GA.min_norm_chain(p, iters=2000)
+    else:
+        p, info = GA.min_norm_tree(p, tree, cfg["const"], iters=2000)
+    print(f"[{cfg['name']}] small_balanced init: norm^2 {info['norm_trained']:.4g} -> {info['norm_min']:.4g}", flush=True)
+    return jax.tree_util.tree_map(lambda a: jnp.asarray(a, jnp.float32), p)
+
+
 # --------------------------------------------------------------------------- main
 def run(cfg):
     cfg = {**DEFAULTS, **cfg}
@@ -339,12 +370,21 @@ def run(cfg):
     key = jax.random.PRNGKey(cfg["seed"])
     kinit, kdata = jax.random.split(key)
     p, loss, predict, info, tree = build_model(cfg, task, kinit)
+    if cfg["init"] == "small_balanced":
+        p = balance_init(p, cfg, tree)
+    elif cfg["init"] != "default":
+        raise ValueError(cfg["init"])
     joint = cfg["form"] == "joint"
     n_params = int(sum(np.prod(a.shape) for a in jax.tree_util.tree_leaves(p)))
 
     sched = optax.warmup_cosine_decay_schedule(0.0, cfg["lr"], max(1, int(cfg["warmup"] * cfg["steps"])),
                                                cfg["steps"], cfg["lr"] * 1e-3)
-    opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adam(sched, eps=cfg["adam_eps"]))
+    if cfg["opt"] == "adam":
+        opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adam(sched, eps=cfg["adam_eps"]))
+    elif cfg["opt"] == "sgd":  # plain SGD (no momentum), same schedule and clipping
+        opt = optax.chain(optax.clip_by_global_norm(1.0), optax.sgd(sched))
+    else:
+        raise ValueError(cfg["opt"])
     state = opt.init(p)
 
     def train_chunk(p, state, key, k_steps):
@@ -360,7 +400,6 @@ def run(cfg):
     predict_j = jax.jit(predict)
     Xc, yc = task["evset"]("val", cfg["n_eval_curve"])
     marks = log_steps(cfg["steps"])
-    ckpt_marks = set(log_steps(cfg["steps"], cfg["ckpts"])) if cfg["ckpts"] else set()
     curve, train_loss = [], []
     m0, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=out_kind(cfg))
     curve.append({"step": 0, **m0})
@@ -368,10 +407,18 @@ def run(cfg):
     CH = 50
     chunk = jax.jit(lambda p, s, kk: train_chunk(p, s, kk, CH))
     marks = sorted({max(CH, int(round(m / CH)) * CH) for m in marks})
-    ckpt_marks = {max(CH, int(round(m / CH)) * CH) for m in ckpt_marks}
+    ckpt_marks = ckpt_steps(cfg["steps"], cfg["ckpts"], CH)
+    stops = sorted(set(marks) | ckpt_marks)  # stop at eval marks and at checkpoint marks (evaluate at both)
+
+    def save_ckpt(step, p):
+        np.savez(os.path.join(out_dir, f"ckpt_{step}.npz"),
+                 **{str(i): np.asarray(a) for i, a in enumerate(jax.tree_util.tree_leaves(p))})
+
+    if cfg["ckpts"]:
+        save_ckpt(0, p)
     jax.block_until_ready(chunk(p, state, kdata))  # compile outside the timer
     while step < cfg["steps"]:
-        nxt = next(s for s in marks if s > step)
+        nxt = next(s for s in stops if s > step)
         while step < nxt:
             kdata, kk = jax.random.split(kdata)
             ta = time.time()
@@ -387,8 +434,7 @@ def run(cfg):
         curve.append({"step": step, **m})
         print(f"[{name}] step {step} loss {ls.mean():.5f} val {m}", flush=True)
         if step in ckpt_marks:
-            np.savez(os.path.join(out_dir, f"ckpt_{step}.npz"),
-                     **{str(i): np.asarray(a) for i, a in enumerate(jax.tree_util.tree_leaves(p))})
+            save_ckpt(step, p)
 
     final = {}
     for split in ("val", "test"):

@@ -6,3 +6,5 @@ __pycache__/
 *.pyc
 results/*.pid
 .DS_Store
+report2/data/_emg/
+report2/data/.cache_trees/

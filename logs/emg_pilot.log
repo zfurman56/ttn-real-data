@@ -1,0 +1,16 @@
+>> emg_pilot_chain_sgd_lr0.3
+>> emg_pilot_chain_sgd_lr1
+>> emg_pilot_chain_sgd_lr3
+>> emg_pilot_chain_sgd_lr10
+>> emg_pilot_img_sgd_lr0.1
+>> emg_pilot_img_sgd_lr0.3
+>> emg_pilot_img_sgd_lr1
+>> emg_pilot_img_sgd_lr3
+[emg_pilot_chain_sgd_lr0.3] done: {'brier': 0.6457642224191351, 'acc': 0.4914, 'bpb': 2.560497999191284, 'brier_clip': 0.6457642224191351, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9271522644642289, 'skill': 0.3034971199770502} params 138071 427 steps/s
+[emg_pilot_chain_sgd_lr1] done: {'brier': 0.45220562668735254, 'acc': 0.657, 'bpb': 1.6481496095657349, 'brier_clip': 0.45220562668735254, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9271522644642289, 'skill': 0.5122639031155607} params 138071 422 steps/s
+[emg_pilot_chain_sgd_lr3] done: {'brier': 0.4559545094764522, 'acc': 0.6506, 'bpb': 1.675597071647644, 'brier_clip': 0.4559545094764522, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9271522644642289, 'skill': 0.5082204650172175} params 138071 425 steps/s
+[emg_pilot_chain_sgd_lr10] done: {'brier': 0.5817946508977129, 'acc': 0.5432, 'bpb': 2.3144662380218506, 'brier_clip': 0.5817946508977129, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9271522644642289, 'skill': 0.37249287609310533} params 138071 426 steps/s
+[emg_pilot_img_sgd_lr0.1] done: {'brier': 0.26026788009502094, 'acc': 0.9152, 'frac_zero_mass': 0.0, 'brier_clip': 0.22277553395805053, 'bpb': 0.7892048954963684, 'brier_unigram': 0.8998528740495869, 'skill': 0.7107661845611011} params 23295 1352 steps/s
+[emg_pilot_img_sgd_lr0.3] done: {'brier': 1.0000000523238517, 'acc': 0.0842, 'frac_zero_mass': 0.0024, 'brier_clip': 1.1441471912155632, 'bpb': 8.332134246826172, 'brier_unigram': 0.8998528740495869, 'skill': -0.11129283593169492} params 23295 1382 steps/s
+[emg_pilot_img_sgd_lr1] done: {'brier': 0.9999999999999396, 'acc': 0.1006, 'frac_zero_mass': 0.0006, 'brier_clip': 1.1244365268458263, 'bpb': 8.08076000213623, 'brier_unigram': 0.8998528740495869, 'skill': -0.11129277778450919} params 23295 1420 steps/s
+[emg_pilot_img_sgd_lr3] done: {'brier': 0.9999999999641747, 'acc': 0.105, 'frac_zero_mass': 0.001, 'brier_clip': 1.1125731157440923, 'bpb': 7.9122490882873535, 'brier_unigram': 0.8998528740495869, 'skill': -0.11129277774476387} params 23295 1416 steps/s

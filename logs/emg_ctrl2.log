@@ -1,0 +1,2 @@
+>> emg_chain_sgd_copy
+[emg_chain_sgd_copy] done: {'brier': 0.3694416586470494, 'acc': 0.71875, 'bpb': 1.296688199043274, 'brier_clip': 0.3694416586470494, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9266142975881158, 'skill': 0.6012994191772466} params 138071 428 steps/s

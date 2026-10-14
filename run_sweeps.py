@@ -276,6 +276,70 @@ def g_checks():
     return out
 
 
+# ---- report 2: emergence of structure over training, Adam (copy init) vs plain SGD (small balanced init)
+EMG_CHAIN = dict(task="text", model="mpslm", d=32, n=16, chi=64, steps=40000, const=True, n_eval=100000,
+                 n_eval_curve=5000, loss="ce")
+EMG_IMG = dict(IMG, dataset="mnist", chi=16, topo="morton", shared=True)
+EMG_SGD = dict(opt="sgd", init="small_balanced", copy=False)
+EMG_CHAIN_SCALE, EMG_IMG_SCALE = 0.1, 0.8  # 'small': img output ~6e-5 at 0.8 (0.5 gives 1e-17, a dead saddle)
+
+
+def g_emg_pilot():
+    out = [dict(EMG_CHAIN, **EMG_SGD, name=f"emg_pilot_chain_sgd_lr{lr:g}", init_scale=EMG_CHAIN_SCALE, lr=lr, steps=3000,
+                n_eval=5000, n_eval_curve=2000, save_params=False) for lr in (0.3, 1.0, 3.0, 10.0)]
+    out += [dict(EMG_IMG, **EMG_SGD, name=f"emg_pilot_img_sgd_lr{lr:g}", init_scale=EMG_IMG_SCALE, lr=lr, steps=3000,
+                 n_eval=5000, n_eval_curve=2000, save_params=False) for lr in (0.1, 0.3, 1.0, 3.0)]
+    # round 2: every lr above overshoots when the output escapes the small-init saddle (loss spikes of 10-1e9x) -> smaller
+    # lrs, 6k steps since the plateau scales ~1/lr
+    out += [dict(EMG_CHAIN, **EMG_SGD, name=f"emg_pilot_chain_sgd_lr{lr:g}_6k", init_scale=EMG_CHAIN_SCALE, lr=lr, steps=6000,
+                 n_eval=5000, n_eval_curve=2000, save_params=False) for lr in (0.03, 0.1)]
+    out += [dict(EMG_IMG, **EMG_SGD, name=f"emg_pilot_img_sgd_lr{lr:g}_6k", init_scale=EMG_IMG_SCALE, lr=lr, steps=6000,
+                 n_eval=5000, n_eval_curve=2000, save_params=False) for lr in (0.01, 0.03)]
+    # round 3: lr0.1 (chain) and lr0.03 (img) are smooth, 0.3 / 0.1 spike -> try the midpoints
+    out += [dict(EMG_CHAIN, **EMG_SGD, name="emg_pilot_chain_sgd_lr0.2_6k", init_scale=EMG_CHAIN_SCALE, lr=0.2, steps=6000,
+                 n_eval=5000, n_eval_curve=2000, save_params=False),
+            dict(EMG_IMG, **EMG_SGD, name="emg_pilot_img_sgd_lr0.05_6k", init_scale=EMG_IMG_SCALE, lr=0.05, steps=6000,
+                 n_eval=5000, n_eval_curve=2000, save_params=False)]
+    return out
+
+
+
+# from the pilots: the largest lr without a loss excursion when the output escapes the small-init saddle
+# (chain 0.2 and img 0.05 overshoot by ~10-70%, larger lrs by up to 1e9x); 4x the Adam steps since SGD is much slower
+EMG_CHAIN_SGD_LR, EMG_IMG_SGD_LR, EMG_CHAIN_SGD_STEPS, EMG_IMG_SGD_STEPS = 0.1, 0.03, 160000, 80000
+
+
+def g_emg_final():
+    out = [dict(EMG_CHAIN, name="emg_chain_adam", copy=True, init_scale=0.1, lr=3e-3, ckpts=30),  # = txt_mps_chi64_lr0.003_ce
+           dict(EMG_IMG, name="emg_img_adam", lr=3e-3, ckpts=30)]  # = img_mnist_sh_chi16_lr0.003
+    if EMG_CHAIN_SGD_LR:
+        out.append(dict(EMG_CHAIN, **EMG_SGD, name="emg_chain_sgd", init_scale=EMG_CHAIN_SCALE, lr=EMG_CHAIN_SGD_LR,
+                        steps=EMG_CHAIN_SGD_STEPS, ckpts=30))
+    if EMG_IMG_SGD_LR:
+        out.append(dict(EMG_IMG, **EMG_SGD, name="emg_img_sgd", init_scale=EMG_IMG_SCALE, lr=EMG_IMG_SGD_LR,
+                        steps=EMG_IMG_SGD_STEPS, ckpts=30))
+    return out
+
+
+
+# pilots (3k steps): lr 0.3 train-loss spike (5.3 > log 73) and val bpb 31; lr 0.1 smooth train loss but last-position val bpb
+# 4.8 -> 8.5 excursion; lr 0.03 monotone (val 3.57 at 3k) -> 0.03, same 160k steps as emg_chain_sgd
+EMG_CHAIN_SGD_COPY_LR = 0.03
+
+
+def g_emg_ctrl():
+    """Controls for the optimiser-vs-init confound: Adam from the SAME small balanced inits as the SGD runs, and SGD from the
+    copy init (pilot lrs first)."""
+    out = [dict(EMG_CHAIN, **EMG_SGD, name="emg_chain_adam_bal", init_scale=EMG_CHAIN_SCALE, ckpts=30) | dict(opt="adam", lr=3e-3),
+           dict(EMG_IMG, **EMG_SGD, name="emg_img_adam_bal", init_scale=EMG_IMG_SCALE, ckpts=30) | dict(opt="adam", lr=3e-3)]
+    out += [dict(EMG_CHAIN, name=f"emg_pilot_chain_sgdcopy_lr{lr:g}", copy=True, init_scale=0.1, opt="sgd", lr=lr, steps=3000,
+                 n_eval=5000, n_eval_curve=2000, save_params=False) for lr in (0.03, 0.1, 0.3)]
+    if EMG_CHAIN_SGD_COPY_LR:
+        out.append(dict(EMG_CHAIN, name="emg_chain_sgd_copy", copy=True, init_scale=0.1, opt="sgd", lr=EMG_CHAIN_SGD_COPY_LR,
+                        steps=EMG_CHAIN_SGD_STEPS, ckpts=30))
+    return out
+
+
 GROUPS = {k[2:]: v for k, v in globals().items() if k.startswith("g_")}
 
 def run_one(cfg):

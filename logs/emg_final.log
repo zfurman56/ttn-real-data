@@ -1,0 +1,4 @@
+>> emg_chain_sgd
+>> emg_img_sgd
+[emg_chain_sgd] done: {'brier': 0.35970781783974753, 'acc': 0.72548, 'bpb': 1.255853295326233, 'brier_clip': 0.35970781783974753, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9266142975881158, 'skill': 0.6118041575917499} params 138071 423 steps/s
+[emg_img_sgd] done: {'brier': 0.07920052437914858, 'acc': 0.9806, 'frac_zero_mass': 0.0, 'brier_clip': 0.07335200011316684, 'bpb': 0.3139028251171112, 'brier_unigram': 0.8998528740495869, 'skill': 0.9119850292607009} params 23295 1273 steps/s

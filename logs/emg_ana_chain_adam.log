@@ -1,0 +1,6 @@
+[chain_adam] step 0: 46.4s  norm2 190.5 min 150.9 q_rel [0.6204, 0.3688]
+[chain_adam] step 50: 30.1s  norm2 192.5 min 153.6 q_rel [0.6165, 0.3574]
+[chain_adam] step 100: 35.6s  norm2 199.8 min 161.7 q_rel [0.6011, 0.3253]
+[chain_adam] step 150: 35.0s  norm2 207.1 min 168.3 q_rel [0.5868, 0.3145]
+[chain_adam] step 200: 28.7s  norm2 212.4 min 172.9 q_rel [0.5783, 0.3139]
+[chain_adam] step 250: 28.9s  norm2 220.3 min 179.4 q_rel [0.5671, 0.319]

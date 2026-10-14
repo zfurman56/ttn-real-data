@@ -1,0 +1,36 @@
+<p><b>Two optimisers, seven training runs.</b> We retrained the χ=64 chain and a χ=16 MNIST tree with 31 checkpoints each:
+with Adam from the copy initialisation (exactly as in report 1); with plain SGD from a small, perfectly balanced initialisation (the
+setting of gradient-flow theory); and, as controls, with Adam from that same balanced initialisation and (chain only) with SGD from the
+copy initialisation. All reach similar quality (chain 1.24–1.30 bits/byte; tree 97.5–98.8% test accuracy); SGD needs about 4× the steps. These are separate
+solutions, not gauge copies of one function, so we compare how each sits relative to its own balanced point.</p>
+<p><b>Adam drives networks away from balance; SGD does not.</b> On the chain, Adam's trained/min-norm norm² ratio climbs from 1.01 to 13.7
+when it starts balanced, almost exactly as from the copy initialisation (1.27 → 14.0). SGD ends at 1.22 from the balanced start and moves
+<i>toward</i> balance from the unbalanced copy start (1.27 → 1.03). At matched loss (1.3 bits/byte) the ratios are 13.2–13.6 for Adam and
+1.03–1.21 for SGD. On the tree, Adam from the balanced start reaches 2.05, against 1.02 for SGD and 6.6 for Adam from the copy start, so
+there part of the imbalance is inherited from the initialisation. Near-minimal total norm does not mean every bond is balanced: relative to
+the bond Gramians, the SGD chain ends with imbalance 0.38 (state bond) and 0.50 (input leg), against Adam's 0.32 and 1.00. The difference
+between the optimisers sits in the input leg and in the absolute size of the charge.</p>
+<p><b>The conserved charge, measured.</b> Gradient flow conserves the charge D at every bond exactly. Discrete SGD does not quite: from
+~10<sup>−4</sup> it drifts to 1–10% of the bond Gramians' trace. The drift is entirely the second-order step-size term: one SGD step changes D
+by exactly η² times the corresponding quadratic form of the gradient (verified to 10<sup>−12</sup> in float64), and integrating that term over
+the measured gradients predicts the Frobenius norm of the final drift to within 2.5% (1.6% for SGD from the copy start), with the drift matrices
+pointing the same way (cosine 0.98–1.0). This pins down the size of the discrete-time correction; it is not a claim that D is conserved to 2.5%. Adam's update has no such structure. Comparing runs from the same balanced start,
+its absolute drift is 13–40× SGD's on the chain bonds (state bond: 908 against 68) and 6–86× on the tree bonds; from the copy start it is about
+the same on the chain (907 from a start of 30.5).</p>
+<p><b>Staged learning appears under SGD.</b> Measured through the outputs (gauge-free), the SGD chain's Hankel singular values switch on in
+order. The first reaches half its final value at step 4,200, the next three at 5,400, modes 5–8 at 7,050 and 9–12 at 9,150. These are
+consecutive checkpoints, so the staging is resolved only to the checkpoint grid. Frequent target bytes (space, e, a, t) halve their loss by step
+3,200; comma, v and newline take until 15,350. The plateau also staggers by context position: the loss summed over all positions starts falling
+at ~2,500 steps while the prediction at the 16th position is still exactly uniform, because that output is a degree-16 product of small cores.
+Under Adam the sequence is compressed into 150–1,300 steps and only loosely ordered. Started from the copy initialisation, both optimisers first
+<i>collapse</i> the output rank (Adam 52 → 11 by step 100; SGD 52 → 14) before growing it back to 52–57. The chain runs also pass through a
+transient low-rank phase in the core itself. The effective rank of A's left leg dips from 63.2 to 14.8 under Adam from the balanced start,
+from 63.2 to 37.1 under SGD and from 35.6 to 31.8 under Adam from the copy start, then recovers to 55–59; SGD from the copy start dips to
+24.0 and stays low (32.6 at the end).</p>
+<p><b>Balancing brings the cores closer.</b> In the trained gauge the Adam and SGD chains' cores look unrelated (top singular value of the
+left leg 23.1 against 5.9). In each one's min-norm gauge these leading values nearly coincide (6.86 against 6.80), and the spectra overlap
+closely. The SGD tree's squared core norms halve per level toward the root in its own trained gauge (norms 6.9, 5.0, 3.6, 2.5, 1.7, shrinking by
+√2 per level), while Adam's are flat at 12–14. The halving profile is forced by near-balance (it is a trace identity of the balanced point), so it confirms the balance
+rather than adding to it. To escape its initial saddle the tree needs an initialisation scale of 0.8, so SGD is not deep in the
+small-initialisation regime there: the core spectra barely move, and its staging shows only as three waves of per-class accuracy (steps 2,000,
+2,500 and 3,150).</p>

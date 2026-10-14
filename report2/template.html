@@ -1,0 +1,471 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside Trained Tensor Networks</title>
+<meta name="description" content="Structure of trained tensor-network language models: Tucker spectra, gauges, interpretable directions, transfer-matrix eigenvalues and behaviour, with live in-page probes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (~68ch) with wide "bench" bands for figures and the live models, max 1160px. */
+:root {
+  --bg: #f3f6f5;
+  --surface: #fbfcfc;
+  --sunk: #e8eeec;
+  --ink: #142120;
+  --ink-2: #44524f;
+  --ink-3: #6c7a77;
+  --rule: #d6dfdc;
+  --grid: #e3e9e7;
+  --accent: #0b6b66;
+  --accent-wash: #dcefec;
+  --hot: #b4620f;
+  --hot-wash: #f7e7d3;
+  --ref: #8a9391;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --font-display: "Bricolage Grotesque", "Avenir Next Condensed", system-ui, sans-serif;
+  --font-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --step--1: 0.84rem; --step-0: 1.06rem; --step-1: 1.25rem; --step-2: 1.6rem; --step-3: 2.4rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101615; --surface: #161e1d; --sunk: #0c1211; --ink: #e9f0ee; --ink-2: #b4c1be; --ink-3: #85938f;
+    --rule: #28332f; --grid: #1f2926; --accent: #5cc7bd; --accent-wash: #15302d; --hot: #eba15a; --hot-wash: #3a2a17;
+    --ref: #8d9694;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101615; --surface: #161e1d; --sunk: #0c1211; --ink: #e9f0ee; --ink-2: #b4c1be; --ink-3: #85938f;
+  --rule: #28332f; --grid: #1f2926; --accent: #5cc7bd; --accent-wash: #15302d; --hot: #eba15a; --hot-wash: #3a2a17;
+  --ref: #8d9694;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--step-0); line-height: 1.62; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-inline: 16px; padding-block: 44px 96px; }
+.col { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 650; text-wrap: balance; line-height: 1.1; margin: 0; letter-spacing: -0.015em; }
+h1 { font-size: var(--step-3); max-width: 22ch; }
+h2 { font-size: var(--step-2); margin-top: 3.6rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); display: flex; gap: 0.6rem; align-items: baseline; }
+h2 .sec { font-family: var(--font-mono); font-size: var(--step--1); color: var(--ink-3); font-weight: 400; letter-spacing: 0.04em; }
+h3 { font-size: var(--step-1); margin-top: 2rem; font-weight: 500; }
+p { margin: 0.75rem 0; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+.math { font-style: italic; white-space: nowrap; }
+.eyebrow { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: var(--step-1); color: var(--ink-2); line-height: 1.5; }
+.byline { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-3); }
+header.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem 2rem; align-items: end; padding-bottom: 1.5rem; }
+header.top .txt { display: grid; gap: 0.8rem; min-width: 0; }
+@media (max-width: 760px) { header.top { grid-template-columns: 1fr; } }
+
+.verdict { margin-top: 1.5rem; display: grid; gap: 1rem; }
+.verdict ol { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.6rem; max-width: 80ch; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.card { border: 1px solid var(--rule); border-radius: 8px; padding: 0.75rem 0.9rem; display: grid; gap: 0.15rem; background: var(--surface); min-width: 0; }
+.card .k { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); }
+.card .v { font-family: var(--font-display); font-size: var(--step-2); font-variant-numeric: tabular-nums; }
+.card .d { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-2); }
+
+.bench { margin-top: 1.25rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem; min-width: 0; }
+.bench .cap { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-2); margin-top: 0.6rem; max-width: 100ch; line-height: 1.5; }
+.bench .cap b { color: var(--ink); }
+.controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; margin-bottom: 0.75rem; font-family: var(--font-ui); font-size: var(--step--1); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; padding: 0.3rem 0.7rem; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; border-right: 1px solid var(--rule); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-wash); color: var(--ink); font-weight: 600; }
+button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lbl { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 0.35rem; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 14px; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.panel { min-width: 0; }
+.panel .ph { font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; color: var(--ink); margin-bottom: 0.2rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-2); margin: 0.2rem 0 0.5rem; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 16px; height: 4px; border-radius: 2px; display: inline-block; }
+.sw.dot { width: 9px; height: 9px; border-radius: 50%; }
+svg text { fill: var(--ink-2); font-family: var(--font-ui); }
+svg .axis path, svg .axis line { stroke: var(--rule); }
+svg .axis text { fill: var(--ink-3); font-size: 11px; font-family: var(--font-mono); }
+svg .gridline line { stroke: var(--grid); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-family: var(--font-ui); font-size: var(--step--1); font-variant-numeric: tabular-nums; width: 100%; }
+th, td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 600; color: var(--ink-3); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+tr.best td { background: var(--accent-wash); }
+td.l { text-align: left; white-space: normal; }
+.tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 0.45rem 0.6rem; font-family: var(--font-ui); font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.14); max-width: 320px; }
+.tip .v { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tip .l { color: var(--ink-3); }
+.note { border-left: 3px solid var(--rule); padding: 0.2rem 0 0.2rem 0.9rem; color: var(--ink-2); }
+ul.tight { margin: 0.5rem 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+
+/* ---- live models */
+.btn { font-family: var(--font-ui); font-size: var(--step--1); padding: 0.4rem 0.85rem; border-radius: 7px; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); cursor: pointer; font-weight: 600; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 0.2rem 0.3rem; }
+.bars { display: grid; gap: 3px; font-family: var(--font-mono); font-size: 0.82rem; }
+.bars .r { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 3.4rem; gap: 6px; align-items: center; }
+.bars .b { height: 12px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.bars .n { text-align: right; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.verified { font-family: var(--font-ui); font-size: 12px; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.verdict-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.7rem; max-width: 80ch; }
+tr.grp td { background: var(--sunk); font-weight: 600; color: var(--ink-2); }
+.gem { margin-top: 1.25rem; padding: 0.9rem 1.1rem; border-left: 3px solid var(--accent); background: var(--accent-wash); border-radius: 0 8px 8px 0; max-width: 80ch; }
+.gem-h { font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.35rem; }
+.gem-f { font-family: var(--font-ui); font-size: 12px; color: var(--ink-3); margin-top: 0.5rem; }
+.gem p { margin: 0.35rem 0; }
+.controls > span { min-width: 0; max-width: 100%; }
+.controls select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+/* ---- report2 additions */
+:root { --g-tr: var(--s1); --g-mn: var(--s2); --g-gf: var(--s7); --g-s0: var(--ref); }
+.pill { display: inline-block; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; padding: 0 7px; line-height: 17px; border-radius: 999px; border: 1px solid currentColor; font-weight: 500; white-space: nowrap; vertical-align: 1px; }
+.pill.tr { color: var(--g-tr); } .pill.mn { color: var(--g-mn); } .pill.gf { color: var(--g-gf); } .pill.s0 { color: var(--ink-3); }
+.panel .ph { display: flex; flex-wrap: wrap; gap: 0.2rem 0.45rem; align-items: center; }
+.bench > .ph { font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; margin-bottom: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.2rem 0.45rem; align-items: center; }
+.toc { font-family: var(--font-ui); font-size: var(--step--1); display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-top: 1.2rem; color: var(--ink-3); }
+.toc a { text-decoration: none; }
+.nums { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-2); margin: 0.3rem 0 0.4rem; }
+.nums b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.dcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.dcard { border: 1px solid var(--rule); border-radius: 8px; padding: 0.6rem 0.7rem; background: var(--bg); cursor: pointer; min-width: 0; font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); display: grid; gap: 0.3rem; text-align: left; }
+.dcard:hover { border-color: var(--accent); }
+.dcard[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--accent-wash); }
+.dcard .t { font-family: var(--font-display); font-size: 15px; font-weight: 650; color: var(--ink); display: flex; justify-content: space-between; gap: 0.5rem; }
+.dcard .t span { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--ink-3); }
+.dcard .sub { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em; }
+.ctx { font-family: var(--font-mono); font-size: 11.5px; white-space: pre; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.ctx b { color: var(--hot); background: var(--hot-wash); font-weight: 500; border-radius: 2px; }
+.ctx i { font-style: normal; color: var(--ink-3); }
+.ctx .v { color: var(--ink-3); float: right; padding-left: 4px; }
+.toks { font-family: var(--font-mono); font-size: 11.5px; }
+.toks .p { color: var(--s3); } .toks .m { color: var(--s8); }
+.live-out { font-family: var(--font-mono); font-size: 0.95rem; line-height: 2.1; white-space: pre-wrap; word-break: break-all; background: var(--sunk); border-radius: 7px; padding: 0.6rem 0.75rem; min-height: 4rem; }
+.live-out span { padding: 3px 1px; border-radius: 2px; cursor: default; }
+.live-out span.early { opacity: 0.55; }
+.live-in { width: 100%; min-height: 3.6rem; font-family: var(--font-mono); font-size: 0.95rem; padding: 0.6rem; border: 1px solid var(--rule); border-radius: 7px; background: var(--bg); color: var(--ink); resize: vertical; }
+.ramp { display: inline-block; width: 120px; height: 10px; border-radius: 3px; vertical-align: middle; }
+.pending-sec { border: 1px dashed var(--rule); border-radius: 10px; padding: 1.2rem; color: var(--ink-3); font-family: var(--font-ui); font-size: var(--step--1); margin-top: 1.25rem; }
+.tabwrap { max-height: 26rem; overflow: auto; }
+.tabwrap th { position: sticky; top: 0; background: var(--surface); }
+td.mono, td .mono { font-family: var(--font-mono); }
+.exv { font-family: var(--font-mono); font-size: 0.9rem; white-space: pre; overflow-x: auto; }
+.exv b { color: var(--hot); background: var(--hot-wash); font-weight: 500; }
+canvas.plot { width: 100%; display: block; }
+.plotwrap { position: relative; }
+.plotwrap svg.ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.heat { min-width: 480px; }
+.dcard .hm svg { display: block; }
+.dcard { overflow: hidden; }
+.dcard table { width: 100%; table-layout: fixed; }
+.dcard th, .dcard td { white-space: normal; padding: 2px 3px; font-size: 10.5px; }
+.dcard th { letter-spacing: 0; }
+.gem .gem-h { margin-bottom: 0.35rem; }
+details.more { margin-top: 1.25rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); padding: 0.3rem 1rem 1rem; }
+details.more > summary { cursor: pointer; font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; padding: 0.55rem 0; color: var(--accent); }
+details.more .bench { background: var(--bg); }
+</style>
+
+<div class="wrap">
+<header class="top">
+  <div class="txt">
+    <div class="eyebrow">Tree tensor networks · structure report</div>
+    <h1>Inside Trained Tensor Networks</h1>
+    <div class="lede">__INTRO__</div>
+    <div class="byline">__RUNINFO__</div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections">
+  <a href="#s0">§0 How to read</a><a href="#s1">§1 Norm</a><a href="#s2">§2 Charge and spectra</a><a href="#s3">§3 Adam vs SGD</a>
+  <a href="#s4">§4 Trees and images</a><a href="#s5">§5 Bytes as operators</a><a href="#s6">§6 Behaviour</a><a href="#s7">§7 Singular vectors</a><a href="#s8">Limitations</a>
+</nav>
+
+<aside class="gem"><div class="gem-h">Independent summary by Gemini 3.1 Pro</div>__GEMINI_SUMMARY__</aside>
+
+<h2 id="s0"><span class="sec">§0</span>How to read this page</h2>
+<div class="col">__S0__</div>
+<div class="nums" style="margin-top:0.8rem">
+  <span><span class="pill tr">trained gauge</span> parameters as training left them</span>
+  <span><span class="pill mn">min-norm gauge</span> the least-norm point of the same gauge orbit (same function)</span>
+  <span><span class="pill gf">gauge-free</span> eigenvalues of transfer matrices and anything measured through the outputs</span>
+</div>
+
+<h2 id="s1"><span class="sec">§1</span>Where the norm goes</h2>
+<div class="col">__S1__</div>
+<div class="bench">
+  <div class="two">
+    <div class="panel">
+      <div class="ph">Shared-core chain (uniform MPS language model)</div>
+      <svg id="diagram" viewBox="0 0 520 250" role="img" aria-label="Diagram: byte embedding, leaf vector, shared core A applied to 16 bytes, readout B" style="width:100%"></svg>
+    </div>
+    <div class="panel">
+      <div class="ph">Where the parameter norm sits <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
+      <div class="controls"><span class="seg" id="n-model"></span><span class="seg" id="n-mode"></span></div>
+      <div id="n-bars"></div>
+      <div class="nums" id="n-nums"></div>
+    </div>
+  </div>
+  <div class="cap">__CAP_NORMS__</div>
+</div>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S1__</aside>
+
+<h2 id="s2"><span class="sec">§2</span>Conserved charge and Tucker spectra</h2>
+<div class="col">__S2__</div>
+<div class="bench" id="charge">
+  <div class="ph">Imbalance charge D: step 0 (copy init) vs trained <span class="pill tr">trained</span><span class="pill s0">step 0</span><span class="pill mn">min-norm (D = 0)</span></div>
+  <div class="legend" id="im-leg"></div>
+  <div class="two">
+    <div class="panel"><div class="ph">State bond: D = G<sub>out</sub> + h₀h₀ᵀ − G<sub>in</sub> − B<sub>c</sub>B<sub>c</sub>ᵀ</div><div id="im-state"></div></div>
+    <div class="panel"><div class="ph">Input leg: D = embᵀemb − G<sub>leg</sub>[1:,1:]</div><div id="im-leg-plot"></div></div>
+  </div>
+  <div class="nums" id="im-nums"></div>
+  <div class="nums" id="im-extra"></div>
+  <div class="cap">__CAP_IMBAL__</div>
+</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Model</span><span class="seg" id="sp-model"></span></span>
+    <span><span class="lbl">Mode</span><span class="seg" id="sp-mode"></span></span>
+    <span><span class="lbl">Scale</span><span class="seg" id="sp-scale"></span></span>
+  </div>
+  <div class="ph">Singular values of one unfolding <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
+  <div class="legend" id="sp-leg"></div>
+  <div id="sp-plot"></div>
+  <div class="scroll"><table id="sp-eff"></table></div>
+  <div class="cap">__CAP_SPECTRA__</div>
+</div>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S2__</aside>
+
+<h2 id="s3"><span class="sec">§3</span>How the structure forms: Adam vs SGD</h2>
+<div class="col">__S6__</div>
+<template id="cap-emratio">__CAP_EMRATIO__</template><template id="cap-emcharge">__CAP_EMCHARGE__</template><template id="cap-emstaged">__CAP_EMSTAGED__</template><template id="cap-emtucker">__CAP_EMTUCKER__</template>
+<div id="sec-emergence"></div>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S6__</aside>
+
+<h2 id="s4"><span class="sec">§4</span>Trees and images</h2>
+<div class="col">__S5__</div>
+<template id="cap-tree">__CAP_TREE__</template><template id="cap-tpairs">__CAP_TPAIRS__</template><template id="cap-img">__CAP_IMG__</template><template id="cap-classes">__CAP_CLASSES__</template><template id="cap-tblocks">__CAP_TBLOCKS__</template><template id="cap-tseeds">__CAP_TSEEDS__</template><template id="cap-dead">__CAP_DEAD__</template>
+<div id="sec-trees"></div>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S5__</aside>
+
+<h2 id="s5"><span class="sec">§5</span>Bytes as operators, and blocks</h2>
+<div class="col">__S4__</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Byte</span><select id="eg-byte"></select></span>
+    <span class="nums" id="eg-nums" style="margin:0"></span>
+  </div>
+  <div class="two">
+    <div class="panel"><div class="ph">Eigenvalues of M<sub>x</sub> ÷ spectral radius <span class="pill gf">gauge-free</span></div><div id="eg-cloud" style="max-width:420px"></div></div>
+    <div class="panel"><div class="ph">|λ₂/λ₁| per byte (conjugate pair counted once) <span class="pill gf">gauge-free</span></div>
+      <div class="legend" id="eg-leg"></div><div class="scroll"><div id="eg-bars" style="min-width:460px"></div></div></div>
+  </div>
+  <div class="cap">__CAP_EIG__</div>
+</div>
+<div class="bench" id="sf-bench">
+  <div class="controls"><span><span class="lbl">Model</span><span class="seg" id="sf-run"></span></span><span><span class="lbl">x-axis</span><span class="seg" id="sf-x"></span></span><span><span class="lbl">y-axis</span><span class="seg" id="sf-y"></span></span></div>
+  <div class="ph">Per byte: memory step factor vs transfer-matrix spectrum (χ=64) <span class="pill gf">gauge-free</span></div>
+  <div class="legend" id="sf-leg"></div>
+  <div id="sf-plot"></div>
+  <div class="nums" id="sf-nums"></div>
+  <div class="cap">__CAP_STEPFACTOR__</div>
+</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Gauge</span><span class="seg" id="bk-gauge"></span></span>
+    <span><span class="lbl">Basis</span><span class="seg" id="bk-basis"></span></span>
+  </div>
+  <div class="ph">Is the core block-sparse? Zero the entries outside K blocks and measure bits/byte <span id="bk-pill"></span></div>
+  <div class="two">
+    <div class="panel"><div id="bk-plot"></div></div>
+    <div class="panel"><div class="scroll"><table id="bk-tab"></table></div></div>
+  </div>
+  <div class="cap">__CAP_BLOCKS__</div>
+</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Byte</span><span class="seg" id="sd-byte"></span></span>
+    <span><span class="lbl">Subspace size k</span><span class="seg" id="sd-k"></span></span>
+  </div>
+  <div class="two">
+    <div class="panel"><div class="ph">Three seeds (χ=128): eigenvalues of M<sub>x</sub> ÷ ρ <span class="pill gf">gauge-free</span></div><div class="legend" id="sd-leg"></div><div id="sd-cloud" style="max-width:420px"></div></div>
+    <div class="panel"><div class="ph">Principal cosines between input-leg byte-score subspaces <span class="pill mn">min-norm</span></div><div class="legend" id="sd-leg2"></div><div id="sd-cos"></div></div>
+  </div>
+  <div class="scroll"><table id="sd-tab"></table></div>
+  <div class="cap">__CAP_SEEDS__</div>
+</div>
+<details class="more" id="more4"><summary>More: repeated-byte fixed points, block heatmaps</summary>
+<div class="bench">
+  <div class="ph">Repeating one byte: where the state goes <span class="pill gf">gauge-free</span></div>
+  <div class="tabwrap"><table id="fp-tab"></table></div>
+  <div class="cap">__CAP_FIXED__</div>
+</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Gauge</span><span class="seg" id="bh-gauge"></span></span>
+    <span><span class="lbl">Basis</span><span class="seg" id="bh-basis"></span></span>
+    <span><span class="lbl">Slice</span><span class="seg" id="bh-slice"></span></span>
+  </div>
+  <div class="ph">|core| summed over the input leg, rows/cols reordered by the K=4 clustering (lines: K=4 blocks) <span id="bh-pill"></span></div>
+  <div class="scroll"><div id="bk-heat" class="heat"></div></div>
+  <div class="cap">__CAP_BLOCKHEAT__</div>
+</div>
+</details>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S4__</aside>
+
+<h2 id="s6"><span class="sec">§6</span>Behaviour through the outputs</h2>
+<div class="col">__S4B__</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Model</span><span class="seg" id="mm-run"></span></span>
+    <span><span class="lbl">Measure</span><span class="seg" id="mm-metric"></span></span>
+  </div>
+  <div class="ph">Memory of a one-letter change, by the strongest boundary crossed since <span class="pill gf">gauge-free</span></div>
+  <div class="legend" id="mm-leg"></div>
+  <div id="mm-plot"></div>
+  <div class="cap">__CAP_MEMORY__</div>
+</div>
+<div class="bench">
+  <div class="controls"><span><span class="lbl">Example pair</span><select id="ex-pick"></select></span></div>
+  <div class="ph">One perturbed window, step by step (χ=64) <span class="pill gf">gauge-free</span></div>
+  <div class="exv" id="ex-strings"></div>
+  <div class="two"><div class="panel" id="ex-plot"></div><div class="panel scroll"><table id="ex-tab"></table></div></div>
+</div>
+<div class="bench">
+  <div class="controls"><span><span class="lbl">Matrix</span><span class="seg" id="fm-mat"></span></span></div>
+  <div class="ph">Byte families: cosine similarity between the 45 most frequent bytes <span id="fm-pill"></span></div>
+  <div class="two">
+    <div class="panel"><div class="scroll"><div id="fm-heat" class="heat"></div></div></div>
+    <div class="panel"><div class="ph">Correlation with the behavioural matrix (upper triangle)</div><div id="fm-corr"></div><div class="nums" id="fm-clusters" style="display:grid;gap:0.2rem"></div></div>
+  </div>
+  <div class="cap">__CAP_FAMILIES__</div>
+</div>
+<div class="bench">
+  <div class="controls"><span><span class="lbl">Matrix</span><span class="seg" id="cm-mat"></span></span></div>
+  <div class="ph">Order sensitivity: JS(ctx·ab, ctx·ba) for the 30 most frequent bytes <span id="cm-pill"></span></div>
+  <div class="two">
+    <div class="panel"><div class="scroll"><div id="cm-heat" class="heat"></div></div></div>
+    <div class="panel"><div class="ph">Correlation with model lag-0 JS (upper triangle)</div><div id="cm-corr"></div></div>
+  </div>
+  <div class="cap">__CAP_COMMUTATOR__</div>
+</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Suffix</span><span class="seg" id="hk-mat"></span></span>
+    <span><span class="lbl">Model prefix state</span><span class="seg" id="hk-var"></span></span>
+    <span><span class="lbl">Centring</span><span class="seg" id="hk-cent"></span></span>
+  </div>
+  <div class="ph">Hankel spectra: [prefix × next byte(s)] centred log-probabilities <span class="pill gf">gauge-free</span></div>
+  <div class="legend" id="hk-leg"></div>
+  <div id="hk-plot"></div>
+  <div class="scroll"><table id="hk-tab"></table></div>
+  <div class="cap">__CAP_HANKEL__</div>
+</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Basis</span><span class="seg" id="at-basis"></span></span>
+    <span><span class="lbl">Axes</span><span class="seg" id="at-pc"></span></span>
+    <span><span class="lbl">Colour by</span><select id="at-col"></select></span>
+  </div>
+  <div class="ph">State atlas: 4000 val states (t ≥ 8), first principal components <span id="at-pill"></span></div>
+  <div class="legend" id="at-leg"></div>
+  <div class="plotwrap" id="at-plot"></div>
+  <div class="verified" id="at-note"></div>
+  <div class="cap">__CAP_ATLAS__</div>
+</div>
+  <div class="bench">
+    <div class="controls">
+      <span><span class="lbl">Model</span><span class="seg" id="pb-run"></span></span>
+      <span><span class="lbl">Show</span><span class="seg" id="pb-metric"></span></span>
+    </div>
+    <div class="ph">Val loss by target byte <span class="pill gf">gauge-free</span></div>
+    <div class="legend" id="pb-leg"></div>
+    <div class="scroll"><div id="pb-plot" style="min-width:460px"></div></div>
+    <div class="cap">__CAP_PERBYTE__</div>
+  </div>
+<details class="more" id="more4b"><summary>More: norm as confidence (Δs vs entropy)</summary>
+  <div class="bench">
+    <div class="controls"><span><span class="lbl">Gauge</span><span class="seg" id="ds-g"></span></span></div>
+    <div class="ph">Log-norm increment Δs vs predicted entropy <span id="ds-pill"></span></div>
+    <div class="legend" id="ds-leg"></div>
+    <div class="plotwrap" id="ds-plot"></div>
+    <div class="nums" id="ds-nums"></div>
+    <div class="cap">__CAP_DS__</div>
+  </div>
+</details>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S4B__</aside>
+
+<h2 id="s7"><span class="sec">§7</span>What the singular vectors look like</h2>
+<div class="col">__S3__</div>
+<div class="bench" id="dc-ctrl-bench"><div class="controls"><span><span class="lbl">Gauge</span><span class="seg" id="dc-cgauge"></span></span></div><div id="dc-ctrl-host"></div></div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Gauge</span><span class="seg" id="ls-gauge"></span></span>
+    <span><span class="lbl">Input-leg direction</span><span class="seg" id="ls-k"></span></span>
+  </div>
+  <div class="ph">(a) Byte scores on one input-leg Tucker direction <span id="ls-pill"></span></div>
+  <div class="legend" id="ls-leg"></div>
+  <div class="scroll"><div id="ls-plot" style="min-width:620px"></div></div>
+  <div class="nums" id="ls-nums"></div>
+  <div class="cap">__CAP_LEG__</div>
+</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Gauge</span><span class="seg" id="bd-gauge"></span></span>
+    <span><span class="lbl">Readout direction</span><span class="seg" id="bd-k"></span></span>
+  </div>
+  <div class="ph">(b) Next-byte weights of one right singular vector of the centred readout B<sub>c</sub> <span id="bd-pill"></span></div>
+  <div class="scroll"><div id="bd-plot" style="min-width:620px"></div></div>
+  <div class="nums" id="bd-nums"></div>
+  <div class="cap">__CAP_BDIRS__</div>
+</div>
+<div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Gauge</span><span class="seg" id="dc-gauge"></span></span>
+    <span><span class="lbl">Mode</span><span class="seg" id="dc-mode"></span></span>
+  </div>
+  <div class="ph">(c) Direction cards: state projections onto the top Tucker vectors of A <span id="dc-pill"></span></div>
+  <div class="dcards" id="dc-grid"></div>
+  <div class="cap">__CAP_CARDS__</div>
+</div>
+<div class="bench" id="live">
+  <div class="ph">(d) Live: your text, coloured by the state's projection on the selected direction <span id="lv-pill"></span></div>
+  <div class="controls">
+    <span><span class="lbl">Direction</span><select id="lv-dir"></select></span>
+    <span class="nums" id="lv-scale" style="margin:0"></span>
+  </div>
+  <textarea class="live-in" id="lv-text" spellcheck="false">Once upon a time, there was a little girl named Lily. She said, "Can I play?"</textarea>
+  <div class="live-out" id="lv-out" aria-live="polite" style="margin-top:0.5rem"></div>
+  <div id="lv-plot"></div>
+  <div class="verified" id="lv-note"></div>
+  <div class="cap">__CAP_LIVE__</div>
+</div>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S3__</aside>
+
+<h2 id="s8"><span class="sec">§8</span>Limitations</h2>
+<div class="col">__LIMITS__</div>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script id="report-data" type="application/json">__DATA__</script>
+<script id="live-data" type="application/json">__LIVE__</script>
+__WEIGHTS__
+<script>
+__TTNJS__
+</script>
+<script>
+__REPORT2JS__
+</script>
