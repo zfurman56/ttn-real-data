@@ -41,6 +41,29 @@
     return out;
   }
 
+  // shared-core chain, every step: normalised states h_t (Float64Array(chi)), log-norm increments dlg_t (the factor the logits are
+  // multiplied by grows by exp(dlg_t); leaf norms are included because leaves enter unnormalised), and centred logits after each step
+  // (the prediction for the next byte). Same arithmetic as contractMPS.
+  function traceMPS(model, H) {
+    const m = model.meta, chi = m.chi, d = m.d, V = m.d_out, A = model.A, B = model.B;
+    let h = Float64Array.from(model.h0), logs = 0;
+    const states = [], dlg = [], logits = [];
+    for (const leaf of H) {
+      const v = new Float64Array(chi);
+      for (let i = 0; i < chi; i++) { const hi = h[i]; if (hi === 0) continue;
+        for (let j = 0; j < d; j++) { const a = hi * leaf[j]; if (a === 0) continue; const b = (i * d + j) * chi;
+          for (let k = 0; k < chi; k++) v[k] += a * A[b + k]; } }
+      let nn = 0; for (let k = 0; k < chi; k++) nn += v[k] * v[k]; nn = Math.sqrt(nn) || 1e-300;
+      for (let k = 0; k < chi; k++) v[k] /= nn;
+      const step = Math.log(nn); logs += step; h = v;
+      const out = new Float64Array(V), sc = Math.exp(Math.max(-700, Math.min(700, logs)));
+      for (let k = 0; k < chi; k++) { const hk = h[k] * sc; if (hk === 0) continue; for (let c = 0; c < V; c++) out[c] += hk * B[k * V + c]; }
+      let mu = 0; for (let c = 0; c < V; c++) mu += out[c]; mu /= V; for (let c = 0; c < V; c++) out[c] -= mu;
+      states.push(Float64Array.from(h)); dlg.push(step); logits.push(out);
+    }
+    return { states, dlg, logits };
+  }
+
   // leaf states in tree-leaf order: array of Float64Array(chi)
   function leafStatesText(model, ids) {
     const m = model.meta, ce = m.emb.shape[1], out = [];
@@ -166,6 +189,6 @@
     return contract(model, leafStatesLinear(model, patchFeatures(X)));
   }
 
-  root.TTN = { load, leafStatesText, leafStatesLinear, contract, ablate, encodeText, decodeIds,
+  root.TTN = { load, leafStatesText, leafStatesLinear, contract, traceMPS, ablate, encodeText, decodeIds,
                contextIds, nextProbs, toProbs, sample, patchFeatures, classify };
 })(typeof window !== "undefined" ? window : globalThis);
