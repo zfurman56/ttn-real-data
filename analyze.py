@@ -27,7 +27,7 @@ def collect_runs():
         name = r["cfg"]["name"]
         keep_cfg = {k: r["cfg"].get(k) for k in ("task", "model", "form", "chi", "n", "topo", "shared", "leaf",
                                                  "init_scale", "lr", "steps", "seed", "dataset", "const", "copy",
-                                                 "d", "h", "layers", "c1", "K")}
+                                                 "d", "h", "layers", "c1", "K", "loss", "batch", "T_train")}
         runs[name] = {"cfg": keep_cfg, "n_params": r.get("n_params"), "info": {k: v for k, v in r.get("info", {}).items()
                                                                               if k != "tree"},
                       "final": r["final"], "curve": r.get("curve"), "steps_per_s": r.get("steps_per_s"),
@@ -118,6 +118,8 @@ def text_samples(name, prompts=("Once upon a time", "The little dog", "Lily want
         for _ in range(length):
             ctx = np.array([(pad + seq)[-n:]], np.int32)
             F = np.asarray(f(run["p"], jnp.asarray(ctx)))[0]
+            if T.out_kind(run["cfg"]) == "ce":
+                F = np.exp(F - F.max())
             P = np.clip(F, 0, None) ** (1 / temp)
             P = P / P.sum() if P.sum() > 0 else np.ones_like(P) / len(P)
             seq.append(int(rng.choice(len(P), p=P)))
@@ -143,13 +145,21 @@ def image_gallery(name, k=12):
             "confusion": np.bincount(y * 10 + pred, minlength=100).reshape(10, 10).tolist()}
 
 
-STRUCT_TEXT = ["txt_chi32_lr0.003", "txt_chi8_lr0.003", "txt_chi16_lr0.003", "txt_chi64_lr0.003",
-               "txt_topo_perm", "txt_topo_chain", "txt_topo_recency", "txt_shared", "txt_init_random"]
+STRUCT_TEXT = ["txt_chi32_lr0.003_ce", "txt_chi8_lr0.003_ce", "txt_chi16_lr0.003_ce", "txt_chi64_lr0.003_ce",
+               "txt_chain_chi32_lr0.003_ce", "txt_topo_perm_ce", "txt_topo_recency_ce", "txt_shared_ce", "txt_init_random_ce",
+               "txt_chi32_lr0.003", "txt_chain_chi32_lr0.003", "txt_topo_perm", "txt_topo_recency"]
+STRUCT_MPS = ["txt_mps_chi32_lr0.003_ce", "txt_mps_chi64_lr0.003_ce", "txt_mps_chi128_ce_lr0.001", "txt_mps_chi256_lr0.001_ce"]
 STRUCT_IMG = ["img_mnist_sh_chi32_lr0.003", "img_fashion_sh_chi32_lr0.003", "img_mnist_sh_chi16_lr0.003",
-              "img_mnist_topo_raster", "img_mnist_topo_perm", "img_mnist_un_chi32_lr0.003",
-              "img_fashion_sh_chi16_lr0.003", "img_fashion_topo_raster", "img_fashion_topo_perm"]
-TIME_RUNS = ["txt_chi32_lr0.003", "txt_init0.3", "txt_init1", "txt_init_random",
-             "img_mnist_sh_chi32_lr0.003", "img_mnist_init0.1", "img_mnist_init1", "img_fashion_sh_chi32_lr0.003"]
+              "img_fashion_sh_chi16_lr0.003", "img_mnist_sh_chi32_lr0.003_ce", "img_fashion_sh_chi32_lr0.003_ce",
+              "img_mnist_topo_raster_ce", "img_mnist_topo_perm_ce", "img_fashion_topo_raster_ce", "img_fashion_topo_perm_ce",
+              "img_mnist_un_chi32_lr0.003_ce"]
+TIME_RUNS = ["txt_chi32_lr0.003_ce", "txt_init0.3_ce", "txt_init1_ce", "txt_init_random_ce", "txt_chain_chi32_lr0.003_ce",
+             "txt_chi32_lr0.003", "txt_init_random", "txt_chain_chi32_lr0.003",
+             "img_mnist_sh_chi32_lr0.003", "img_fashion_sh_chi32_lr0.003",
+             "img_mnist_sh_chi32_lr0.003_ce", "img_mnist_init0.1_ce", "img_mnist_init1_ce", "img_fashion_sh_chi32_lr0.003_ce"]
+SAMPLE_RUNS = ["txt_mps_chi32_lr0.003_ce", "txt_mps_chi64_lr0.003_ce", "txt_mps_chi128_ce_lr0.001", "txt_mps_chi256_lr0.001_ce",
+               "txt_chi32_lr0.003_ce", "txt_chi32_lr0.003"]
+GALLERY_RUNS = ["img_mnist_sh_chi32_lr0.003", "img_fashion_sh_chi16_lr0.003"]
 
 
 def main():
@@ -163,6 +173,10 @@ def main():
     else:
         data["mi"] = prev.get("mi") or text_mi()
         data["struct"] = {}
+        for nm in STRUCT_MPS:
+            if exists(nm):
+                print("struct (mps)", nm, flush=True)
+                data["struct"][nm] = A.mps_analyze(nm)
         for nm in STRUCT_TEXT + STRUCT_IMG:
             if exists(nm):
                 print("struct", nm, flush=True)
@@ -170,12 +184,10 @@ def main():
                               n_eval=20000 if nm.startswith("txt") else 5000)
                 data["struct"][nm] = r
         data["rank_time"] = {nm: rank_over_time(nm) for nm in TIME_RUNS if exists(nm)}
-        data["untrained"] = {nm: untrained_analysis(nm) for nm in ("txt_chi32_lr0.003", "img_mnist_sh_chi32_lr0.003")
+        data["untrained"] = {nm: untrained_analysis(nm) for nm in ("txt_chi32_lr0.003_ce", "img_mnist_sh_chi32_lr0.003")
                              if exists(nm)}
-        data["samples"] = {nm: text_samples(nm) for nm in ("txt_chi4_lr0.003", "txt_chi16_lr0.003",
-                                                           "txt_chi32_lr0.003", "txt_chi64_long") if exists(nm)}
-        data["gallery"] = {nm: image_gallery(nm) for nm in ("img_mnist_sh_chi32_lr0.003",
-                                                            "img_fashion_sh_chi32_lr0.003") if exists(nm)}
+        data["samples"] = {nm: text_samples(nm) for nm in SAMPLE_RUNS if exists(nm)}
+        data["gallery"] = {nm: image_gallery(nm) for nm in GALLERY_RUNS if exists(nm)}
     ng = os.path.join(T.RESULTS, "ngram_samples.json")
     if os.path.exists(ng):
         data["ngram_samples"] = json.load(open(ng))

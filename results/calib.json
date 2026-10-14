@@ -1,0 +1,476 @@
+{
+ "ib_fashion_cnn_c16_lr0.001_ce": {
+  "T": 4.606556194216164,
+  "test_bits_raw": 0.9794845543597225,
+  "test_bits_T": 0.3468991369201934,
+  "test_acc": 0.9174
+ },
+ "ib_fashion_cnn_c16_lr0.003_ce": {
+  "T": 6.470493647775105,
+  "test_bits_raw": 1.3593800417830115,
+  "test_bits_T": 0.34177034155530545,
+  "test_acc": 0.922
+ },
+ "ib_fashion_cnn_c32_lr0.001_ce": {
+  "T": 5.232530446642147,
+  "test_bits_raw": 1.0525337338263419,
+  "test_bits_T": 0.3230393724493568,
+  "test_acc": 0.9259
+ },
+ "ib_fashion_cnn_c32_lr0.003_ce": {
+  "T": 6.470493647775105,
+  "test_bits_raw": 1.4087312422361349,
+  "test_bits_T": 0.3433983248650927,
+  "test_acc": 0.9245
+ },
+ "ib_fashion_cnn_c8_lr0.001_ce": {
+  "T": 2.33482475765585,
+  "test_bits_raw": 0.5719300698876328,
+  "test_bits_T": 0.38239685757135794,
+  "test_acc": 0.9123
+ },
+ "ib_fashion_cnn_c8_lr0.003_ce": {
+  "T": 6.071132619806708,
+  "test_bits_raw": 1.4077953216525267,
+  "test_bits_T": 0.384535637578369,
+  "test_acc": 0.9092
+ },
+ "ib_fashion_linear_lr0.001_ce": {
+  "T": 0.9985083137979619,
+  "test_bits_raw": 0.6271404636592106,
+  "test_bits_T": 0.6271992055060187,
+  "test_acc": 0.8468
+ },
+ "ib_fashion_linear_lr0.003_ce": {
+  "T": 1.087031040575773,
+  "test_bits_raw": 0.6407127947486959,
+  "test_bits_T": 0.634909174913021,
+  "test_acc": 0.8454
+ },
+ "ib_fashion_mlp_h128_lr0.001_ce": {
+  "T": 1.6273114598906235,
+  "test_bits_raw": 0.5189693108703798,
+  "test_bits_T": 0.4537149933771233,
+  "test_acc": 0.8906
+ },
+ "ib_fashion_mlp_h128_lr0.003_ce": {
+  "T": 2.88722042177033,
+  "test_bits_raw": 0.8233785148716631,
+  "test_bits_T": 0.47358556581628086,
+  "test_acc": 0.889
+ },
+ "ib_fashion_mlp_h2048_lr0.001_ce": {
+  "T": 3.143186867929942,
+  "test_bits_raw": 0.8045918338919239,
+  "test_bits_T": 0.4194524852956877,
+  "test_acc": 0.904
+ },
+ "ib_fashion_mlp_h2048_lr0.003_ce": {
+  "T": 3.6469361274875,
+  "test_bits_raw": 0.9442251570848883,
+  "test_bits_T": 0.44794070711274325,
+  "test_acc": 0.8976
+ },
+ "ib_fashion_mlp_h512_lr0.001_ce": {
+  "T": 2.541818581582947,
+  "test_bits_raw": 0.6791813871145328,
+  "test_bits_T": 0.4357041274007721,
+  "test_acc": 0.8978
+ },
+ "ib_fashion_mlp_h512_lr0.003_ce": {
+  "T": 3.421846012251965,
+  "test_bits_raw": 0.9490467392860662,
+  "test_bits_T": 0.45951903591062554,
+  "test_acc": 0.8964
+ },
+ "ib_mnist_cnn_c16_lr0.001_ce": {
+  "T": 4.055468035372637,
+  "test_bits_raw": 0.06538326166898624,
+  "test_bits_T": 0.0336565066008342,
+  "test_acc": 0.9929
+ },
+ "ib_mnist_cnn_c16_lr0.003_ce": {
+  "T": 4.70542589846455,
+  "test_bits_raw": 0.0787819075433483,
+  "test_bits_T": 0.03420464305569454,
+  "test_acc": 0.9926
+ },
+ "ib_mnist_cnn_c32_lr0.001_ce": {
+  "T": 4.055468035372637,
+  "test_bits_raw": 0.06603233997777264,
+  "test_bits_T": 0.031262289973011885,
+  "test_acc": 0.9925
+ },
+ "ib_mnist_cnn_c32_lr0.003_ce": {
+  "T": 4.4150054412114805,
+  "test_bits_raw": 0.08296125203544018,
+  "test_bits_T": 0.03327136411335926,
+  "test_acc": 0.9925
+ },
+ "ib_mnist_cnn_c8_lr0.001_ce": {
+  "T": 3.3499466963313242,
+  "test_bits_raw": 0.09210027800301013,
+  "test_bits_T": 0.04910187634417045,
+  "test_acc": 0.9893
+ },
+ "ib_mnist_cnn_c8_lr0.003_ce": {
+  "T": 4.142509831530362,
+  "test_bits_raw": 0.09704134211164735,
+  "test_bits_T": 0.04235911791560783,
+  "test_acc": 0.9898
+ },
+ "ib_mnist_linear_lr0.001_ce": {
+  "T": 0.9569881387853171,
+  "test_bits_raw": 0.3773752058992993,
+  "test_bits_T": 0.3786564157510394,
+  "test_acc": 0.928
+ },
+ "ib_mnist_linear_lr0.003_ce": {
+  "T": 1.0418298956026166,
+  "test_bits_raw": 0.3962941390953694,
+  "test_bits_T": 0.39387558281970186,
+  "test_acc": 0.9276
+ },
+ "ib_mnist_mlp_h128_lr0.001_ce": {
+  "T": 2.2377376015229244,
+  "test_bits_raw": 0.14644199817106618,
+  "test_bits_T": 0.09907248211081347,
+  "test_acc": 0.9786
+ },
+ "ib_mnist_mlp_h128_lr0.003_ce": {
+  "T": 2.949188325159578,
+  "test_bits_raw": 0.17672239515911672,
+  "test_bits_T": 0.09380466579726537,
+  "test_acc": 0.9787
+ },
+ "ib_mnist_mlp_h2048_lr0.001_ce": {
+  "T": 2.767163437211019,
+  "test_bits_raw": 0.11968554206803404,
+  "test_bits_T": 0.07040943014885785,
+  "test_acc": 0.9848
+ },
+ "ib_mnist_mlp_h2048_lr0.003_ce": {
+  "T": 3.805163194403309,
+  "test_bits_raw": 0.1620414176135606,
+  "test_bits_T": 0.06819565800896302,
+  "test_acc": 0.9857
+ },
+ "ib_mnist_mlp_h512_lr0.001_ce": {
+  "T": 2.6520986865084604,
+  "test_bits_raw": 0.1352317376621049,
+  "test_bits_T": 0.08064199736970437,
+  "test_acc": 0.9815
+ },
+ "ib_mnist_mlp_h512_lr0.003_ce": {
+  "T": 3.421846012251965,
+  "test_bits_raw": 0.14637644026531207,
+  "test_bits_T": 0.07060571282076401,
+  "test_acc": 0.985
+ },
+ "img_fashion_sh_chi16_lr0.003_4k_ce": {
+  "T": 1.809603836886673,
+  "test_bits_raw": 0.6067003815301449,
+  "test_bits_T": 0.5000463218346289,
+  "test_acc": 0.8813
+ },
+ "img_fashion_sh_chi16_lr0.003_ce": {
+  "T": 41.9298342010294,
+  "test_bits_raw": 17.14184844262823,
+  "test_bits_T": 0.8419872462965186,
+  "test_acc": 0.857
+ },
+ "img_fashion_sh_chi16_lr0.01_ce": {
+  "T": 24.65806637551553,
+  "test_bits_raw": 11.78326760476136,
+  "test_bits_T": 0.8804339769210243,
+  "test_acc": 0.8659
+ },
+ "img_fashion_sh_chi32_lr0.003_4k_ce": {
+  "T": 5.122585300571736,
+  "test_bits_raw": 1.589041915906828,
+  "test_bits_T": 0.5643118772973055,
+  "test_acc": 0.8831
+ },
+ "img_fashion_sh_chi32_lr0.003_ce": {
+  "T": 27.420277324377878,
+  "test_bits_raw": 10.476882588849175,
+  "test_bits_T": 0.6473500777053549,
+  "test_acc": 0.8867
+ },
+ "img_fashion_sh_chi32_lr0.003_s1_ce": {
+  "T": 24.65806637551553,
+  "test_bits_raw": 10.896137219897463,
+  "test_bits_T": 0.7009642131233152,
+  "test_acc": 0.8824
+ },
+ "img_fashion_sh_chi32_lr0.003_s2_ce": {
+  "T": 29.223991857596346,
+  "test_bits_raw": 11.554226822455515,
+  "test_bits_T": 0.6633209487806568,
+  "test_acc": 0.8828
+ },
+ "img_fashion_sh_chi32_lr0.01_ce": {
+  "T": 38.515264498539004,
+  "test_bits_raw": 13.05797230369166,
+  "test_bits_T": 0.5910429719755098,
+  "test_acc": 0.8878
+ },
+ "img_fashion_sh_chi4_lr0.003_4k_ce": {
+  "T": 0.9985083137979619,
+  "test_bits_raw": 0.842732319486467,
+  "test_bits_T": 0.8427803726592515,
+  "test_acc": 0.787
+ },
+ "img_fashion_sh_chi4_lr0.003_ce": {
+  "T": 1.0199391218707496,
+  "test_bits_raw": 0.7369217258849396,
+  "test_bits_T": 0.7358426799944553,
+  "test_acc": 0.8161
+ },
+ "img_fashion_sh_chi4_lr0.01_ce": {
+  "T": 1.0418298956026166,
+  "test_bits_raw": 0.6957904411593047,
+  "test_bits_T": 0.6946074839221003,
+  "test_acc": 0.8267
+ },
+ "img_fashion_sh_chi64_lr0.003_4k_ce": {
+  "T": 7.5075005204162,
+  "test_bits_raw": 2.2119157996541055,
+  "test_bits_T": 0.5517300518176422,
+  "test_acc": 0.8835
+ },
+ "img_fashion_sh_chi64_lr0.003_ce": {
+  "T": 16.47139113281038,
+  "test_bits_raw": 5.919390491446105,
+  "test_bits_T": 0.5975462659030403,
+  "test_acc": 0.89
+ },
+ "img_fashion_sh_chi8_lr0.003_4k_ce": {
+  "T": 1.087031040575773,
+  "test_bits_raw": 0.541201833243557,
+  "test_bits_T": 0.53780426697922,
+  "test_acc": 0.8684
+ },
+ "img_fashion_sh_chi8_lr0.003_ce": {
+  "T": 1.234745171110555,
+  "test_bits_raw": 0.49907888252811394,
+  "test_bits_T": 0.48190219572879034,
+  "test_acc": 0.8808
+ },
+ "img_fashion_sh_chi8_lr0.01_ce": {
+  "T": 1.4025318327370797,
+  "test_bits_raw": 0.5299947507432031,
+  "test_bits_T": 0.4986815403579373,
+  "test_acc": 0.8789
+ },
+ "img_fashion_topo_perm_ce": {
+  "T": 49.693966859379515,
+  "test_bits_raw": 20.344940039698212,
+  "test_bits_T": 0.8262827572027873,
+  "test_acc": 0.8551
+ },
+ "img_fashion_topo_raster_ce": {
+  "T": 38.515264498539004,
+  "test_bits_raw": 17.548226993049536,
+  "test_bits_T": 0.9381437540804732,
+  "test_acc": 0.8588
+ },
+ "img_fashion_un_chi16_lr0.003_4k_ce": {
+  "T": 4.231419790428434,
+  "test_bits_raw": 1.2753227814318833,
+  "test_bits_T": 0.570512117750212,
+  "test_acc": 0.8896
+ },
+ "img_fashion_un_chi16_lr0.003_ce": {
+  "T": 23.632729663504954,
+  "test_bits_raw": 9.064383590952374,
+  "test_bits_T": 0.6543202464853989,
+  "test_acc": 0.8842
+ },
+ "img_fashion_un_chi32_lr0.003_4k_ce": {
+  "T": 5.818681553134509,
+  "test_bits_raw": 1.8031746315997341,
+  "test_bits_T": 0.5433625590791097,
+  "test_acc": 0.8881
+ },
+ "img_fashion_un_chi32_lr0.003_ce": {
+  "T": 15.786474409448573,
+  "test_bits_raw": 5.079190306003095,
+  "test_bits_T": 0.5874554072297553,
+  "test_acc": 0.8876
+ },
+ "img_fashion_un_chi8_lr0.003_4k_ce": {
+  "T": 1.6622381591375368,
+  "test_bits_raw": 0.5574013060839291,
+  "test_bits_T": 0.4926772517503561,
+  "test_acc": 0.8835
+ },
+ "img_fashion_un_chi8_lr0.003_ce": {
+  "T": 13.8979184578558,
+  "test_bits_raw": 9.112258531388923,
+  "test_bits_T": 1.1686364215432865,
+  "test_acc": 0.8661
+ },
+ "img_mnist_init0.1_ce": {
+  "T": 7.3497540438771995,
+  "test_bits_raw": 0.39003904778307447,
+  "test_bits_T": 0.08045134114238739,
+  "test_acc": 0.987
+ },
+ "img_mnist_init1_ce": {
+  "T": 11.002757544663803,
+  "test_bits_raw": 0.6001293207003427,
+  "test_bits_T": 0.08400356650528541,
+  "test_acc": 0.9863
+ },
+ "img_mnist_pixel_chi8_ce": {
+  "T": 1999.9999999999998,
+  "test_bits_raw": 3.4586528304644476e+24,
+  "test_bits_T": 1.729326415232224e+21,
+  "test_acc": 0.1003
+ },
+ "img_mnist_sh_chi16_lr0.003_4k_ce": {
+  "T": 3.2795581180684703,
+  "test_bits_raw": 0.17951943911547308,
+  "test_bits_T": 0.08140326276914113,
+  "test_acc": 0.9843
+ },
+ "img_mnist_sh_chi16_lr0.003_ce": {
+  "T": 12.49789678496936,
+  "test_bits_raw": 0.5736695192748468,
+  "test_bits_T": 0.07748694087135015,
+  "test_acc": 0.986
+ },
+ "img_mnist_sh_chi16_lr0.01_ce": {
+  "T": 11.48012649038134,
+  "test_bits_raw": 0.5603172953356274,
+  "test_bits_T": 0.07466891773133048,
+  "test_acc": 0.986
+ },
+ "img_mnist_sh_chi32_lr0.003_4k_ce": {
+  "T": 5.122585300571736,
+  "test_bits_raw": 0.22302859603967104,
+  "test_bits_T": 0.06927056882667339,
+  "test_acc": 0.9874
+ },
+ "img_mnist_sh_chi32_lr0.003_ce": {
+  "T": 8.00134628414161,
+  "test_bits_raw": 0.39178266429416936,
+  "test_bits_T": 0.07616261594850375,
+  "test_acc": 0.9872
+ },
+ "img_mnist_sh_chi32_lr0.003_s1_ce": {
+  "T": 8.348495098834356,
+  "test_bits_raw": 0.40631697080525153,
+  "test_bits_T": 0.07715122010599396,
+  "test_acc": 0.9874
+ },
+ "img_mnist_sh_chi32_lr0.003_s2_ce": {
+  "T": 9.686483707582717,
+  "test_bits_raw": 0.3931226059656916,
+  "test_bits_T": 0.06922720626720975,
+  "test_acc": 0.9869
+ },
+ "img_mnist_sh_chi32_lr0.01_ce": {
+  "T": 13.605897476706197,
+  "test_bits_raw": 0.5957752616469699,
+  "test_bits_T": 0.07635264028146407,
+  "test_acc": 0.9858
+ },
+ "img_mnist_sh_chi4_lr0.003_4k_ce": {
+  "T": 0.9775278066547147,
+  "test_bits_raw": 0.47224654832747337,
+  "test_bits_T": 0.4723460626395752,
+  "test_acc": 0.8986
+ },
+ "img_mnist_sh_chi4_lr0.003_ce": {
+  "T": 1.0418298956026166,
+  "test_bits_raw": 0.36868678580625425,
+  "test_bits_T": 0.36829991642970294,
+  "test_acc": 0.9219
+ },
+ "img_mnist_sh_chi4_lr0.01_ce": {
+  "T": 1.0641905071554913,
+  "test_bits_raw": 0.3421507284888945,
+  "test_bits_T": 0.3415263557233521,
+  "test_acc": 0.9271
+ },
+ "img_mnist_sh_chi64_lr0.003_4k_ce": {
+  "T": 4.509763925385767,
+  "test_bits_raw": 0.18558346423401992,
+  "test_bits_T": 0.06743177416577774,
+  "test_acc": 0.9878
+ },
+ "img_mnist_sh_chi64_lr0.003_ce": {
+  "T": 9.283698379470424,
+  "test_bits_raw": 0.5052287162351198,
+  "test_bits_T": 0.08267521767002063,
+  "test_acc": 0.9872
+ },
+ "img_mnist_sh_chi8_lr0.003_4k_ce": {
+  "T": 1.261246289243684,
+  "test_bits_raw": 0.13840057734408576,
+  "test_bits_T": 0.13269240027595722,
+  "test_acc": 0.9719
+ },
+ "img_mnist_sh_chi8_lr0.003_ce": {
+  "T": 3.0124862347449226,
+  "test_bits_raw": 0.32568175424905205,
+  "test_bits_T": 0.14784042973044434,
+  "test_acc": 0.9751
+ },
+ "img_mnist_sh_chi8_lr0.01_ce": {
+  "T": 3.9702551483995547,
+  "test_bits_raw": 0.34936019203650504,
+  "test_bits_T": 0.13577756354289422,
+  "test_acc": 0.9775
+ },
+ "img_mnist_topo_perm_ce": {
+  "T": 11.726522423261343,
+  "test_bits_raw": 0.9704540825592086,
+  "test_bits_T": 0.12658095986436768,
+  "test_acc": 0.9747
+ },
+ "img_mnist_topo_raster_ce": {
+  "T": 9.686483707582717,
+  "test_bits_raw": 0.4590570645210044,
+  "test_bits_T": 0.07502901066772473,
+  "test_acc": 0.9857
+ },
+ "img_mnist_un_chi16_lr0.003_4k_ce": {
+  "T": 4.322238008114717,
+  "test_bits_raw": 0.24255080164986362,
+  "test_bits_T": 0.08472134845438115,
+  "test_acc": 0.9853
+ },
+ "img_mnist_un_chi16_lr0.003_ce": {
+  "T": 9.482952762660597,
+  "test_bits_raw": 0.5708027408894031,
+  "test_bits_T": 0.08928043394503031,
+  "test_acc": 0.9863
+ },
+ "img_mnist_un_chi32_lr0.003_4k_ce": {
+  "T": 4.909576920713641,
+  "test_bits_raw": 0.23270450029768291,
+  "test_bits_T": 0.07587293505979147,
+  "test_acc": 0.9859
+ },
+ "img_mnist_un_chi32_lr0.003_ce": {
+  "T": 7.195322112677602,
+  "test_bits_raw": 0.4081810431153612,
+  "test_bits_T": 0.08401864350587093,
+  "test_acc": 0.9856
+ },
+ "img_mnist_un_chi8_lr0.003_4k_ce": {
+  "T": 2.826554578686183,
+  "test_bits_raw": 0.20949016310308924,
+  "test_bits_T": 0.11095359805959228,
+  "test_acc": 0.979
+ },
+ "img_mnist_un_chi8_lr0.003_ce": {
+  "T": 13.320012396676619,
+  "test_bits_raw": 0.9277886099876655,
+  "test_bits_T": 0.1130268837121031,
+  "test_acc": 0.9807
+ }
+}

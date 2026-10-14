@@ -109,12 +109,23 @@ def projectors(spec, k, which=None):
     return jnp.asarray(np.stack(P), jnp.float32)
 
 
+_JIT = {}
+
+
+def _jit_for(key, make):
+    """One compiled function per (kind, tree object): params are passed as arguments, never baked in as constants."""
+    if key not in _JIT:
+        _JIT[key] = make()
+    return _JIT[key]
+
+
 def eval_with_proj(run, X, y, proj, bs=4096):
     p, tree = run["p"], run["tree"]
     C = run["task"]["C"]
-    f = jax.jit(lambda H, P: M.contract_ext(p, H, tree, proj=P))
+    g = _jit_for(("proj", id(tree)), lambda: jax.jit(lambda p, H, P: M.contract_ext(p, H, tree, proj=P)))
+    f = lambda H, P: g(p, H, P)
     F = np.concatenate([np.asarray(f(leaf_input(run, X[i:i + bs]), proj)) for i in range(0, len(X), bs)])
-    return T.metrics(F, y, C)
+    return T.metrics(F, y, C, kind=T.out_kind(run["cfg"]))
 
 
 def levels(tree):
@@ -134,15 +145,19 @@ def leaf_ablation(run, X, y, bs=4096):
     C = run["task"]["C"]
     H_all = np.concatenate([np.asarray(leaf_input(run, X[i:i + bs])) for i in range(0, len(X), bs)])
     mean = H_all.mean(0)  # [n, chi] per tree leaf
-    f = jax.jit(lambda H: M.contract(p, H, tree))
-    base = T.metrics(np.concatenate([np.asarray(f(H_all[i:i + bs])) for i in range(0, len(X), bs)]), y, C)["brier"]
-    out = np.zeros(tree.n_leaves)
+    kind = T.out_kind(run["cfg"])
+    g = _jit_for(("contract", id(tree)), lambda: jax.jit(lambda p, H: M.contract(p, H, tree)))
+    f = lambda H: g(p, H)
+    base = T.metrics(np.concatenate([np.asarray(f(H_all[i:i + bs])) for i in range(0, len(X), bs)]), y, C, kind=kind)
+    out, out_bpb = np.zeros(tree.n_leaves), np.zeros(tree.n_leaves)
     for leaf in range(tree.n_leaves):
         H2 = H_all.copy()
         H2[:, leaf] = mean[leaf]
         F = np.concatenate([np.asarray(f(H2[i:i + bs])) for i in range(0, len(X), bs)])
-        out[tree.leaf_order[leaf]] = T.metrics(F, y, C)["brier"] - base  # indexed by input position
-    return out
+        m = T.metrics(F, y, C, kind=kind)
+        out[tree.leaf_order[leaf]] = m["brier"] - base["brier"]  # indexed by input position
+        out_bpb[tree.leaf_order[leaf]] = m["bpb"] - base["bpb"]
+    return out, out_bpb
 
 
 def analyze(name, n_stats=20000, n_eval=20000, ks=(1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64)):
@@ -161,13 +176,13 @@ def analyze(name, n_stats=20000, n_eval=20000, ks=(1, 2, 3, 4, 6, 8, 12, 16, 24,
         which = set(np.where(lv == L)[0])
         trunc_level[int(L)] = [{"k": k, **eval_with_proj(run, X[:n_eval], y[:n_eval], projectors(spec, k, which))}
                                for k in [k for k in ks if k < chi]]
-    abl = leaf_ablation(run, X[:n_eval], y[:n_eval])
+    abl, abl_bpb = leaf_ablation(run, X[:n_eval], y[:n_eval])
     pos, _ = M.pool_positions(run["tree"])
     return dict(name=name, full=full, pool_pos=pos.tolist(), nodes=[list(map(int, nd)) for nd in run["tree"].nodes],
                 leaf_order=run["tree"].leaf_order.tolist(), n_leaves=run["tree"].n_leaves, spectra=[d["s"].tolist() for d in spec],
                 eff_rank=[eff_rank(d["s"]) for d in spec], level=lv.tolist(),
                 spectra_c=[d["s"].tolist() for d in spec_c], eff_rank_c=[eff_rank(d["s"]) for d in spec_c],
-                trunc_all=trunc_all, trunc_level=trunc_level, ablation=abl.tolist(),
+                trunc_all=trunc_all, trunc_level=trunc_level, ablation=abl.tolist(), ablation_bpb=abl_bpb.tolist(),
                 leaf_coords=leaf_coords(run, spec))
 
 
@@ -187,6 +202,134 @@ def leaf_coords(run, spec, k=3):
     Z = (E @ d["ghi"].T @ d["U"][:, :k]) * d["s"][:k]
     return Z.tolist()
 
+
+
+# ---------------------------------------------------------------- shared-core chain (MPS-LM)
+def _mps_leaves(p, x):
+    leaf = jnp.concatenate([jnp.ones(x.shape + (1,)), p["emb"][x]], -1)          # [B, n, d]
+    ln = jnp.log(jnp.linalg.norm(leaf, axis=-1))
+    return leaf / jnp.exp(ln)[..., None], ln
+
+
+def _mps_forward(p, leafn, ln, proj=None):
+    """Last-position outputs; proj [n, chi, chi] applied to the state after each step (None = identity).
+    Also returns normalised states hn [B, n, chi] and true log-scales [B, n]."""
+    h = jnp.broadcast_to(p["h0"], (leafn.shape[0], p["h0"].shape[0]))
+    lg = jnp.zeros(leafn.shape[0])
+    P = jnp.broadcast_to(jnp.eye(h.shape[1]), (leafn.shape[1],) + (h.shape[1],) * 2) if proj is None else proj
+
+    def step(c, inp):
+        h, lg = c
+        lt, lnt, Pt = inp
+        v = jnp.einsum("bi,bj,ijk->bk", h, lt, p["A"]) @ Pt.T
+        nv = jnp.linalg.norm(v, axis=-1) + 1e-30
+        h, lg = v / nv[:, None], lg + jnp.log(nv) + lnt
+        return (h, lg), (h, lg)
+    (h, lg), (H, LG) = jax.lax.scan(step, (h, lg), (jnp.swapaxes(leafn, 0, 1), ln.T, P))
+    out = (h @ p["B"]) * jnp.exp(jnp.clip(lg, -80, 80))[:, None]
+    return out, jnp.swapaxes(H, 0, 1), LG.T
+
+
+def mps_bond_grams(run, X, bs=2048, n_z=2, seed=0, scale_on="state"):
+    """Bond t (t = 1..n) sits after input t: prefix x_1..t | suffix x_t+1..n (+ readout).
+    G_t = E[h_t h_t^T] (true states), E_t = E[L_t^T L_t] with f = L_t h_t."""
+    p = run["p"]
+    V = p["B"].shape[1]
+    n = X.shape[1]
+
+    def suffix_out(v, leafn, ln, t):  # output given true state v after step t (linear in v)
+        h, lg = v, jnp.zeros(v.shape[0])
+        for s in range(t + 1, n):
+            w = jnp.einsum("bi,bj,ijk->bk", h, leafn[:, s], p["A"])
+            nw = jnp.linalg.norm(w, axis=-1) + 1e-30
+            h, lg = w / nw[:, None], lg + jnp.log(nw) + ln[:, s]
+        return (h @ p["B"]) * jnp.exp(jnp.clip(lg, -80, 80))[:, None]
+
+    @jax.jit
+    def stats(x, key):
+        leafn, ln = _mps_leaves(p, x)
+        _, H, LG = _mps_forward(p, leafn, ln)
+        Js = []
+        for t in range(n):
+            _, vjp = jax.vjp(lambda v: suffix_out(v, leafn, ln, t), H[:, t])
+            acc = []
+            for k in jax.random.split(jax.random.fold_in(key, t), n_z):
+                (J,) = vjp(jax.random.normal(k, (x.shape[0], V)))
+                acc.append(J)
+            Js.append(jnp.stack(acc))
+        return H, LG, jnp.stack(Js, 1)  # J: [n_z, n, B, chi]
+
+    chi = p["A"].shape[0]
+    G = np.zeros((n, chi, chi)); E = np.zeros((n, chi, chi)); mu = np.zeros((n, chi))
+    key = jax.random.PRNGKey(seed)
+    for i in range(0, len(X), bs):
+        key, k = jax.random.split(key)
+        H, LG, J = (np.asarray(a, np.float64) for a in stats(jnp.asarray(X[i:i + bs]), k))
+        sc = np.exp(np.clip(LG, -300, 300))  # per-sample scale of the true state: f = L h = (sc L) hn
+        if scale_on == "state":  # G on true states, E on the suffix map
+            h = H * sc[..., None]
+        else:                    # G on normalised states, E on sc * L (the Jacobian w.r.t. the normalised state)
+            h = H; J = J * sc.T[None, :, :, None]
+        G += np.einsum("bti,btj->tij", h, h); mu += h.sum(0)
+        E += np.einsum("ztbi,ztbj->tij", J, J) / J.shape[0]
+    return G / len(X), E / len(X), mu / len(X)
+
+
+def mps_eval(run, X, y, proj=None, leaf_override=None, bs=4096):
+    p = run["p"]
+    n, chi = X.shape[1], p["A"].shape[0]
+    P = jnp.broadcast_to(jnp.eye(chi), (n, chi, chi)) if proj is None else proj
+    t, mean = leaf_override if leaf_override is not None else (-1, jnp.ones(p["emb"].shape[1] + 1))
+    g = _jit_for(("mps",), lambda: jax.jit(lambda p, x, P, t, mean: _mps_forward(p, *_override_t(_mps_leaves(p, x), t, mean), P)[0]))
+    f = lambda xb: g(p, xb, P, t, mean)
+    F = np.concatenate([np.asarray(f(jnp.asarray(X[i:i + bs]))) for i in range(0, len(X), bs)])
+    return T.metrics(F, y, run["task"]["C"], kind=T.out_kind(run["cfg"]))
+
+
+def _override_t(lv, t, mean):
+    """Replace input t's leaf state by `mean` (t = -1: no replacement); t is traced, so one compile serves all t."""
+    leafn, ln = lv
+    m = mean / jnp.linalg.norm(mean)
+    sel = (jnp.arange(leafn.shape[1]) == t)[None, :]
+    leafn = jnp.where(sel[..., None], m[None, None], leafn)
+    ln = jnp.where(sel, jnp.log(jnp.linalg.norm(mean)), ln)
+    return leafn, ln
+
+
+def _override(lv, lo):
+    leafn, ln = lv
+    if lo is None:
+        return leafn, ln
+    t, mean = lo  # replace input t's leaf state by the mean leaf state
+    m = mean / jnp.linalg.norm(mean)
+    leafn = leafn.at[:, t].set(m)
+    ln = ln.at[:, t].set(jnp.log(jnp.linalg.norm(mean)))
+    return leafn, ln
+
+
+def mps_analyze(name, n_stats=20000, n_eval=20000, ks=(1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192)):
+    run = load_run(name)
+    X, y = run["task"]["evset"]("val", max(n_stats, n_eval))
+    p, chi, n = run["p"], run["cfg"]["chi"], X.shape[1]
+    G, E, mu = mps_bond_grams(run, X[:n_stats], scale_on="env")  # (truncates better than scale_on="state")
+    spec = bond_spectra(G, E)
+    leafn, ln = _mps_leaves(p, jnp.asarray(X[:n_stats // 4]))
+    Hn = np.asarray(_mps_forward(p, leafn, ln)[1], np.float64)
+    pca_er = [eff_rank(np.sqrt(np.clip(np.linalg.eigvalsh(np.cov(Hn[:, t].T)), 0, None))) for t in range(n)]
+    spec_c = bond_spectra(G - np.einsum("pi,pj->pij", mu, mu), E)
+    full = mps_eval(run, X[:n_eval], y[:n_eval])
+    trunc_all = [{"k": k, **mps_eval(run, X[:n_eval], y[:n_eval], projectors(spec, k))} for k in ks if k < chi]
+    trunc_all.append({"k": chi, **full})
+    Emb = np.concatenate([np.ones((p["emb"].shape[0], 1)), np.asarray(p["emb"])], 1)
+    mean = jnp.asarray(np.asarray(Emb)[np.asarray(X[:n_eval]).ravel()].mean(0), jnp.float32)
+    abl, abl_bpb = [], []
+    for t in range(n):
+        m = mps_eval(run, X[:n_eval], y[:n_eval], None, (t, mean))
+        abl.append(m["brier"] - full["brier"]); abl_bpb.append(m["bpb"] - full["bpb"])
+    return dict(name=name, arch="mps", n_leaves=n, full=full, spectra=[d["s"].tolist() for d in spec],
+                eff_rank=[eff_rank(d["s"]) for d in spec], spectra_c=[d["s"].tolist() for d in spec_c],
+                eff_rank_c=[eff_rank(d["s"]) for d in spec_c], pca_eff_rank=pca_er, trunc_all=trunc_all,
+                ablation=abl, ablation_bpb=abl_bpb)
 
 if __name__ == "__main__":
     import sys

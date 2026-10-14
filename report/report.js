@@ -77,30 +77,22 @@ function chart(host, opt) {
 })();
 
 // ---------------------------------------------------------------- capability: text
+const SEL = DATA.sel || { text: {}, img: {} };
 (function capText() {
   const host = document.getElementById("c-text"); if (!host) return;
-  let metric = "brier", xk = "params";
-  const tt = r => r.final.test;
+  let metric = "bpb", xk = "params", loss = "ce";
   const targets = r => (r.cfg.model === "ngram") ? 147e6 : (r.cfg.steps || 0) * 256 * ((r.info && r.info.targets_per_example) || 1);
   const xv = r => xk === "params" ? r.n_params : xk === "flops" ? (r.info && r.info.flops) : targets(r);
-  function series() {
-    const S = [];
-    const mk = (name, color, runs, lab) => S.push({ name, color, points: runs.filter(Boolean).map(r => ({ x: xv(r), y: metric === "brier" ? tt(r).brier : tt(r).acc, label: lab(r) })) });
-    mk("TTN (balanced tree, n=16)", css("--s1"), [4, 8, 16, 32, 64].map(c => bestLR(`txt_chi${c}`)), r => `χ=${r.cfg.chi}`);
-    if (RUNS.txt_chi64_long) S.push({ name: "TTN χ=64, 2.5× steps", color: css("--s1"), hollow: true, line: false, points: [{ x: xv(RUNS.txt_chi64_long), y: metric === "brier" ? tt(RUNS.txt_chi64_long).brier : tt(RUNS.txt_chi64_long).acc, label: "χ=64, 100k steps" }] });
-    if (xk !== "flops") mk("Byte n-gram (Witten–Bell)", css("--s2"), Array.from({ length: 10 }, (_, i) => RUNS[`ngram_K${i + 1}`]), r => `K=${r.cfg.K}`);
-    mk("MLP", css("--s3"), [256, 1024, 4096].map(h => bestLR(`tb_mlp_h${h}`)), r => `h=${r.cfg.h}`);
-    mk("Transformer", css("--s7"), [[64, 2], [128, 2], [128, 4]].map(([d, L]) => bestLR(`tb_tf_d${d}_L${L}`)), r => `d=${r.cfg.d}, L=${r.cfg.layers}`);
-    mk("Linear (one-hot)", css("--ref"), [bestLR("tb_linear")], () => "linear");
-    return S;
-  }
+  const lab = r => r.cfg.model === "ngram" ? `${r.cfg.K}-gram` : r.cfg.chi ? `χ=${r.cfg.chi}` : r.cfg.model === "mlp" ? `h=${r.cfg.h}` : r.cfg.model === "transformer" ? `d=${r.cfg.d}` : r.cfg.model;
   function draw() {
-    const S = series();
+    const S = (SEL.text[loss] || []).filter(s => !(xk === "flops" && s.name.startsWith("Byte"))).map(s => ({ name: s.name, color: css("--" + s.color),
+      points: s.runs.map(n => RUNS[n]).filter(r => r && r.final.test[metric] != null).map(r => ({ x: xv(r), y: r.final.test[metric], label: lab(r) })) }));
     legend(document.getElementById("c-leg"), S.map(s => [s.color, s.name, true]));
     chart(host, { series: S, xlog: true, ylog: false, xlabel: { params: "parameters (n-gram: stored counts)", flops: "FLOPs per prediction", targets: "training targets seen" }[xk],
-      ylabel: metric === "brier" ? "test Brier (lower is better)" : "test next-byte accuracy", height: 340, yfmt: metric === "acc" ? ".0%" : null });
+      ylabel: { bpb: "test bits per byte (lower is better)", brier: "test Brier (lower is better)", acc: "test next-byte accuracy" }[metric], height: 340, yfmt: metric === "acc" ? ".0%" : null });
   }
-  seg(document.getElementById("c-metric"), [["brier", "Brier"], ["acc", "Accuracy"]], metric, v => { metric = v; draw(); });
+  seg(document.getElementById("c-loss"), [["ce", "Log-loss"], ["mse", "Squared loss"]], loss, v => { loss = v; draw(); });
+  seg(document.getElementById("c-metric"), [["bpb", "Bits per byte"], ["brier", "Brier"], ["acc", "Accuracy"]], metric, v => { metric = v; draw(); });
   seg(document.getElementById("c-x"), [["params", "Parameters"], ["flops", "FLOPs"], ["targets", "Targets seen"]], xk, v => { xk = v; draw(); });
   draw();
 })();
@@ -109,16 +101,11 @@ function chart(host, opt) {
 (function capImg() {
   const host = document.getElementById("c-img"); if (!host) return;
   let ds = "mnist";
+  const lab = r => r.cfg.chi ? `χ=${r.cfg.chi}` : r.cfg.model === "mlp" ? `h=${r.cfg.h}` : r.cfg.model === "cnn" ? `c=${r.cfg.c1}` : r.cfg.model;
   function draw() {
-    const S = [];
-    const err = r => 1 - r.final.test.acc;
-    const mk = (name, color, runs, lab, extra = {}) => S.push({ name, color, ...extra, points: runs.filter(Boolean).map(r => ({ x: r.n_params, y: err(r), label: lab(r) })) });
-    mk("TTN, shared per level", css("--s1"), [4, 8, 16, 32, 64].map(c => bestLR(`img_${ds}_sh_chi${c}`)), r => `χ=${r.cfg.chi}`);
-    mk("TTN, unshared", css("--s1"), [8, 16, 32].map(c => RUNS[`img_${ds}_un_chi${c}_lr0.003`]), r => `χ=${r.cfg.chi}`, { dash: "5 4", hollow: true });
-    mk("MLP", css("--s3"), [128, 512, 2048].map(h => bestLR(`ib_${ds}_mlp_h${h}`)), r => `h=${r.cfg.h}`);
-    mk("CNN", css("--s4"), [8, 16, 32].map(c => bestLR(`ib_${ds}_cnn_c${c}`)), r => `c=${r.cfg.c1}`);
-    mk("Linear", css("--ref"), [bestLR(`ib_${ds}_linear`)], () => "linear");
-    legend(document.getElementById("ci-leg"), S.map(s => [s.color, s.name, true]));
+    const S = (SEL.img[ds] || []).map(s => ({ name: s.name, color: css("--" + s.color), dash: s.dash, hollow: s.hollow,
+      points: s.runs.map(n => RUNS[n]).filter(Boolean).map(r => ({ x: r.n_params, y: 1 - r.final.test.acc, label: lab(r) })) }));
+    legend(document.getElementById("ci-leg"), S.map(s => [s.color, s.name, !s.hollow]));
     chart(host, { series: S, xlog: true, ylog: true, xlabel: "parameters", ylabel: "test error", height: 330, yfmt: ".1%" });
   }
   seg(document.getElementById("ci-ds"), [["mnist", "MNIST"], ["fashion", "Fashion-MNIST"]], ds, v => { ds = v; draw(); });
@@ -129,23 +116,25 @@ function chart(host, opt) {
 const STRUCT = DATA.struct || {};
 (function trunc() {
   const host = document.getElementById("tr-plot"); if (!host) return;
-  const opts = [["txt_chi32_lr0.003", "Text χ=32"], ["txt_chi64_lr0.003", "Text χ=64"], ["img_mnist_sh_chi32_lr0.003", "MNIST χ=32"], ["img_fashion_sh_chi32_lr0.003", "Fashion χ=32"]].filter(o => STRUCT[o[0]]);
+  const opts = [["txt_mps_chi128_ce_lr0.001", "Shared chain χ=128"], ["txt_mps_chi64_lr0.003_ce", "Shared chain χ=64"], ["txt_chi32_lr0.003_ce", "Balanced tree χ=32"],
+    ["txt_chain_chi32_lr0.003_ce", "Chain tree χ=32"], ["img_mnist_sh_chi32_lr0.003", "MNIST χ=32"], ["img_fashion_sh_chi32_lr0.003", "Fashion χ=32"]].filter(o => STRUCT[o[0]]);
   if (!opts.length) return;
   let cur = opts[0][0];
   function draw() {
-    const st = STRUCT[cur], S = [];
-    const levels = Object.keys(st.trunc_level).map(Number).sort((a, b) => a - b);
+    const st = STRUCT[cur], S = [], isTxt = cur.startsWith("txt"), m = isTxt ? "bpb" : "brier";
+    const levels = Object.keys(st.trunc_level || {}).map(Number).sort((a, b) => a - b);
     const seq = d3.scaleSequential(d3.interpolateRgb(css("--s4"), css("--s7"))).domain([0, Math.max(1, levels.length - 1)]);
     levels.forEach((L, i) => S.push({ name: L === 0 ? "only leaf bonds truncated" : `only height-${L} bonds truncated`, color: seq(i), width: 1.5, r: 3,
-      points: st.trunc_level[L].map(t => ({ x: t.k, y: t.brier, label: `k=${t.k}` })) }));
-    S.push({ name: "all bonds truncated to k", color: css("--ink"), width: 2.5, points: st.trunc_all.map(t => ({ x: t.k, y: t.brier, label: `k=${t.k}` })) });
-    // trained-at-chi reference
-    const isTxt = cur.startsWith("txt");
-    const ds = cur.includes("fashion") ? "fashion" : "mnist";
-    const refs = [4, 8, 16, 32, 64].map(c => isTxt ? bestLR(`txt_chi${c}`) : bestLR(`img_${ds}_sh_chi${c}`)).filter(Boolean);
-    S.push({ name: "separately trained model with χ = k (full val)", color: css("--s2"), line: false, r: 6, hollow: true, points: refs.map(r => ({ x: r.cfg.chi, y: r.final.val.brier, label: `trained χ=${r.cfg.chi}` })) });
+      points: st.trunc_level[L].map(t => ({ x: t.k, y: t[m], label: `k=${t.k}` })) }));
+    S.push({ name: "all bonds truncated to k", color: css("--ink"), width: 2.5, points: st.trunc_all.map(t => ({ x: t.k, y: t[m], label: `k=${t.k}` })) });
+    const fam = cur.startsWith("txt_mps") ? 0 : cur.startsWith("txt_chain") ? 1 : cur.startsWith("txt") ? 2 : null;
+    let refs = [];
+    if (fam !== null) refs = ((SEL.text.ce || [])[fam] || { runs: [] }).runs;
+    else { const ds = cur.includes("fashion") ? "fashion" : "mnist"; refs = ((SEL.img[ds] || [])[0] || { runs: [] }).runs; }
+    S.push({ name: "separately trained model with χ = k", color: css("--s2"), line: false, r: 6, hollow: true,
+      points: refs.map(n => RUNS[n]).filter(r => r && r.final.val[m] != null).map(r => ({ x: r.cfg.chi, y: r.final.val[m], label: `trained χ=${r.cfg.chi}` })) });
     legend(document.getElementById("tr-leg"), S.map(s => [s.color, s.name, !!s.hollow]));
-    chart(host, { series: S, xlog: true, ylog: !isTxt, xlabel: "bond dimension kept, k", ylabel: "val Brier", height: 330, xfmt: "~d", xticks: 7 });
+    chart(host, { series: S, xlog: true, ylog: !isTxt, xlabel: "bond dimension kept, k", ylabel: isTxt ? "val bits per byte" : "val Brier", height: 330, xfmt: "~d", xticks: 7 });
   }
   seg(document.getElementById("tr-pick"), opts, cur, v => { cur = v; draw(); });
   draw();
@@ -164,7 +153,7 @@ function treeLayout(st, W, H, padX = 20, padTop = 20, padBot = 26) {
 }
 (function treeView() {
   const svg = d3.select("#tv-svg"); if (svg.empty()) return;
-  const opts = [["txt_chi32_lr0.003", "Text χ=32"], ["txt_topo_perm", "Text, permuted order"], ["txt_topo_recency", "Text, recency tree"], ["img_mnist_sh_chi32_lr0.003", "MNIST χ=32"], ["img_fashion_sh_chi32_lr0.003", "Fashion χ=32"]].filter(o => STRUCT[o[0]]);
+  const opts = [["txt_chi32_lr0.003_ce", "Text, balanced"], ["txt_chain_chi32_lr0.003_ce", "Text, chain"], ["txt_topo_perm_ce", "Text, permuted order"], ["txt_topo_recency_ce", "Text, recency tree"], ["img_mnist_sh_chi32_lr0.003", "MNIST χ=32"], ["img_fashion_sh_chi32_lr0.003", "Fashion χ=32"]].filter(o => STRUCT[o[0]]);
   if (!opts.length) return;
   let cur = opts[0][0], meas = "rank";
   function draw() {
@@ -193,21 +182,24 @@ function treeLayout(st, W, H, padX = 20, padTop = 20, padBot = 26) {
 // ---------------------------------------------------------------- position panels (text)
 (function positions() {
   const host = document.getElementById("pos-panels"); if (!host) return;
-  const main = STRUCT["txt_chi32_lr0.003"]; if (!main) return;
+  const main = STRUCT["txt_chi32_lr0.003_ce"]; if (!main) return;
   const n = main.n_leaves;
   const mk = (title, sub) => { const d = document.createElement("div"); d.className = "panel"; d.innerHTML = `<div class="ph">${title}</div><div class="legend">${sub}</div><div></div>`; host.appendChild(d); return d.lastChild; };
   const dist = i => n - i; // input position i (0 oldest) -> bytes back
-  const variants = [["txt_chi32_lr0.003", "balanced", css("--s1")], ["txt_topo_perm", "permuted leaves", css("--s2")], ["txt_topo_chain", "chain (MPS)", css("--s3")], ["txt_topo_recency", "recency tree", css("--s7")]].filter(v => STRUCT[v[0]]);
-  const h1 = mk("Model: ΔBrier when a byte is replaced by its mean leaf", variants.map(v => `<span><i class="sw dot" style="background:${v[2]}"></i>${v[1]}</span>`).join(""));
-  chart(h1, { series: variants.map(([k, l, c]) => ({ name: l, color: c, points: STRUCT[k].ablation.map((a, i) => ({ x: dist(i), y: Math.max(a, 1e-5), label: `${dist(i)} bytes back` })) })),
-    xlog: false, ylog: true, xlabel: "bytes back from the target", ylabel: "ΔBrier", height: 260, xfmt: "d" });
+  const variants = [["txt_mps_chi128_ce_lr0.001", "shared chain χ=128", css("--s1")], ["txt_chi32_lr0.003_ce", "balanced tree", css("--s4")], ["txt_chain_chi32_lr0.003_ce", "chain tree", css("--s5")], ["txt_topo_perm_ce", "permuted leaves", css("--s2")], ["txt_topo_recency_ce", "recency tree", css("--s7")]].filter(v => STRUCT[v[0]]);
+  const h1 = mk("Model: extra bits per byte when one context byte is replaced by its mean", variants.map(v => `<span><i class="sw dot" style="background:${v[2]}"></i>${v[1]}</span>`).join(""));
+  chart(h1, { series: variants.map(([k, l, c]) => ({ name: l, color: c, points: (STRUCT[k].ablation_bpb || STRUCT[k].ablation).map((a, i) => ({ x: dist(i), y: Math.max(a, 1e-4), label: `${dist(i)} bytes back` })) })),
+    xlog: false, ylog: true, xlabel: "bytes back from the target", ylabel: "Δ bits per byte", height: 300, width: 420, xfmt: "d" });
   const mi = DATA.mi || [];
   const h2 = mk("Data: mutual information with the target", `<span><i class="sw dot" style="background:${css("--s2")}"></i>I(x<sub>t−k</sub>; x<sub>t</sub>) in bits, train set</span>`);
-  chart(h2, { series: [{ name: "plug-in MI", color: css("--s2"), points: mi.map((v, i) => ({ x: i + 1, y: v, label: `k=${i + 1}` })) }], ylog: true, xlabel: "k (bytes back)", ylabel: "bits", height: 260, xfmt: "d" });
+  chart(h2, { series: [{ name: "plug-in MI", color: css("--s2"), points: mi.map((v, i) => ({ x: i + 1, y: v, label: `k=${i + 1}` })) }], ylog: true, xlabel: "k (bytes back)", ylabel: "bits", height: 300, width: 420, xfmt: "d" });
   const lr = [], lrperm = [];
   for (let i = 0; i < n; i++) lr.push({ x: dist(main.leaf_order[i]), y: main.eff_rank_c[main.pool_pos[i]], label: `${dist(main.leaf_order[i])} bytes back` });
-  const h3 = mk("Model: centred effective rank of each leaf bond", `<span><i class="sw dot" style="background:${css("--s1")}"></i>balanced tree, χ=32</span>`);
-  chart(h3, { series: [{ name: "leaf bond", color: css("--s1"), points: lr }], xlabel: "bytes back from the target", ylabel: "effective rank", height: 260, xfmt: "d" });
+  const mp = STRUCT["txt_mps_chi128_ce_lr0.001"];
+  const h3 = mk("Model: how many directions the state uses after each byte", `<span><i class="sw dot" style="background:${css("--s1")}"></i>shared chain χ=128 (PCA effective rank of the state)</span><span><i class="sw dot" style="background:${css("--s4")}"></i>balanced tree χ=32 (leaf bonds, centred spectrum)</span>`);
+  const S3 = [{ name: "balanced tree leaf bond", color: css("--s4"), points: lr }];
+  if (mp && mp.pca_eff_rank) S3.unshift({ name: "shared chain state", color: css("--s1"), points: mp.pca_eff_rank.map((v, t) => ({ x: n - t, y: v, label: `state after byte t−${n - t}` })) });
+  chart(h3, { series: S3, xlabel: "state after the byte k back (k = 1: most recent)", ylabel: "effective rank", height: 300, width: 420, xfmt: "d", ylog: true });
 })();
 
 // ---------------------------------------------------------------- patch heatmap (images)
@@ -234,7 +226,7 @@ function treeLayout(st, W, H, padX = 20, padTop = 20, padBot = 26) {
 // ---------------------------------------------------------------- embedding scatter
 (function emb() {
   const host = document.getElementById("emb"); if (!host) return;
-  const opts = [["txt_chi32_lr0.003", "χ=32"], ["txt_chi64_lr0.003", "χ=64"]].filter(o => STRUCT[o[0]] && STRUCT[o[0]].leaf_coords);
+  const opts = [["txt_chi32_lr0.003_ce", "χ=32"], ["txt_chi64_lr0.003_ce", "χ=64"], ["txt_chain_chi32_lr0.003_ce", "chain χ=32"]].filter(o => STRUCT[o[0]] && STRUCT[o[0]].leaf_coords);
   const vocab = DATA.vocab || []; if (!opts.length || !vocab.length) return;
   let cur = opts[0][0];
   const cls = ch => ch === "<eos>" ? ["end of story", css("--s8")] : ch === " " || ch === "\n" ? ["space / newline", css("--ink")] : /[aeiou]/.test(ch) ? ["vowel", css("--s2")] : /[a-z]/.test(ch) ? ["consonant", css("--s1")] : /[A-Z]/.test(ch) ? ["capital", css("--s7")] : /[0-9]/.test(ch) ? ["digit", css("--s4")] : ["punctuation / other", css("--s3")];
@@ -261,8 +253,9 @@ function treeLayout(st, W, H, padX = 20, padTop = 20, padBot = 26) {
 (function rankTime() {
   const host = document.getElementById("rt-panels"); if (!host) return;
   const RT = DATA.rank_time || {};
-  const names = { "txt_chi32_lr0.003": "Text, copy init ×0.1", "txt_init0.3": "Text, ×0.3", "txt_init1": "Text, ×1", "txt_init_random": "Text, random init",
-    "img_mnist_sh_chi32_lr0.003": "MNIST, ×0.3", "img_mnist_init0.1": "MNIST, ×0.1", "img_mnist_init1": "MNIST, ×1", "img_fashion_sh_chi32_lr0.003": "Fashion, ×0.3" };
+  const names = { "txt_chi32_lr0.003_ce": "Text balanced, init ×0.1", "txt_init0.3_ce": "×0.3", "txt_init1_ce": "×1", "txt_init_random_ce": "random init", "txt_chain_chi32_lr0.003_ce": "Text chain",
+    "txt_chi32_lr0.003": "Text balanced, squared loss", "img_mnist_sh_chi32_lr0.003": "MNIST, squared loss", "img_fashion_sh_chi32_lr0.003": "Fashion, squared loss",
+    "img_mnist_sh_chi32_lr0.003_ce": "MNIST, log-loss", "img_fashion_sh_chi32_lr0.003_ce": "Fashion, log-loss" };
   const opts = Object.keys(names).filter(k => RT[k]).map(k => [k, names[k]]);
   if (!opts.length) return;
   let cur = opts[0][0];
@@ -275,13 +268,14 @@ function treeLayout(st, W, H, padX = 20, padTop = 20, padBot = 26) {
     legend(a.children[1], levels.map((L, i) => [seq(i), L === 0 ? "leaf bonds" : `height ${L}`, false]));
     chart(a.children[2], { series: levels.map((L, i) => ({ name: L === 0 ? "leaf bonds" : `height ${L}`, color: seq(i), points: R.map(r => ({ x: Math.max(r.step, 10), y: r.eff_rank_c_by_level[L], label: `step ${r.step}` })) })),
       xlog: true, xlabel: "training step (step 0 plotted at 10)", ylabel: "mean effective rank", height: 260 });
-    b.innerHTML = '<div class="ph">Val Brier, full and with every bond truncated to k</div><div class="legend"></div><div></div>';
+    const tm = "Brier";
+    b.innerHTML = `<div class="ph">Val ${tm}, full and with every bond truncated to k</div><div class="legend"></div><div></div>`;
     const ks = Object.keys(R[R.length - 1].trunc || {}).map(Number);
     const kc = d3.scaleSequential(d3.interpolateRgb(css("--s2"), css("--s5"))).domain([0, Math.max(1, ks.length - 1)]);
     const S = [{ name: "full model", color: css("--ink"), points: R.map(r => ({ x: Math.max(r.step, 10), y: r.brier, label: `step ${r.step}` })) }]
       .concat(ks.map((k, i) => ({ name: `k=${k}`, color: kc(i), width: 1.5, r: 3, points: R.map(r => ({ x: Math.max(r.step, 10), y: r.trunc[k], label: `step ${r.step}` })) })));
     legend(b.children[1], S.map(s => [s.color, s.name, false]));
-    chart(b.children[2], { series: S, xlog: true, ylog: true, xlabel: "training step", ylabel: "val Brier", height: 260 });
+    chart(b.children[2], { series: S, xlog: true, ylog: true, xlabel: "training step", ylabel: "val " + tm, height: 260 });
   }
   seg(document.getElementById("rt-pick"), opts, cur, v => { cur = v; draw(); });
   draw();
@@ -307,7 +301,7 @@ function verify(model) {
   const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   const M = () => MODELS[sel.value];
   const vocabChar = (m, i) => i === 0 ? "◆" : i === 1 ? "?" : (() => { const b = m.meta.bytes[i - 2]; return b === 32 ? "␣" : b === 10 ? "↵" : b < 128 ? String.fromCharCode(b) : "0x" + b.toString(16); })();
-  function render() {
+  function render(fast) {
     const m = M(); const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
     out.innerHTML = esc(prompt.value) + '<span class="gen">' + esc(TTN.decodeIds(m, gen)) + "</span>";
     out.scrollTop = out.scrollHeight;
@@ -316,6 +310,7 @@ function verify(model) {
     const top = p.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 10);
     document.getElementById("t-bars").innerHTML = top.map(([v, i]) => `<div class="r"><span>${vocabChar(m, i)}</span><span><i class="b" style="display:block;width:${(100 * v / top[0][0]).toFixed(1)}%"></i></span><span class="n">${(100 * v).toFixed(1)}%</span></div>`).join("");
     // context sensitivity: drop in probability of the top prediction when each leaf is replaced by its mean
+    if (fast) return;
     const ctx = TTN.contextIds(m, ids), H = TTN.leafStatesText(m, ctx), base = TTN.contract(m, H), k0 = top[0][1];
     const abl = TTN.ablate(m, H).map(f => TTN.toProbs(m, f)[k0]);
     const pb = top[0][0], drops = abl.map(q => Math.max(0, pb - q)), dm = Math.max(1e-9, ...drops);
@@ -326,7 +321,8 @@ function verify(model) {
   document.getElementById("t-step").onclick = () => { step(); render(); };
   document.getElementById("t-reset").onclick = () => { gen = []; render(); };
   document.getElementById("t-gen").onclick = () => { if (busy) return; busy = true; let left = 300; const btn = document.getElementById("t-gen"); btn.disabled = true;
-    const tick = () => { for (let j = 0; j < 6 && left > 0; j++, left--) step(); render(); if (left > 0) requestAnimationFrame(tick); else { busy = false; btn.disabled = false; } }; tick(); };
+    const per = M().meta.chi >= 256 ? 2 : 6;
+    const tick = () => { for (let j = 0; j < per && left > 0; j++, left--) step(); render(left > 0); if (left > 0) requestAnimationFrame(tick); else { busy = false; btn.disabled = false; } }; tick(); };
   temp.oninput = () => { document.getElementById("t-temp-v").textContent = (+temp.value).toFixed(2); };
   prompt.oninput = () => { gen = []; render(); };
   sel.onchange = () => { gen = []; render(); document.getElementById("t-verified").textContent = verify(M()); };
@@ -380,7 +376,7 @@ function verify(model) {
     document.getElementById("i-note").textContent = source === "test" ? "A real held-out test image." : X28.some(v => v > 0) ? "Your input after MNIST-style preprocessing. Hand drawings and photos are out of distribution, so expect more mistakes than on test images." : "Draw something, upload an image, or pick a random test image.";
   }
   function randomTest() {
-    const G = (DATA.gallery || {})[ds === "mnist" ? "img_mnist_sh_chi32_lr0.003" : "img_fashion_sh_chi32_lr0.003"]; if (!G) return;
+    const G = (DATA.gallery || {})[(DATA.demo_gallery || {})[ds]]; if (!G) return;
     const pool = G.random.concat(G.errors), e = pool[Math.floor(Math.random() * pool.length)];
     X28 = Float64Array.from(e.x, v => v / 255); source = "test";
     const im = dctx.createImageData(224, 224); for (let y = 0; y < 224; y++) for (let x = 0; x < 224; x++) { const v = e.x[Math.floor(y / 8) * 28 + Math.floor(x / 8)], i = 4 * (y * 224 + x); im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
@@ -399,18 +395,18 @@ function verify(model) {
 // ---------------------------------------------------------------- samples + gallery
 (function samples() {
   const S = DATA.samples || {}, NG = DATA.ngram_samples;
-  const opts = Object.keys(S).map(k => [k, k.replace("txt_", "TTN ").replace("_lr0.003", "").replace("chi", "χ=").replace("_long", ", long")]);
+  const opts = Object.keys(S).map(k => [k, (DATA.sample_labels || {})[k] || k]);
   if (NG) opts.push(["ngram", `${NG.best_K}-gram`]);
   if (!opts.length) return;
   const el = document.getElementById("s-out"); const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const show = k => { const L = k === "ngram" ? NG.samples : S[k];
     el.innerHTML = L.map(s => `<div><div class="h">Prompt “${esc(s.prompt)}”, temperature 1</div><div class="s">${esc(s.prompt)}<b>${esc(s.text.slice(s.prompt.length))}</b></div></div>`).join(""); };
-  const def = opts.find(o => o[0] === "txt_chi32_lr0.003") ? "txt_chi32_lr0.003" : opts[0][0];
+  const def = opts.find(o => o[0] === "txt_mps_chi128_ce_lr0.001") ? "txt_mps_chi128_ce_lr0.001" : opts[0][0];
   seg(document.getElementById("s-pick"), opts, def, show); show(def);
 })();
 (function gallery() {
   const G = DATA.gallery || {}; const NAMES = { mnist: [..."0123456789"], fashion: ["T-shirt", "Trouser", "Pullover", "Dress", "Coat", "Sandal", "Shirt", "Sneaker", "Bag", "Boot"] };
-  const opts = [["img_mnist_sh_chi32_lr0.003", "MNIST"], ["img_fashion_sh_chi32_lr0.003", "Fashion"]].filter(o => G[o[0]]); if (!opts.length) return;
+  const opts = [[(DATA.demo_gallery || {}).mnist, "MNIST"], [(DATA.demo_gallery || {}).fashion, "Fashion"]].filter(o => G[o[0]]); if (!opts.length) return;
   const el = document.getElementById("g-out");
   const show = k => { const ds = k.includes("fashion") ? "fashion" : "mnist"; el.innerHTML = "";
     for (const e of G[k].errors) { const f = document.createElement("figure"), c = document.createElement("canvas"); c.width = c.height = 28; const cx = c.getContext("2d"), im = cx.createImageData(28, 28);
@@ -421,20 +417,24 @@ function verify(model) {
 
 // ---------------------------------------------------------------- hero tree (live prediction on "Once upon a time")
 (function hero() {
-  const svg = d3.select("#hero-tree"), W = 340, H = 190, n = 16;
-  const m = Object.values(MODELS).find(x => x.meta.kind === "text");
-  const text = "Once upon a time";
-  const st = STRUCT["txt_chi32_lr0.003"];
-  const nodes = st ? st.nodes : (() => { const nd = []; const b = (ids) => { if (ids.length === 1) return ids[0]; const h = ids.length / 2, a = b(ids.slice(0, h)), c = b(ids.slice(h)); nd.push([a, c]); return n + nd.length - 1; }; b([...Array(n).keys()]); return nd; })();
-  const L = treeLayout({ n_leaves: n, nodes }, W, H, 12, 22, 22);
-  const er = st ? i => st.eff_rank_c[st.pool_pos[i]] : () => 1, emax = st ? Math.max(...st.eff_rank_c) : 1;
-  for (let i = 0; i < L.N - 1; i++) { const p = L.parent[i];
-    svg.append("line").attr("x1", L.X(i)).attr("y1", L.Y(i)).attr("x2", L.X(p)).attr("y2", L.Y(p)).attr("stroke", css("--accent")).attr("stroke-opacity", 0.25 + 0.75 * (er(i) - 1) / Math.max(1e-9, emax - 1)).attr("stroke-width", 1.5 + 2.5 * (er(i) - 1) / Math.max(1e-9, emax - 1)).attr("stroke-linecap", "round"); }
-  [...text].forEach((ch, i) => svg.append("text").attr("x", L.X(i)).attr("y", H - 6).attr("text-anchor", "middle").attr("font-family", css("--font-mono")).attr("font-size", 12).attr("fill", css("--ink")).text(ch === " " ? "␣" : ch));
-  let pred = "?";
-  if (m) { const { p } = TTN.nextProbs(m, TTN.encodeText(m, text)); let k = 0; p.forEach((v, i) => { if (v > p[k]) k = i; }); const b = m.meta.bytes[k - 2]; pred = b === 32 ? "␣" : String.fromCharCode(b); }
-  svg.append("circle").attr("cx", L.X(L.N - 1)).attr("cy", L.Y(L.N - 1)).attr("r", 11).attr("fill", css("--hot"));
-  svg.append("text").attr("x", L.X(L.N - 1)).attr("y", L.Y(L.N - 1) + 4.5).attr("text-anchor", "middle").attr("font-family", css("--font-mono")).attr("font-size", 13).attr("fill", css("--surface")).text(pred);
-  svg.append("text").attr("x", L.X(L.N - 1) + 18).attr("y", L.Y(L.N - 1) + 4).attr("font-size", 11).attr("fill", css("--ink-3")).text("next byte, computed live");
+  const svg = d3.select("#hero-tree"), W = 340, H = 190, n = 16, text = "Once upon a time";
+  const m = MODELS.txtce128 || Object.values(MODELS).find(x => x.meta.kind === "text");
+  const x0 = 14, x1 = 300, X = i => x0 + i * (x1 - x0) / (n - 1), yLeaf = H - 26, yCore = 92;
+  const mp = STRUCT["txt_mps_chi128_ce_lr0.001"], ab = mp && mp.ablation_bpb, amax = ab ? Math.max(...ab) : 1;
+  for (let i = 0; i < n; i++) {
+    const w = ab ? Math.max(0.12, Math.sqrt(Math.max(0, ab[i]) / amax)) : 0.5;
+    svg.append("line").attr("x1", X(i)).attr("y1", yLeaf - 12).attr("x2", X(i)).attr("y2", yCore).attr("stroke", css("--accent")).attr("stroke-opacity", 0.2 + 0.8 * w).attr("stroke-width", 1 + 2.5 * w);
+    if (i < n - 1) svg.append("line").attr("x1", X(i)).attr("y1", yCore).attr("x2", X(i + 1)).attr("y2", yCore).attr("stroke", css("--accent")).attr("stroke-width", 3).attr("stroke-linecap", "round");
+    svg.append("rect").attr("x", X(i) - 4.5).attr("y", yCore - 4.5).attr("width", 9).attr("height", 9).attr("rx", 2).attr("fill", css("--surface")).attr("stroke", css("--accent")).attr("stroke-width", 1.6);
+    svg.append("text").attr("x", X(i)).attr("y", H - 8).attr("text-anchor", "middle").attr("font-family", css("--font-mono")).attr("font-size", 12).attr("fill", css("--ink")).text(text[i] === " " ? "␣" : text[i]);
+  }
+  svg.append("line").attr("x1", X(n - 1)).attr("y1", yCore).attr("x2", X(n - 1) + 22).attr("y2", yCore - 40).attr("stroke", css("--accent")).attr("stroke-width", 3);
+  let pred = "?", pp = 0;
+  if (m) { const { p } = TTN.nextProbs(m, TTN.encodeText(m, text)); let k = 0; p.forEach((v, i) => { if (v > p[k]) k = i; }); const b = m.meta.bytes[k - 2]; pred = b === 32 ? "␣" : String.fromCharCode(b); pp = p[k]; }
+  const cx = X(n - 1) + 22, cy = yCore - 40;
+  svg.append("circle").attr("cx", cx).attr("cy", cy).attr("r", 11).attr("fill", css("--hot"));
+  svg.append("text").attr("x", cx).attr("y", cy + 4.5).attr("text-anchor", "middle").attr("font-family", css("--font-mono")).attr("font-size", 15).attr("font-weight", 600).attr("fill", css("--surface")).text(pred);
+  svg.append("text").attr("x", cx - 16).attr("y", cy + 4).attr("text-anchor", "end").attr("font-size", 11).attr("fill", css("--ink-3")).text(`next byte, computed live: “${pred}” ${(100 * pp).toFixed(0)}%`);
+  svg.append("text").attr("x", x0).attr("y", yCore - 14).attr("font-size", 11).attr("fill", css("--ink-3")).text("one shared core per byte →");
 })();
 })();

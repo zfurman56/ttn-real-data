@@ -1,0 +1,114 @@
+struct (mps) txt_mps_chi32_lr0.003_ce
+struct (mps) txt_mps_chi64_lr0.003_ce
+struct (mps) txt_mps_chi128_ce_lr0.001
+struct (mps) txt_mps_chi256_lr0.001_ce
+struct txt_chi32_lr0.003_ce
+struct txt_chi8_lr0.003_ce
+struct txt_chi16_lr0.003_ce
+struct txt_chi64_lr0.003_ce
+struct txt_chain_chi32_lr0.003_ce
+struct txt_topo_perm_ce
+struct txt_topo_recency_ce
+struct txt_shared_ce
+struct txt_init_random_ce
+struct txt_chi32_lr0.003
+struct txt_chain_chi32_lr0.003
+struct txt_topo_perm
+struct txt_topo_recency
+struct img_mnist_sh_chi32_lr0.003
+struct img_fashion_sh_chi32_lr0.003
+struct img_mnist_sh_chi16_lr0.003
+struct img_fashion_sh_chi16_lr0.003
+struct img_mnist_sh_chi32_lr0.003_ce
+struct img_fashion_sh_chi32_lr0.003_ce
+struct img_mnist_topo_raster_ce
+struct img_mnist_topo_perm_ce
+struct img_fashion_topo_raster_ce
+struct img_fashion_topo_perm_ce
+struct img_mnist_un_chi32_lr0.003_ce
+  txt_chi32_lr0.003_ce step 0: brier 0.9861 effrank [13.3  14.27 15.52 16.29]
+  txt_chi32_lr0.003_ce step 50: brier 0.9484 effrank [1.49 1.44 1.37 1.37]
+  txt_chi32_lr0.003_ce step 100: brier 0.8252 effrank [2.46 2.23 1.88 1.84]
+  txt_chi32_lr0.003_ce step 150: brier 0.7374 effrank [4.64 4.03 2.98 2.66]
+  txt_chi32_lr0.003_ce step 250: brier 0.6473 effrank [6.79 5.7  4.35 3.82]
+  txt_chi32_lr0.003_ce step 40000: brier 0.3558 effrank [16.72 18.51 13.2   8.18]
+  txt_init0.3_ce step 0: brier 0.9862 effrank [12.4  14.66 17.98 21.67]
+  txt_init0.3_ce step 50: brier 0.9498 effrank [2.92 2.57 1.97 1.8 ]
+  txt_init0.3_ce step 100: brier 0.8349 effrank [4.35 3.77 2.42 1.95]
+  txt_init0.3_ce step 150: brier 0.7494 effrank [7.11 6.04 3.75 2.83]
+  txt_init0.3_ce step 250: brier 0.6573 effrank [8.79 7.31 4.65 3.63]
+  txt_init0.3_ce step 40000: brier 0.3557 effrank [16.81 18.5  12.72  7.71]
+  txt_init1_ce step 0: brier 1.9013 effrank [12.44 18.58 24.98 29.58]
+  txt_init1_ce step 50: brier 1.8342 effrank [12.9  19.39 26.1  30.44]
+  txt_init1_ce step 100: brier 1.3828 effrank [13.99 21.12 27.85 31.25]
+  txt_init1_ce step 150: brier 0.9956 effrank [14.95 22.55 28.79 31.38]
+  txt_init1_ce step 250: brier 0.9453 effrank [12.66 14.22  7.13  3.16]
+  txt_init1_ce step 40000: brier 0.3615 effrank [17.19 17.27 11.53  7.15]
+  txt_init_random_ce step 0: brier 1.2696 effrank [12.9  20.51 26.81 30.38]
+  txt_init_random_ce step 50: brier 1.0763 effrank [13.34 21.34 27.7  30.89]
+  txt_init_random_ce step 100: brier 0.9878 effrank [14.08 22.6  28.76 31.29]
+  txt_init_random_ce step 150: brier 0.9809 effrank [14.38 23.09 29.01 31.23]
+  txt_init_random_ce step 250: brier 0.8621 effrank [12.36 10.71  3.27  1.6 ]
+  txt_init_random_ce step 40000: brier 0.3593 effrank [17.1  17.29 11.6   7.37]
+  txt_chain_chi32_lr0.003_ce step 0: brier 0.9864 effrank [12.99 12.97 13.64 14.19 14.56 14.93 15.17 15.43 15.59 15.84 16.08 16.28
+ 16.51 16.84 17.03]
+  txt_chain_chi32_lr0.003_ce step 50: brier 0.9109 effrank [1.65 1.21 1.11 1.08 1.08 1.07 1.08 1.08 1.09 1.1  1.12 1.16 1.2  1.29
+ 1.46]
+  txt_chain_chi32_lr0.003_ce step 100: brier 0.7670 effrank [2.2  2.35 1.66 1.4  1.25 1.18 1.15 1.15 1.13 1.14 1.15 1.24 1.37 1.65
+ 2.62]
+  txt_chain_chi32_lr0.003_ce step 150: brier 0.7106 effrank [3.57 3.98 2.77 2.21 1.7  1.46 1.34 1.32 1.28 1.32 1.39 1.72 2.43 3.55
+ 5.23]
+  txt_chain_chi32_lr0.003_ce step 250: brier 0.6478 effrank [4.65 5.04 3.3  2.26 1.65 1.41 1.35 1.32 1.32 1.45 1.71 2.46 3.95 6.36
+ 8.4 ]
+  txt_chain_chi32_lr0.003_ce step 40000: brier 0.3561 effrank [17.97 10.18  7.78  7.24  6.75  6.67  7.6   8.83  9.84 11.24 13.57 15.7
+ 16.31 15.36  9.78]
+  txt_chi32_lr0.003 step 0: brier 2.4881 effrank [13.3  14.27 15.52 16.29]
+  txt_chi32_lr0.003 step 50: brier 1.0215 effrank [18.34 20.12 22.29 23.75]
+  txt_chi32_lr0.003 step 100: brier 0.8784 effrank [13.43 15.39 17.61 15.84]
+  txt_chi32_lr0.003 step 150: brier 0.8007 effrank [13.11 14.83 16.45 14.24]
+  txt_chi32_lr0.003 step 250: brier 0.7242 effrank [12.76 14.08 13.78  9.93]
+  txt_chi32_lr0.003 step 40000: brier 0.4325 effrank [15.65 20.84 16.88 14.56]
+  txt_init_random step 0: brier 836.9430 effrank [12.9  20.51 26.81 30.38]
+  txt_init_random step 50: brier 138.8245 effrank [13.47 21.62 28.03 31.2 ]
+  txt_init_random step 100: brier 1.8930 effrank [14.77 23.82 29.57 31.3 ]
+  txt_init_random step 150: brier 1.0160 effrank [15.48 24.86 29.93 31.24]
+  txt_init_random step 250: brier 1.0015 effrank [15.51 24.99 29.82 30.61]
+  txt_init_random step 40000: brier 0.4376 effrank [15.96 20.21 16.   14.18]
+  txt_chain_chi32_lr0.003 step 0: brier 1.6259 effrank [12.99 12.97 13.64 14.19 14.56 14.93 15.17 15.43 15.59 15.84 16.08 16.28
+ 16.51 16.84 17.03]
+  txt_chain_chi32_lr0.003 step 50: brier 0.9544 effrank [16.26 19.55 20.77 21.62 22.08 22.56 23.04 23.34 23.82 24.29 24.67 24.97
+ 25.37 25.78 26.1 ]
+  txt_chain_chi32_lr0.003 step 100: brier 0.8345 effrank [13.74 21.87 23.47 24.32 24.78 24.89 25.37 25.51 25.95 26.2  26.31 26.34
+ 25.3  24.49 14.86]
+  txt_chain_chi32_lr0.003 step 150: brier 0.7718 effrank [11.5  20.79 22.03 23.05 23.61 23.54 23.22 23.27 23.33 22.64 22.05 21.31
+ 19.99 16.22  7.69]
+  txt_chain_chi32_lr0.003 step 250: brier 0.6960 effrank [11.07 19.83 20.23 20.21 19.98 18.99 18.54 17.95 17.7  17.72 17.67 17.05
+ 14.   12.89 11.72]
+  txt_chain_chi32_lr0.003 step 40000: brier 0.4108 effrank [16.62 18.64 12.73  9.58  8.98 10.06 13.27 16.04 18.12 18.88 20.32 21.16
+ 22.32 26.46 27.43]
+  img_mnist_sh_chi32_lr0.003 step 0: brier 140215823.1111 effrank [2.77 3.08 3.14 3.4  4.02 4.83]
+  img_mnist_sh_chi32_lr0.003 step 50: brier 0.9332 effrank [2.75 3.15 2.98 3.89 4.63 5.11]
+  img_mnist_sh_chi32_lr0.003 step 150: brier 0.8705 effrank [2.32 2.36 2.42 3.16 4.43 6.04]
+  img_mnist_sh_chi32_lr0.003 step 20000: brier 0.0322 effrank [2.44 3.51 4.18 5.25 6.82 7.38]
+  img_fashion_sh_chi32_lr0.003 step 0: brier 172628222.8878 effrank [3.09 3.32 3.39 3.86 4.15 3.98]
+  img_fashion_sh_chi32_lr0.003 step 50: brier 0.6559 effrank [3.15 3.36 3.48 4.13 5.03 6.1 ]
+  img_fashion_sh_chi32_lr0.003 step 150: brier 0.5055 effrank [2.44 2.57 2.49 2.99 3.6  5.14]
+  img_fashion_sh_chi32_lr0.003 step 20000: brier 0.2203 effrank [ 3.85  7.01  8.45 10.97 10.79 11.31]
+  img_mnist_sh_chi32_lr0.003_ce step 0: brier 1.8713 effrank [2.77 3.08 3.14 3.4  4.02 4.83]
+  img_mnist_sh_chi32_lr0.003_ce step 50: brier 0.3713 effrank [2.65 3.06 2.8  3.2  4.26 4.36]
+  img_mnist_sh_chi32_lr0.003_ce step 150: brier 0.0823 effrank [2.04 2.2  2.52 3.08 4.35 5.48]
+  img_mnist_sh_chi32_lr0.003_ce step 20000: brier 0.0197 effrank [2.44 3.17 3.69 4.53 5.81 7.13]
+  img_mnist_init0.1_ce step 0: brier 1.5660 effrank [2.59 3.01 3.14 3.3  3.73 4.03]
+  img_mnist_init0.1_ce step 50: brier 0.4081 effrank [1.74 1.69 1.68 1.69 2.25 2.75]
+  img_mnist_init0.1_ce step 150: brier 0.0720 effrank [1.73 1.84 2.15 2.63 4.   5.27]
+  img_mnist_init0.1_ce step 20000: brier 0.0174 effrank [2.48 3.2  3.87 4.47 5.9  6.68]
+  img_mnist_init1_ce step 0: brier 1.7924 effrank [ 3.46  4.03  4.5   5.62  8.23 11.38]
+  img_mnist_init1_ce step 50: brier 1.4437 effrank [ 4.1   5.28  6.99 11.13 18.34 21.54]
+  img_mnist_init1_ce step 150: brier 0.9000 effrank [ 4.25  5.66  8.22 12.58 22.08 27.24]
+  img_mnist_init1_ce step 20000: brier 0.0221 effrank [2.45 3.15 3.95 4.57 6.06 7.32]
+  img_fashion_sh_chi32_lr0.003_ce step 0: brier 1.7151 effrank [3.09 3.32 3.39 3.86 4.15 3.98]
+  img_fashion_sh_chi32_lr0.003_ce step 50: brier 0.3414 effrank [2.81 2.92 3.03 3.88 4.   3.53]
+  img_fashion_sh_chi32_lr0.003_ce step 150: brier 0.2729 effrank [2.35 2.57 2.65 2.98 3.36 3.56]
+  img_fashion_sh_chi32_lr0.003_ce step 20000: brier 0.2327 effrank [3.46 5.59 5.43 5.97 5.74 5.91]
+wrote /lambda/nfs/general-experiments/ttn-real-data/report_data.json 3568 KB
+ANALYZE_EXIT

@@ -263,6 +263,19 @@ def g_ce_img_short():
             if "_s" not in c["name"].split("lr")[-1] and c["lr"] == 3e-3]
 
 
+def g_checks():
+    """Follow-up checks suggested in review: loss parametrisation, context length, stronger transformers."""
+    M = dict(task="text", model="mpslm", d=32, steps=40000, const=True, copy=True, init_scale=0.1,
+             n_eval=100000, n_eval_curve=5000, chi=128)
+    out = [dict(M, name=f"txt_mps_chi128_lr{lr:g}_brier_sm", n=16, lr=lr, loss="brier_sm") for lr in (1e-3, 3e-3)]
+    out += [dict(M, name=f"txt_mps_chi128_n{n}_lr0.001_ce", n=n, lr=1e-3, loss="ce") for n in (8, 32, 64)]
+    TF = dict(task="text", model="transformer", steps=40000, loss="ce", n_eval=100000, n_eval_curve=5000)
+    out += [dict(TF, name=f"tb_tf_d128_L2_n{n}_lr0.003_ce", n=n, d=128, layers=2, lr=3e-3) for n in (8, 32, 64)]
+    out += [dict(TF, name=f"tb_tf_d256_L4_lr{lr:g}_ce", n=16, d=256, layers=4, lr=lr) for lr in (1e-3, 3e-4)]
+    out += [dict(TF, name="tb_tf_d128_L2_lr0.003_160k_ce", n=16, d=128, layers=2, lr=3e-3, steps=160000)]
+    return out
+
+
 GROUPS = {k[2:]: v for k, v in globals().items() if k.startswith("g_")}
 
 def run_one(cfg):

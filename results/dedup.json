@@ -1,0 +1,13 @@
+{
+ "window_bytes": 64,
+ "val": {
+  "frac_windows_in_train": 0.02430635231572037,
+  "n_stories": 13815,
+  "frac_stories_exact_dup": 0.0
+ },
+ "test": {
+  "frac_windows_in_train": 0.02446640818523724,
+  "n_stories": 13815,
+  "frac_stories_exact_dup": 0.0
+ }
+}

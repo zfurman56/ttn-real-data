@@ -1,0 +1,7 @@
+<ul>
+<li><b>Text modeling success:</b> A recurrent-shaped tensor network (shared-core chain) effectively models text. At 536k parameters, it achieves <b>1.10 bits/byte</b> on TinyStories, beating small MLPs (1.22) and 2-layer transformers (1.19) trained on the same budget.</li>
+<li><b>Loss function matters:</b> For text, training with softmax log-loss is critical, dramatically outperforming squared loss on raw outputs (1.10 vs 1.51 bits/byte).</li>
+<li><b>Full capacity usage:</b> Unlike images, text networks need their entire width. Compressing a 128-dimension text model to 96 directions sharply degrades the loss from 1.10 to 1.33 bits/byte.</li>
+<li><b>Image limitations:</b> Tensor networks fall short of CNNs on images, hitting <b>98.8%</b> on MNIST and <b>89.7%</b> on Fashion-MNIST. They saturate at small widths and quickly overfit.</li>
+<li><i>Main caveat:</i> The models were only evaluated on simple datasets (TinyStories, MNIST) and very short context windows (e.g., 16 bytes). They beat small neural baselines locally but do not rival general, large-scale transformers.</li>
+</ul>

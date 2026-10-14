@@ -1,0 +1,23 @@
+>> txt_mps_chi128_lr0.001_brier_sm
+>> txt_mps_chi128_lr0.003_brier_sm
+>> txt_mps_chi128_n8_lr0.001_ce
+>> txt_mps_chi128_n32_lr0.001_ce
+>> txt_mps_chi128_n64_lr0.001_ce
+>> tb_tf_d128_L2_n8_lr0.003_ce
+>> tb_tf_d128_L2_n32_lr0.003_ce
+>> tb_tf_d128_L2_n64_lr0.003_ce
+>> tb_tf_d256_L4_lr0.001_ce
+>> tb_tf_d256_L4_lr0.0003_ce
+>> tb_tf_d128_L2_lr0.003_160k_ce
+[txt_mps_chi128_n8_lr0.001_ce] done: {'brier': 0.3577405978249001, 'acc': 0.72716, 'bpb': 1.2231004238128662, 'brier_clip': 0.3577405978249001, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9269534775426655, 'skill': 0.614068444110849} params 536023 150 steps/s
+[txt_mps_chi128_lr0.001_brier_sm] done: {'brier': 0.3234567529056371, 'acc': 0.75786, 'bpb': 1.2224572896957397, 'brier_clip': 0.3234567529056371, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9266142975881158, 'skill': 0.6509262227578804} params 536023 79 steps/s
+[txt_mps_chi128_lr0.003_brier_sm] done: {'brier': 0.32467803770928755, 'acc': 0.75715, 'bpb': 1.2177313566207886, 'brier_clip': 0.32467803770928755, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9266142975881158, 'skill': 0.6496082150314408} params 536023 79 steps/s
+[tb_tf_d128_L2_n8_lr0.003_ce] done: {'brier': 0.3817681613989976, 'acc': 0.70751, 'bpb': 1.3155068159103394, 'brier_clip': 0.3817681613989976, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9269534775426655, 'skill': 0.5881474414324901} params 415945 248 steps/s
+[txt_mps_chi128_n32_lr0.001_ce] done: {'brier': 0.30209667501193416, 'acc': 0.77203, 'bpb': 1.0342539548873901, 'brier_clip': 0.30209667501193416, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9264327679071401, 'skill': 0.6739140869397504} params 536023 44 steps/s
+[tb_tf_d128_L2_n32_lr0.003_ce] done: {'brier': 0.32133837298020645, 'acc': 0.75698, 'bpb': 1.1023916006088257, 'brier_clip': 0.32133837298020645, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9264327679071401, 'skill': 0.6531444222270694} params 419017 76 steps/s
+[tb_tf_d128_L2_n64_lr0.003_ce] done: {'brier': 0.3045129690380259, 'acc': 0.77097, 'bpb': 1.0388685464859009, 'brier_clip': 0.3045129690380259, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9258836648157049, 'skill': 0.6711109822867017} params 423113 30 steps/s
+[tb_tf_d256_L4_lr0.001_ce] done: {'brier': 0.30515517750793986, 'acc': 0.7687, 'bpb': 1.0355675220489502, 'brier_clip': 0.30515517750793986, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9266142975881158, 'skill': 0.6706772404632346} params 3198793 29 steps/s
+[txt_mps_chi128_n64_lr0.001_ce] done: {'brier': 0.2887289554584373, 'acc': 0.78378, 'bpb': 0.9817256331443787, 'brier_clip': 0.2887289554584373, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9258836648157049, 'skill': 0.688158495035218} params 536023 19 steps/s
+[tb_tf_d256_L4_lr0.0003_ce] done: {'brier': 0.30952678491072294, 'acc': 0.76629, 'bpb': 1.0531848669052124, 'brier_clip': 0.30952678491072294, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9266142975881158, 'skill': 0.66595941189728} params 3198793 31 steps/s
+[tb_tf_d128_L2_lr0.003_160k_ce] done: {'brier': 0.33099381423746804, 'acc': 0.74922, 'bpb': 1.1360498666763306, 'brier_clip': 0.33099381423746804, 'frac_zero_mass': 0.0, 'brier_unigram': 0.9266142975881158, 'skill': 0.6427922436562745} params 416969 294 steps/s
+ALL_DONE

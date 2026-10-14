@@ -151,12 +151,19 @@ def text_tree(cfg, n):
     raise ValueError(t)
 
 
+def out_kind(cfg):
+    """How to read model outputs: 'ce' = logits (softmax), 'mse' = raw probability estimates."""
+    return "ce" if cfg.get("loss", "mse") in ("ce", "brier_sm") else "mse"
+
+
 # --------------------------------------------------------------------------- models
 def build_model(cfg, task, key):
     """Returns params, loss(params, x, y), predict(params, x) -> [B, C], info dict."""
     C = task["C"]
     if cfg.get("loss", "mse") == "ce":  # softmax cross-entropy on the same outputs (CE addendum)
         sq = lambda f, y: -jnp.mean(jnp.take_along_axis(jax.nn.log_softmax(f, -1), y[:, None], 1))
+    elif cfg.get("loss") == "brier_sm":  # squared loss on softmax probabilities (outputs are logits)
+        sq = lambda f, y: 0.5 * jnp.mean(jnp.sum((jax.nn.softmax(f, -1) - jax.nn.one_hot(y, C)) ** 2, -1))
     else:
         sq = lambda f, y: 0.5 * jnp.mean(jnp.sum((f - jax.nn.one_hot(y, C)) ** 2, -1))
     m = cfg["model"]
@@ -355,7 +362,7 @@ def run(cfg):
     marks = log_steps(cfg["steps"])
     ckpt_marks = set(log_steps(cfg["steps"], cfg["ckpts"])) if cfg["ckpts"] else set()
     curve, train_loss = [], []
-    m0, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=cfg.get("loss", "mse"))
+    m0, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=out_kind(cfg))
     curve.append({"step": 0, **m0})
     step, t0, t_compute = 0, time.time(), 0.0
     CH = 50
@@ -376,7 +383,7 @@ def run(cfg):
         if not np.all(np.isfinite(ls)):
             print("non-finite loss; stopping", flush=True)
             break
-        m, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=cfg.get("loss", "mse"))
+        m, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=out_kind(cfg))
         curve.append({"step": step, **m})
         print(f"[{name}] step {step} loss {ls.mean():.5f} val {m}", flush=True)
         if step in ckpt_marks:
@@ -386,7 +393,7 @@ def run(cfg):
     final = {}
     for split in ("val", "test"):
         X, y = task["evset"](split, cfg["n_eval"])
-        final[split], _ = evaluate(predict_j, p, X, y, task["C"], joint, kind=cfg.get("loss", "mse"))
+        final[split], _ = evaluate(predict_j, p, X, y, task["C"], joint, kind=out_kind(cfg))
     if joint:
         Lm = np.asarray(p["emb"])
         if cfg["const"]:

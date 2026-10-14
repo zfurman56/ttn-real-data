@@ -139,6 +139,16 @@ select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--
 .samples .h { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-3); margin-bottom: 0.2rem; }
 .verified { font-family: var(--font-ui); font-size: 12px; color: var(--ink-3); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.verdict-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.7rem; max-width: 80ch; }
+tr.grp td { background: var(--sunk); font-weight: 600; color: var(--ink-2); }
+.gem { margin-top: 1.25rem; padding: 0.9rem 1.1rem; border-left: 3px solid var(--accent); background: var(--accent-wash); border-radius: 0 8px 8px 0; max-width: 80ch; }
+.gem-h { font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.35rem; }
+.gem-f { font-family: var(--font-ui); font-size: 12px; color: var(--ink-3); margin-top: 0.5rem; }
+.gem p { margin: 0.35rem 0; }
+.lit h3 { margin-top: 1.4rem; }
+.controls > span { min-width: 0; max-width: 100%; }
+.controls select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.lit ul { padding-left: 1.2rem; display: grid; gap: 0.45rem; }
 </style>
 
 <div class="wrap">
@@ -146,12 +156,13 @@ select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--
   <div class="txt">
     <div class="eyebrow">Tree tensor networks · natural data · experiment report</div>
     <h1>What do tree tensor networks learn from real data?</h1>
-    <p class="lede">We train pure multilinear tree tensor networks (TTNs) to predict the next byte of TinyStories and to classify MNIST and Fashion-MNIST, all with the squared loss, and look at how good they are, how much of their bond dimension they use, and where in the tree the structure lives. Both trained models run live in this page.</p>
+    <p class="lede">We train tree tensor networks (networks with no nonlinearities, built from multilinear nodes) to predict the next byte of TinyStories and to classify MNIST and Fashion-MNIST. We compare them with n-grams, MLPs, transformers and CNNs, look at how much of their width they use and where the structure lives, and place the results in the literature. The trained models run live in this page.</p>
     <div class="byline">__RUNINFO__</div>
   </div>
-  <svg id="hero-tree" viewBox="0 0 340 190" role="img" aria-label="Binary tree over a 16-byte context"></svg>
+  <svg id="hero-tree" viewBox="0 0 340 190" role="img" aria-label="Shared-core chain over a 16-byte context"></svg>
 </header>
 
+__GEMINI__
 <section class="verdict col" aria-labelledby="v-h">
   <h2 id="v-h" style="margin-top:1rem"><span class="sec">§0</span>Short answer</h2>
   __VERDICT__
@@ -181,7 +192,7 @@ select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--
       <div class="bars" id="t-bars"></div>
       <div class="ph" style="margin-top:0.9rem">Which context bytes the prediction uses</div>
       <div class="ctxstrip" id="t-ctx"></div>
-      <div class="cap" style="margin-top:0.4rem;font-family:var(--font-ui);font-size:var(--step--1);color:var(--ink-2)">Each cell is one leaf of the tree (oldest left, most recent right). Darker means that replacing this byte's leaf state with its average state lowers the probability of the top prediction more.</div>
+      <div class="cap" style="margin-top:0.4rem;font-family:var(--font-ui);font-size:var(--step--1);color:var(--ink-2)">Each cell is one context byte (oldest left, most recent right). Darker means that replacing this byte's leaf state with its average lowers the probability of the top prediction more.</div>
     </div>
   </div>
   <div class="verified" id="t-verified"></div>
@@ -207,7 +218,7 @@ select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--
         <div class="verified" id="i-note" style="margin-top:4px"></div>
       </div>
       <div class="panel">
-        <div class="ph">Class scores (raw squared-loss outputs)</div>
+        <div class="ph">Class probabilities</div>
         <div class="bars" id="i-bars"></div>
       </div>
     </div>
@@ -232,7 +243,7 @@ select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--
 <h2><span class="sec">§2</span>Setup</h2>
 <div class="col">__SETUP__</div>
 
-<h2><span class="sec">§3</span>Choosing the formulation and the initialisation</h2>
+<h2><span class="sec">§3</span>Small-scale exploration: what helps and what doesn't</h2>
 <div class="col">__BAKEOFF__</div>
 <div class="bench"><div class="scroll" id="tab-bake">__TAB_BAKE__</div><div class="cap">__CAP_BAKE__</div></div>
 
@@ -240,6 +251,7 @@ select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--
 <div class="col">__CAPABILITY__</div>
 <div class="bench">
   <div class="controls">
+    <span><span class="lbl">Loss</span><span class="seg" id="c-loss"></span></span>
     <span><span class="lbl">Metric</span><span class="seg" id="c-metric"></span></span>
     <span><span class="lbl">x-axis</span><span class="seg" id="c-x"></span></span>
   </div>
@@ -255,7 +267,7 @@ select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--
 </div>
 <div class="bench"><div class="scroll" id="tab-cap">__TAB_CAP__</div><div class="cap">__CAP_TAB_CAP__</div></div>
 
-<h2><span class="sec">§5</span>How much bond dimension do they use?</h2>
+<h2><span class="sec">§5</span>How much of their width do they use?</h2>
 <div class="col">__STRUCTURE__</div>
 <div class="bench">
   <div class="controls"><span><span class="lbl">Model</span><span class="seg" id="tr-pick"></span></span></div>
@@ -277,7 +289,7 @@ select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--
   <div class="cap">__CAP_POS__</div>
 </div>
 <div class="two">
-  <div class="bench"><div class="panel"><div class="ph">Patch importance (leaf ablation, ΔBrier)</div><div class="controls" style="margin:0.3rem 0"><span class="seg" id="hm-pick"></span></div><div id="hm"></div></div><div class="cap">__CAP_HEAT__</div></div>
+  <div class="bench"><div class="panel"><div class="ph">Patch importance (replace one patch by its average, ΔBrier)</div><div class="controls" style="margin:0.3rem 0"><span class="seg" id="hm-pick"></span></div><div id="hm"></div></div><div class="cap">__CAP_HEAT__</div></div>
   <div class="bench"><div class="panel"><div class="ph">Byte embedding of the most recent leaf (gauge-invariant coordinates)</div><div class="controls" style="margin:0.3rem 0"><span class="seg" id="em-pick"></span></div><div id="emb"></div></div><div class="cap">__CAP_EMB__</div></div>
 </div>
 <div class="bench">
@@ -290,7 +302,10 @@ select, input[type=range] { font-family: var(--font-ui); font-size: var(--step--
 <div class="col">__ABLATIONS__</div>
 <div class="bench"><div class="scroll" id="tab-abl">__TAB_ABL__</div><div class="cap">__CAP_ABL__</div></div>
 
-<h2><span class="sec">§8</span>Limitations and next steps</h2>
+<h2><span class="sec">§8</span>How this fits the literature</h2>
+<div class="col lit">__LIT__</div>
+
+<h2><span class="sec">§9</span>Limitations and next steps</h2>
 <div class="col">__LIMITS__</div>
 </div>
 

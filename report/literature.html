@@ -1,0 +1,86 @@
+<p>Tensor networks have been used for machine learning since about 2016, and most of the pieces of this study have precedents. Three
+background agents searched the literature (sequence models, image classifiers, and analyses of data and trained networks), checking every
+citation against its arXiv or publisher page; the full annotated lists, about 120 works, are in the project repository under
+<code>litreview/</code>. This section summarises what is known and where our results agree, disagree or add something.</p>
+
+<h3>The models are known model classes</h3>
+<ul>
+<li><b>The shared-core chain is a known language model.</b> A uniform MPS with a softmax readout is essentially the tensor-train language
+model of <a href="https://arxiv.org/abs/2405.04590">Su et al. (2024)</a>, and the u-MPS of
+<a href="https://arxiv.org/abs/2003.01039">Miller, Rabusseau &amp; Terilla (2021)</a>. It is equivalent to a linear second-order RNN and to a
+weighted finite automaton (<a href="https://arxiv.org/abs/1807.01406">Rabusseau, Li &amp; Precup 2019</a>), and to the multiplicative RNN of
+<a href="https://www.cs.utoronto.ca/~ilya/pubs/2011/LANG-RNN.pdf">Sutskever, Martens &amp; Hinton (2011)</a> without its tanh. Earlier
+proposals for MPS language models include <a href="https://arxiv.org/abs/1711.01416">Pestun, Terilla &amp; Vlassopoulos (2017)</a> and
+<a href="https://arxiv.org/abs/1910.07425">Bradley, Stoudenmire &amp; Terilla (2020)</a>.</li>
+<li><b>The tree over image patches is a known classifier.</b> It is a weight-shared convolutional arithmetic circuit, i.e. a hierarchical
+Tucker decomposition (<a href="https://arxiv.org/abs/1509.05009">Cohen, Sharir &amp; Shashua 2016</a>); tree classifiers on MNIST go back to
+<a href="https://arxiv.org/abs/1710.04833">Liu et al. (2019)</a> and <a href="https://arxiv.org/abs/1801.00315">Stoudenmire (2018)</a>, and MPS
+classifiers to <a href="https://arxiv.org/abs/1605.05775">Stoudenmire &amp; Schwab (2016)</a>.</li>
+<li><b>The tricks are known too.</b> Leaves of the form [1, x] with a model initialised close to a sum of per-position terms appear in
+<a href="https://arxiv.org/abs/1605.03795">Exponential Machines (Novikov, Trofimov &amp; Oseledets)</a> and the residual MPS of
+<a href="https://arxiv.org/abs/2012.11841">Meng et al.</a>; "copy node" initialisation against exploding and vanishing products in
+<a href="https://arxiv.org/abs/2203.03366">Barratt, Dborin &amp; Wright (2022)</a>.</li>
+</ul>
+
+<h3>Text: little prior evidence at this scale</h3>
+<p>Prior real-text results for these models are thin. Su et al. trained word-level models on Penn Treebank and WikiText-2 at rank ≤ 50 and
+saw overfitting beyond rank ≈ 25; the u-MPS was tested on a few thousand email addresses. We found no tensor-network model trained on
+TinyStories or on byte-level text at 10<sup>8</sup> bytes, and no comparison at matched parameters against n-grams, MLPs and transformers,
+so the capability numbers in §4 appear to be new. The nearest large-state comparison is hidden Markov models with 2<sup>15</sup> states
+(<a href="https://arxiv.org/abs/2011.04640">Chiu &amp; Rush 2020</a>), which, like our chain, beat n-grams but trail LSTMs. We also found no
+comparison of squared loss and log-loss for tensor-network language models; for neural classifiers
+<a href="https://arxiv.org/abs/2006.07322">Hui &amp; Belkin (2021)</a> find squared loss competitive, which matches our image results but
+not our text results. A plausible reading is that a multilinear model is a much better model of log-probabilities than of probabilities,
+which a neural net, able to shape its outputs freely, does not need.</p>
+<p>The data side is well studied. Mutual information in text decays as a power law with distance
+(<a href="https://arxiv.org/abs/cond-mat/0204108">Ebeling &amp; Pöschel 1994</a>; <a href="https://arxiv.org/abs/1606.06737">Lin &amp; Tegmark
+2017</a>), while finite-state models such as our chain can only produce exponential decay
+(<a href="https://arxiv.org/abs/1905.04271">Shen 2019</a>). <a href="https://arxiv.org/abs/2103.06872">Lu et al.</a> measured near volume-law
+mutual information for text and concluded that one-dimensional tensor networks describe it inefficiently, and
+<a href="https://arxiv.org/abs/2503.04725">Chen et al. (L²M, 2025)</a> argue that the state a language model needs grows with context length.
+Our observations fit: the chain uses all of its state, keeps improving with χ, and forgets geometrically.</p>
+
+<h3>Images: our numbers are in the established range</h3>
+<p>Pure tensor-network classifiers report about 98–99% on MNIST and 88–91% on Fashion-MNIST:
+<a href="https://arxiv.org/abs/1906.06329">Efthymiou et al. (2019)</a> 98% / 88%,
+<a href="https://arxiv.org/abs/1806.05964">Glasser et al.</a> ≈98.9% / 88.6%,
+<a href="https://arxiv.org/abs/2009.09932">PEPS (Cheng et al.)</a> 97.0% / 88.3%,
+<a href="https://arxiv.org/abs/2305.19440">tree networks with rank constraints and tensor dropout (Chen &amp; Barthel)</a> 98.3% / 90.3%,
+and the residual MPS with dropout 98.98% / 90.76%. Our 98.7% / 89.7% is near the top of that range but does not exceed it.
+Hybrids with a convolutional front end, and wide multilinear networks such as
+<a href="https://arxiv.org/abs/2003.03828">Π-nets</a> and <a href="https://arxiv.org/abs/2502.09928">deep tree tensor networks (Nie et al. 2025)</a>,
+match CNNs, so our gap to the CNN is more likely due to one narrow tree over non-overlapping patches than to the lack of nonlinearities.
+Saturation in χ and near-perfect training accuracy are widely reported
+(<a href="https://arxiv.org/abs/2007.06082">Martyn et al. 2020</a>; Efthymiou et al.), though
+<a href="https://arxiv.org/abs/2208.04372">Strashko &amp; Stoudenmire (2022)</a> find less overfitting than expected for MPS. Layer-wise weight
+sharing being free matches <a href="https://arxiv.org/abs/2208.13895">Kodama et al.</a>. The PEPS and tree papers find 2-D orderings better
+than 1-D ones; we did not see this, as a raster-order tree matched our Z-order tree. We found no tensor-network paper that reports calibration or held-out log-loss; the severe overconfidence of the
+log-loss trees, mostly removed by temperature scaling, mirrors <a href="https://arxiv.org/abs/1706.04599">Guo et al. (2017)</a> for neural nets,
+but is an order of magnitude larger here.</p>
+
+<h3>Structure analysis: the method is classical, the application is new</h3>
+<p>The singular values of G<sup>1/2</sup>E<sup>1/2</sup> are Hankel singular values and our truncation test is balanced truncation
+(<a href="https://doi.org/10.1109/TAC.1981.1102568">Moore 1981</a>), worked out for weighted automata by
+<a href="https://arxiv.org/abs/1711.05994">Balle, Panangaden &amp; Precup</a> and for tensor networks with loops by
+<a href="https://arxiv.org/abs/1801.05390">Evenbly (2018)</a>. Theory on which correlations a tree can carry cheaply goes back to
+<a href="https://arxiv.org/abs/1605.06743">Cohen &amp; Shashua (pooling geometry)</a> and
+<a href="https://arxiv.org/abs/1704.01552">Levine et al. (2018)</a>, which explains why tree shape decides which correlations are cheap (the chain was our best tree under squared loss);
+<a href="https://arxiv.org/abs/1803.09780">Levine et al. (2019)</a> argue that reusing weights across positions raises capacity, consistent with
+the shared chain. On the data side, <a href="https://arxiv.org/abs/2103.00105">Convy et al. (2022)</a> and Lu et al. find MNIST-like images
+close to area law, matching our small-χ saturation. What we did not find before: a held-out-loss truncation test on a trained tensor-network
+language model on natural text. The closest result, <a href="https://arxiv.org/abs/2112.08628">Tangpanitanon et al. (2022)</a>, found
+entanglement saturating at small χ for MPS sentiment classifiers, the opposite of what our next-byte model does. Theory predicts that
+gradient descent learns tree factorisations with incrementally growing rank
+(<a href="https://arxiv.org/abs/2201.11729">Razin, Maman &amp; Cohen 2022</a>); our copy-style initialisation is far from the small
+initialisation that theory assumes.</p>
+
+<h3>What this study adds, honestly</h3>
+<ul>
+<li><b>New, as far as we can tell:</b> byte-level tensor-network language models at 10<sup>8</sup> bytes compared at matched size against
+n-grams, MLPs and transformers; the controlled finding that weight sharing with per-position prediction, not tree shape or data, is what
+lets a tensor network beat an n-gram; the large squared-loss vs log-loss gap for text; and truncation tests showing that a trained
+tensor-network language model uses its full state.</li>
+<li><b>Replications:</b> image accuracy, saturation in χ, memorisation, cheap weight sharing, and the power-law mutual information of
+text. <b>Not replicated:</b> an advantage for 2-D over 1-D image orderings.</li>
+<li><b>Not new:</b> the model classes, the initialisation tricks, and the spectral analysis method.</li>
+</ul>

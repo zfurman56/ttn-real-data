@@ -12,6 +12,7 @@ import numpy as np
 
 import analysis as A
 import models as M
+import train as T
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "report", "weights")
 
@@ -37,7 +38,7 @@ def export(name, key, dtype="f32", n_fix=16):
             "n_leaves": tree.n_leaves, "leaf_order": tree.leaf_order.tolist(),
             "stages": [s.tolist() for s in tree.stages], "lr": lr.tolist(), "dtype": dtype,
             "d_out": run["task"]["C"], "n_params": run["res"]["n_params"],
-            "final": run["res"]["final"], "loss": cfg.get("loss", "mse")}
+            "final": run["res"]["final"], "loss": T.out_kind(cfg)}
     meta["emb"] = {**add(emb), "shape": list(emb.shape)}
     meta["cores"] = [{**add(c), "shape": list(c.shape)} for c in p["cores"]]
     X, y = run["task"]["evset"]("val", 4000)
@@ -77,7 +78,7 @@ def export_mps(run, key, dtype, n_fix):
     n = cfg["n"]
     meta = {"name": run["cfg"]["name"], "kind": "text", "arch": "mps", "chi": cfg["chi"], "d": cfg["d"],
             "const": True, "n_leaves": n, "leaf_order": list(range(n)), "dtype": dtype, "d_out": run["task"]["C"],
-            "n_params": run["res"]["n_params"], "final": run["res"]["final"], "loss": cfg.get("loss", "mse"),
+            "n_params": run["res"]["n_params"], "final": run["res"]["final"], "loss": T.out_kind(cfg),
             "emb": add(p["emb"]), "A": add(p["A"]), "h0": add(p["h0"]), "B": add(p["B"])}
     X, y = run["task"]["evset"]("val", 4000)
     E = np.concatenate([np.ones((p["emb"].shape[0], 1)), np.asarray(p["emb"])], 1)
