@@ -10,7 +10,12 @@ For the main chain (txt_mps_chi64_lr0.003_ce):
                             recomputed on the same 4000 sampled states, signs matched to the atlas.
   fixture                   ids -> Python projections (f64 from the f32 weights) for report2/check_live.js.
 
-Usage: python report2/export_dirs.py      (single-threaded CPU; ~ a few minutes)
+  state_pca                 top-10 principal directions of trained-gauge states exactly as interp_chain.py's direction cards
+                            ("trained/state PCA/k": eigenvectors of the state covariance over the 20000 eval windows, t >= 8,
+                            sign = positive skew; projection = h . w, uncentred) with activation mean / q01 / q99.
+
+Usage: python report2/export_dirs.py               (single-threaded CPU; ~ a few minutes)
+       python report2/export_dirs.py --state-pca   (only add/refresh state_pca in the existing live.json)
 """
 import json
 import os
@@ -181,5 +186,30 @@ def main():
     print("wrote", OUT, os.path.getsize(OUT) // 1024, "KB")
 
 
+def state_pca(n=10):
+    """Add live["state_pca"]: the interp_chain.py state-PCA directions (same windows, same sign rule)."""
+    import structure_chain_behaviour as CB
+    live = json.load(open(OUT))
+    run, p, _ = CP.load(CP.MAIN)
+    X, _ = run["task"]["evset"]("val", CP.N_EVAL)
+    ch = CB.Chain({k: np.asarray(p[k], np.float64) for k in ("emb", "A", "h0", "B")})
+    H = ch.run(X)[0][:, CP.T_MIN:]
+    flat = H.reshape(-1, H.shape[-1])
+    w, V = np.linalg.eigh(np.cov(flat.T))
+    w, V = w[::-1], V[:, ::-1]
+    out = []
+    for k in range(n):
+        u = V[:, k].copy()
+        a = flat @ u
+        if np.mean((a - a.mean()) ** 3) < 0:
+            u, a = -u, -a
+        out.append({"k": k, "w": u, "var_frac": float(w[k] / w.sum()), "act_mean": float(a.mean()), "act_std": float(a.std()),
+                    "q01": float(np.quantile(a, 0.01)), "q99": float(np.quantile(a, 0.99))})
+    live["state_pca"] = sig(out)
+    live["_meta"]["state_pca"] = "trained-gauge state PCA as interp_chain.py ('trained/state PCA/k'); projection h . w (uncentred)"
+    json.dump(live, open(OUT, "w"), separators=(",", ":"))
+    print("state_pca var_frac", [round(o["var_frac"], 4) for o in out], "->", OUT, os.path.getsize(OUT) // 1024, "KB")
+
+
 if __name__ == "__main__":
-    main()
+    state_pca() if "--state-pca" in sys.argv else main()

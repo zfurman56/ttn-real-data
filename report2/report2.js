@@ -65,7 +65,7 @@ new MutationObserver(() => VIEWS.forEach(f => f())).observe(document.documentEle
 function chart(host, opt) {
   host.innerHTML = "";
   const W = opt.width || Math.max(320, host.clientWidth || 700), H = opt.height || 320;
-  const m = { l: opt.left || 58, r: opt.right || 16, t: 12, b: 42 };
+  const m = { l: opt.left || 58, r: opt.right || 16, t: opt.top || 12, b: opt.bottom || 42 };
   const svg = d3.select(host).append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("width", "100%");
   const ok = p => isFinite(p.x) && isFinite(p.y) && p.y !== null && (!opt.xlog || p.x > 0) && (!opt.ylog || p.y > 0);
   const pts = opt.series.flatMap(s => s.points).filter(ok);
@@ -294,14 +294,15 @@ const imbDraw = [];
       gs.map(g => `<tr><td>${pill(g)}</td>${keys.map(k => `<td>${fmt(r.spectra[g].eff_rank[k[0]], 1)}</td>`).join("")}</tr>`).join("");
     imbDraw.forEach(f => f());
   });
-  seg($("sp-model"), SPM, spRun, v => { spRun = v; draw(); });
+  const pick = v => { spRun = v; seg($("sp-model"), SPM, spRun, pick); seg($("im-model"), SPM, spRun, pick); draw(); };
+  seg($("sp-model"), SPM, spRun, pick); seg($("im-model"), SPM, spRun, pick);
   seg($("sp-mode"), MODES, mode, v => { mode = v; draw(); });
   seg($("sp-scale"), [["raw", "Raw"], ["norm", "÷ σ₁"]], scale, v => { scale = v; draw(); });
 })();
 imbDraw.push(view(function imbalance() {
   const r = MODELS[spRun]; if (!r || !$("im-state")) return;
   const gs = ["trained", "minnorm", "step0"];
-  legend($("im-leg"), gs.map(g => [gcol(g), GLAB[g]]).concat([[css("--ink-3"), `model: ${SPM.find(s => s[0] === spRun)[1]} (follows the spectra selector)`]]));
+  legend($("im-leg"), gs.map(g => [gcol(g), GLAB[g]]).concat([[css("--ink-3"), `model: ${SPM.find(s => s[0] === spRun)[1]}`]]));
   const mk = (key, host) => chart(host, { series: gs.map(g => ({ name: GLAB[g], color: gcol(g), dash: g === "step0" ? "5 4" : null, dots: false,
     points: (r.imbalance[g][key] || []).map((v, i) => ({ x: i + 1, y: v })) })), ysymlog: 1, xlabel: "eigenvalue index (sorted)", ylabel: "eigenvalue of D (symlog)", height: 260, xfmt: "d" });
   mk("state_eigs", $("im-state")); mk("leg_eigs", $("im-leg-plot"));
@@ -331,6 +332,8 @@ function byteBars(host, vals, o) {
     tip: `<div class="v">${esc(LBL[d.i])} · ${BCLS[d.i]}</div><div>${o.what}: ${fmt(d.v, 3)}</div><div class="l">train frequency ${fmtG(BFREQ[d.i])}</div>` }));
   bars(host, { items, height: 230, ylabel: o.ylabel });
 }
+// single-random-direction null for input-leg class η² (95th percentile; FINDINGS2, interp_chain agent)
+const LEG_NULL_P95 = { trained: 0.38, minnorm: 0.47 };
 const clsLegend = el => legend(el, CLS_P.map(c => [clsColP(c), c, true]).concat([[css("--ref"), "faded: frequency < 10⁻⁴", false]]));
 (function legScores() {
   let g = "minnorm", k = 0;
@@ -338,6 +341,12 @@ const clsLegend = el => legend(el, CLS_P.map(c => [clsColP(c), c, true]).concat(
     const L = (MM.leg_scores || {})[g]; if (!L || !$("ls-plot")) return; const d = L[k];
     $("ls-pill").innerHTML = pill(g); clsLegend($("ls-leg"));
     byteBars($("ls-plot"), d.score_c, { what: "centred score", ylabel: "byte score (centred)" });
+    const P95 = LEG_NULL_P95[g];
+    if ($("ls-eta")) { const r = bars($("ls-eta"), { items: L.slice(0, 10).map((x, i) => ({ label: String(i), v: x.eta2, sel: i === k, color: gcol(g),
+        tip: `<div class="v">direction ${i}: η² ${fmt(x.eta2, 2)}</div><div class="l">single random direction, 95th pct: ${fmt(P95, 2)}</div>` })), height: 150, ylabel: "class η²", ydomain: [0, 1],
+        onclick: d => { k = +d.label; seg($("ls-k"), d3.range(10).map(i => [i, String(i)]), k, v => { k = v; draw(); }); draw(); } });
+      r.svg.append("line").attr("x1", 52).attr("x2", r.x.range()[1]).attr("y1", r.y(P95)).attr("y2", r.y(P95)).attr("stroke", css("--ink")).attr("stroke-dasharray", "5 4").attr("stroke-width", 1.4);
+      r.svg.append("text").attr("class", "ann sub").attr("x", r.x.range()[1] - 4).attr("y", r.y(P95) - 5).attr("text-anchor", "end").text(`random direction, 95th pct ${fmt(P95, 2)}`); }
     $("ls-nums").innerHTML = `<span>σ<sub>leg</sub> <b>${fmt(d.sv, 2)}</b></span><span>η² (class) <b>${fmt(d.eta2, 2)}</b></span><span>constant-channel weight <b>${fmt(d.const_weight, 3)}</b></span>` +
       `<span>top <b class="mono">${d.top.map(esc).join(" ")}</b></span><span>bottom <b class="mono">${d.bottom.map(esc).join(" ")}</b></span>`;
   });
@@ -738,7 +747,7 @@ function corrBars(host, rows) {
             .attr("fill", css("--hot")).attr("stroke", css("--ink")).attr("stroke-width", 1);
           sc.svg.append("g").selectAll("text").data(path).join("text").attr("x", d => d[0] + 5).attr("y", d => d[1] - 5).attr("font-size", 11).attr("font-family", css("--font-mono")).attr("fill", css("--ink")).text((d, i) => chars[i]);
         }
-        note += ` Path: the last ${path.length} states of the live text in §7d (labelled by the byte just read; large dot = latest).`;
+        note += ` Path: the last ${path.length} states of the live text in §2 (labelled by the byte just read; large dot = latest).`;
       } else note += " The live-text trajectory is drawn in the trained basis only.";
     }
     $("at-note").textContent = note;
@@ -815,16 +824,13 @@ function renderTrees(T, el) {
       <div class="panel"><div class="ph">Effective rank of each class slice</div><div id="cl-er"></div><div class="nums" id="cl-nums"></div></div></div>
     <div class="ph" style="margin-top:0.6rem">Class separation of node states by height <span class="pill gf">gauge-free</span></div>
     <div class="legend" id="cs-leg"></div><div id="cs-plot"></div><div class="cap">${capT("cap-classes")}</div></div>
-  <div class="bench"><div class="controls"><span><span class="lbl">Blocks K</span><span class="seg" id="bl-k"></span></span><span><span class="lbl">Metric</span><span class="seg" id="bl-m"></span></span></div>
-    <div class="ph">(e) Block leakage, one core at a time: keep K HOSVD blocks vs K random blocks <span class="pill tr">trained</span><span class="pill mn">min-norm</span></div>
-    <div class="legend" id="bl-leg"></div><div id="bl-plot"></div><div class="nums" id="bl-nums"></div><div class="cap">${capT("cap-tblocks")}</div></div>
   <div class="bench" id="sd2-bench"><div class="controls"><span><span class="lbl">Gauge</span><span class="seg" id="sd2-g"></span></span></div>
-    <div class="ph">(f) Three MNIST log-loss seeds <span id="sd2-pill"></span></div>
+    <div class="ph">(e) Three MNIST log-loss seeds <span id="sd2-pill"></span></div>
     <div class="two"><div class="panel"><div class="ph">Normalised Tucker-spectrum distance between seeds, per level</div><div class="legend" id="sd2-leg"></div><div id="sd2-dist"></div></div>
       <div class="panel"><div class="ph">Subspace overlap (mean cos²) of the top-k templates across seeds</div><div class="legend" id="sd2-leg2"></div><div id="sd2-sub"></div></div></div>
     <div class="ph" style="margin-top:0.6rem">Top-8 leaf templates of each seed</div><div id="sd2-tiles"></div>
     <div class="scroll"><table id="sd2-tab"></table></div><div class="cap">${capT("cap-tseeds")}</div></div>
-  <div class="bench" id="dl-bench"><div class="ph">(g) Dead leaf directions: image leaf states [1, f·E] span only a few of the 32 channels</div>
+  <div class="bench" id="dl-bench"><div class="ph">(f) Dead leaf directions: image leaf states [1, f·E] span only a few of the 32 channels</div>
     <div class="scroll"><table id="dl-tab"></table></div><div class="cap">${capT("cap-dead")}</div></div>`;
 
   // ---------- global controls + summary
@@ -982,27 +988,6 @@ function renderTrees(T, el) {
   }
   subs.push(drawClasses);
   seg($("cl-g"), [["trained", "Trained"], ["minnorm", "Min-norm"], ["step0", "Step 0"], ["gauge_free", "Gauge-free (data metric)"]], clg, v => { clg = v; drawClasses(); });
-
-  // ---------- (e) block leakage
-  let bk = "2", bm = null;
-  function drawBlocks() {
-    const BL = (T.blocks || {})[ST.run]; if (!BL) return;
-    const metrics = isTxt() ? [["bpb", "Bits/byte"], ["bpb_refit", "Bits/byte (refit scale)"]] : [["acc", "Accuracy"], ["bpb", "Bits"], ["brier", "Brier"]];
-    if (!metrics.find(m => m[0] === bm)) bm = metrics[0][0];
-    seg($("bl-m"), metrics, bm, v => { bm = v; drawBlocks(); });
-    const mk = (g, key, nm, color, hollow) => ({ name: nm, color, hollow, line: false, r: 5.5, points: BL[g].map((c, i) => ({ x: i + 1, y: (c.K[bk] || {})[key] ? c.K[bk][key][bm] : NaN,
-      label: `core ${i + 1}: height ${c.height}${c.nodes.length > 1 ? `, shared by ${c.nodes.length} nodes` : `, node ${c.nodes[0]}`}; block mass ${fmt((c.K[bk] || {}).mass, 2)} (random ${fmt((c.K[bk] || {}).mass_random_assign, 2)}, Gaussian ${fmt((c.K[bk] || {}).mass_gaussian_optimised, 2)})` })) });
-    const full = BL.full.trained[bm], n = BL.trained.length;
-    const S = [mk("trained", "metric_block", "HOSVD blocks, trained", gcol("trained")), mk("trained", "metric_random_block", "random blocks, trained", gcol("trained"), true),
-      mk("minnorm", "metric_block", "HOSVD blocks, min-norm", gcol("minnorm")), mk("minnorm", "metric_random_block", "random blocks, min-norm", gcol("minnorm"), true),
-      { name: "full model", color: css("--ink-3"), dash: "4 4", dots: false, points: [{ x: 0.6, y: full }, { x: n + 0.4, y: full }] }];
-    legend($("bl-leg"), S.map(s => [s.hollow ? `transparent;border:2px solid ${s.color}` : s.color, s.name, s.dots !== false]));
-    chart($("bl-plot"), { series: S, xlabel: "core (ordered by stage; leaves → root)", ylabel: { acc: "test accuracy", bpb: isTxt() ? "val bits/byte" : "test bits", bpb_refit: "val bits/byte (refit)", brier: "Brier" }[bm], height: 300, xfmt: "d", xtickvalues: d3.range(1, n + 1), xdomain: [0.5, n + 0.5] });
-    const best = BL.minnorm.map((c, i) => [i, (c.K[bk] || {}).metric_block]).filter(x => x[1]);
-    $("bl-nums").innerHTML = `<span>full model ${fmtG(full)}</span>` + (isTxt() ? "" : `<span>min-norm HOSVD blocks keep ${best.map(([i, m]) => fmt(m.acc, 3)).join(" / ")} accuracy per core</span>`);
-  }
-  subs.push(drawBlocks);
-  seg($("bl-k"), [["2", "K = 2"], ["4", "K = 4"]], bk, v => { bk = v; drawBlocks(); });
 
   // ---------- (f) seeds
   let sg = "minnorm";
@@ -1208,6 +1193,464 @@ function renderEmergence(E, el) {
   redraw();
   return redraw;
 }
+
+// ================================================================ MAIN BODY (v2): one claim per figure
+// All text drawn ON the main charts lives here, so wording can change without touching code. {placeholders} are filled from data.
+const ANNOT = {
+  LADDER: {
+    // row labels for MNIST log-loss tree, patch 36, trained gauge; key = h<height>d<direction>
+    rows: { h2d0: "diagonal strokes", h2d1: "strokes leaning left vs right", h3d0: "horizontal bar vs right-hand arc",
+      h3d3: "vertical stem vs stroke end", h4d0: "bottom bar of a 2 vs vertical stem", h4d2: "bowl of a 3/5 vs stem of a 7/9/4",
+      h5d0: "9 vs 3/5/8", h5d1: "2/7 vs 3" },
+    hiHead: "8 highest projection", loHead: "8 lowest", purHead: "class purity",
+    purFoot: "dashed: 50 random images ({r})", minnormNote: "Min-norm gauge: individual crops are not stored, so each half shows the mean receptive field of the 50 highest / lowest images.",
+  },
+  SPANS: [
+    { gauge: "minnorm", node: 28, dir: 0, side: "top", title: "ends in “d␣”" },
+    { gauge: "minnorm", node: 29, dir: 1, side: "top", title: "ends in “.”" },
+  ],
+  LAG: { below: "trained falls below the\nuntrained chain here", nothing: "≈ 0 bits recovered", mi: "how much this byte tells you\nabout the next one",
+    names: { chi64: "trained χ=64", chi128: "trained χ=128", step0: "untrained (copy init) χ=64", mi: "data: I(byte j back; next byte)", H: "byte entropy", minnorm: "χ=64, min-norm states" } },
+  RESET: { letter: "×{f} per letter", space: "×{f} per space", newline: "×{f} per newline" },
+  CARDS: {
+    ids: ["trained/state PCA/0", "trained/state PCA/1", "trained/state PCA/2"],
+    titles: { "trained/state PCA/0": "just read a space vs end of a word", "trained/state PCA/1": "word-initial consonant → vowel next",
+      "trained/state PCA/2": "sentence boundary → capital next" },
+    band: "20 random directions", hint: "click to colour the live text ↓", selected: "colouring the live text ↓",
+  },
+  EMERGE: {
+    titles: { a: "Loss <span>validation bits per byte</span>", b: "Memory <span>bits the state holds about an earlier byte (linear probe)</span>",
+      c: "Forgetting at boundaries <span>per-step shrink of a one-letter change's effect (1 = nothing forgotten)</span>", d: "Word position <span>probe accuracy</span>" },
+    lossHalf: "½ of the loss drop", peak: "peaks at {v} bits, settles at {w}",
+    reset: "space starts erasing memory: step {s},\n{p}% of the loss drop done", lessThan: "here a space erases\nless than a letter",
+    lag1: "1 byte back", lag3: "3 bytes back", letter: "after a letter", space: "after a space", one: "1 = nothing forgotten",
+    plateauNote: "Shrink factors are not drawn while the loss is still on its initial plateau (the state carries nothing yet).",
+    clipNote: "Points outside 0.2–1.3 are clipped to the panel.",
+  },
+  MATCHED: { adam: "Adam: reset by {b} bits/byte", sgd: "SGD: reset only by {b} bits/byte", none: "no reset (factor 1)" },
+  STAGES: { order: "modes switch on in order", pred: "η² prediction" },
+  TRUNC: { half: "half the rank is enough\n(balanced gauge)", chance: "same truncation in the\ntrained gauge: chance", full: "full model", allcores: "all non-root cores at rank 16" },
+};
+
+const IC = DATA.interp_chain || {}, IT = DATA.interp_trees || {}, IE = DATA.interp_emergence || {}, EM = DATA.emergence || {};
+const tpl = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => o[k] != null ? o[k] : m);
+const NARROW = 460;
+
+// "Look for:" lead-ins and gauge pills in the intro key
+document.querySelectorAll(".look").forEach(el => { el.innerHTML = el.innerHTML.replace(/^(\s*(?:<p>)?\s*)Look for:\s*/, '$1<span class="lf">Look for</span>'); });
+document.querySelectorAll(".gauge-key b").forEach(b => { const t = b.textContent.trim(), g = { trained: "trained", "min-norm": "minnorm", "gauge-free": "gaugefree" }[t];
+  if (g) b.outerHTML = pill(g); });
+
+// On-chart annotations. items: {x, y} = the mark (data coords) or {px, py}; {tx, ty} = text position (data) or {dx, dy} offset (px);
+// anchor; text ("\n" = new line). Below NARROW px the text moves into a numbered key under the chart.
+function annotate(r, host, items) {
+  const narrow = r.W < NARROW, key = [];
+  const g = r.svg.append("g").attr("class", "annots");
+  items.filter(Boolean).forEach((a, i) => {
+    const px = a.px != null ? a.px : r.x(a.x), py = a.py != null ? a.py : r.y(a.y);
+    if (!isFinite(px) || !isFinite(py)) return;
+    if (narrow) {
+      const n = key.length + 1, ox = a.kdx || 0, oy = a.kdy != null ? a.kdy : -14;
+      if (ox || oy) g.append("line").attr("x1", px).attr("y1", py).attr("x2", px + ox).attr("y2", py + oy).attr("stroke", css("--ink")).attr("stroke-width", 1);
+      g.append("circle").attr("cx", px + ox).attr("cy", py + oy).attr("r", 8).attr("fill", css("--ink"));
+      g.append("text").attr("x", px + ox).attr("y", py + oy + 3.5).attr("text-anchor", "middle").attr("font-size", 10).attr("font-weight", 600).attr("fill", css("--surface")).attr("font-family", css("--font-mono")).text(n);
+      key.push(a.text.replace(/\n/g, " "));
+      return;
+    }
+    let tx = a.tx != null ? r.x(a.tx) : px + (a.dx || 0), ty = a.ty != null ? r.y(a.ty) : py + (a.dy != null ? a.dy : -26);
+    const lines = a.text.split("\n"), wmax = d3.max(lines, l => l.length) * 6.4, anc = a.anchor || "middle";
+    const left = anc === "start" ? tx : anc === "end" ? tx - wmax : tx - wmax / 2;
+    if (left < r.m.l + 2) tx += r.m.l + 2 - left; if (left + wmax > r.W - 4) tx -= left + wmax - (r.W - 4);
+    if (a.leader !== false && Math.hypot(tx - px, ty - py) > 8) {
+      const ly = ty + (ty > py ? -12 : (lines.length - 1) * 14 + 4);
+      g.append("line").attr("x1", px).attr("y1", py).attr("x2", tx).attr("y2", ly).attr("stroke", css("--ink-2")).attr("stroke-width", 1);
+    }
+    if (a.dot !== false) g.append("circle").attr("cx", px).attr("cy", py).attr("r", 3).attr("fill", css("--ink"));
+    const t = g.append("text").attr("class", "ann").attr("text-anchor", anc).attr("x", tx).attr("y", ty);
+    lines.forEach((l, j) => t.append("tspan").attr("x", tx).attr("dy", j ? 14 : 0).text(l));
+  });
+  let ol = host.nextElementSibling;
+  if (!ol || !ol.classList.contains("akey")) { ol = document.createElement("ol"); ol.className = "akey"; host.after(ol); }
+  ol.innerHTML = key.map((t, i) => `<li><span class="n">${i + 1}</span><span>${esc(t)}</span></li>`).join("");
+  ol.hidden = !key.length;
+}
+function vline(r, xv, o = {}) {
+  const X = r.x(xv); if (!isFinite(X)) return;
+  r.svg.append("line").attr("x1", X).attr("x2", X).attr("y1", r.m.t - (o.ext || 0)).attr("y2", r.H - r.m.b).attr("stroke", o.color || css("--ink-3"))
+    .attr("stroke-width", o.width || 1.2).attr("stroke-dasharray", o.dash || null);
+}
+function dlabel(r, x, y, text, color, o = {}) {   // direct line label
+  r.svg.append("text").attr("class", "dlab").attr("x", r.x(x) + (o.dx || 6)).attr("y", r.y(y) + (o.dy || 4)).attr("text-anchor", o.anchor || "start").attr("fill", color).text(text);
+}
+
+// ---------------------------------------------------------------- §1 LADDER
+const FASHION_S = ["tee", "trous", "pull", "dress", "coat", "sandal", "shirt", "sneak", "bag", "boot"];
+const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_trees notes)
+(function ladder() {
+  const F = IT.feats || {}; const host = $("ld-host"); if (!host || !Object.keys(F).length) return;
+  const RUNS = [["img_mnist_sh_chi32_lr0.003_ce", "MNIST log-loss"], ["img_fashion_sh_chi32_lr0.003", "Fashion-MNIST"]].filter(r => F[r[0]]);
+  const ST = { run: RUNS[0][0], pos: "36", g: "trained", all: false };
+  const PICK = { 1: [0, 1], 2: [0, 1], 3: [0, 3], 4: [0, 2], 5: [0, 1] };
+  const isDefault = () => ST.run === "img_mnist_sh_chi32_lr0.003_ce" && ST.pos === "36" && ST.g === "trained";
+  const lab = c => ST.run.includes("fashion") ? FASHION_S[c] : String(c);
+  const purity = (run, g) => d3.range(5).map(i => d3.mean(["27", "36"].flatMap(p => (F[run].positions[p][g][i].dirs).flatMap(d =>
+    [d.class_hist_top, d.class_hist_bottom].map(hh => d3.max(hh) / d3.sum(hh))))));
+  function crop(vals, h, w, H) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h; const ctx = c.getContext("2d"), im = ctx.createImageData(w, h);
+    vals.forEach((v, i) => { im.data[4 * i] = im.data[4 * i + 1] = im.data[4 * i + 2] = v; im.data[4 * i + 3] = 255; }); ctx.putImageData(im, 0, 0);
+    c.style.width = Math.round(H * w / h) + "px"; c.style.height = Math.round(H) + "px"; return c;
+  }
+  const icon = box => { let s = `<svg class="ico" viewBox="0 0 34 34" width="30" height="30" aria-hidden="true"><rect x="0.5" y="0.5" width="33" height="33" rx="3" fill="${css("--sunk")}" stroke="${css("--rule")}"/>`;
+    const [r0, r1, c0, c1] = box; s += `<rect x="${1 + c0}" y="${1 + r0}" width="${c1 - c0}" height="${r1 - r0}" fill="${css("--accent")}" opacity="0.85"/>`;
+    for (let i = 1; i < 8; i++) s += `<line x1="${1 + 4 * i}" x2="${1 + 4 * i}" y1="1" y2="33" stroke="${css("--surface")}" stroke-width="0.4"/><line y1="${1 + 4 * i}" y2="${1 + 4 * i}" x1="1" x2="33" stroke="${css("--surface")}" stroke-width="0.4"/>`;
+    return s + "</svg>"; };
+  const draw = view(function () {
+    const L = F[ST.run].positions[ST.pos][ST.g], W = host.clientWidth || 900, wide = W >= 760;
+    $("ld-pill").innerHTML = pill(ST.g);
+    const note = $("ld-note"); note.hidden = ST.g !== "minnorm"; note.textContent = ANNOT.LADDER.minnormNote;
+    const pur = purity(ST.run, ST.g);
+    const cropsW = wide ? W - 184 - 136 - 28 : W - 16;
+    let html = wide ? `<div class="hd"></div><div class="hd mid"><span>${ANNOT.LADDER.hiHead} ←</span><span></span><span>→ ${ANNOT.LADDER.loHead}</span></div><div class="hd" style="padding-left:6px">${ANNOT.LADDER.purHead}</div>` : "";
+    const rows = [];
+    L.forEach((nd, hi) => {
+      const [h, w] = nd.shape, a = w / h, dirs = ST.all ? d3.range(nd.dirs.length) : (isDefault() ? PICK[nd.height] : [0, 1]);
+      let per = 8, H;
+      if (wide) H = Math.min(44, ((cropsW - 13) / 2 - 7 * 3) / (8 * a));
+      else { H = Math.min(44, (cropsW - 7 * 3) / (8 * a)); if (H < 22) { per = 4; H = Math.min(44, (cropsW - 3 * 3) / (4 * a)); } }
+      dirs.forEach((r, j) => {
+        const d = nd.dirs[r], key = `h${nd.height}d${r}`, an = isDefault() ? ANNOT.LADDER.rows[key] : null;
+        rows.push({ nd, d, r, j, n: dirs.length, H, per, an, hi });
+        html += `<div class="lab${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}">${j === 0 ? icon(nd.box) : `<span class="ico"></span>`}<span class="h">${j === 0 ? `<b>height ${nd.height}</b> · ${h}×${w} px` : ""}</span>` +
+          `<span class="a${an ? "" : " none"}">${an ? esc(an) : `direction ${r}`}</span></div>` +
+          `<div class="crops${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}"><div class="half top" data-l="high"></div><div class="div"></div><div class="half bot" data-l="low"></div></div>` +
+          (j === 0 && wide ? `<div class="pur grp" style="grid-row:span ${dirs.length}"><div><b>${fmt(pur[hi], 2)}</b></div><div class="bar"><i style="width:${100 * pur[hi]}%"></i><u style="left:${100 * RANDOM_PURITY}%"></u></div></div>` : "");
+      });
+    });
+    if (wide) html += `<div></div><div></div><div class="foot">${tpl(ANNOT.LADDER.purFoot, { r: RANDOM_PURITY })}</div>`;
+    host.innerHTML = `<div class="ladder">${html}</div>`;
+    host.querySelectorAll(".crops").forEach(el => {
+      const R = rows[+el.dataset.row], { nd, d, H, per } = R, [h, w] = nd.shape;
+      const put = (half, imgs, labs) => imgs.slice(0, per).forEach((im, i) => { const f = document.createElement("figure"); f.appendChild(crop(im, h, w, H));
+        const c = document.createElement("figcaption"); c.textContent = labs ? lab(labs[i]) : ""; f.appendChild(c); half.appendChild(f); });
+      if (d.top) { put(el.querySelector(".top"), d.top, d.top_label); put(el.querySelector(".bot"), d.bottom, d.bottom_label); }
+      else [["top", d.mean_top, "mean of top 50"], ["bot", d.mean_bottom, "mean of bottom 50"]].forEach(([k, im, t]) => { const f = document.createElement("figure"); f.className = "mean";
+        f.appendChild(crop(im, h, w, Math.min(2 * H, 88))); const c = document.createElement("figcaption"); c.textContent = t; f.appendChild(c); el.querySelector("." + k).appendChild(f); });
+    });
+    host.querySelectorAll(".lab").forEach(el => { const R = rows[+el.dataset.row], d = R.d;
+      const hist = hh => d3.range(10).map(c => [c, hh[c]]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => `${esc(lab(c))} ${n}`).join(" · ");
+      el.onpointermove = ev => showTip(ev, `<div class="l">node ${R.nd.node}, height ${R.nd.height}, direction ${R.r} (σ ${fmt(d.s, 2)}, ${(100 * d.var_frac).toFixed(1)}% of state variance)</div><div>top 50: ${hist(d.class_hist_top)}</div><div>bottom 50: ${hist(d.class_hist_bottom)}</div><div class="l">pixels rows ${R.nd.box[0]}–${R.nd.box[1]}, cols ${R.nd.box[2]}–${R.nd.box[3]}</div>`);
+      el.onpointerleave = hideTip; });
+    const pm = $("ld-purmini");
+    if (!wide && pm) { const r = chart(pm, { series: [{ name: "class purity", color: css("--accent"), points: pur.map((v, i) => ({ x: i + 1, y: v, label: `height ${i + 1}` })) },
+        { name: "random 50", color: css("--ink-3"), dash: "4 4", dots: false, points: [{ x: 1, y: RANDOM_PURITY }, { x: 5, y: RANDOM_PURITY }] }],
+        xlabel: "height", ylabel: "class purity", height: 170, xfmt: "d", xtickvalues: [1, 2, 3, 4, 5], ydomain: [0, 1], xdomain: [0.7, 5.3], left: 44 });
+      dlabel(r, 5, RANDOM_PURITY, "random", css("--ink-3"), { anchor: "end", dx: 0, dy: -6 }); }
+    else if (pm) pm.innerHTML = "";
+  });
+  seg($("ld-run"), RUNS, ST.run, v => { ST.run = v; draw(); });
+  seg($("ld-pos"), [["36", "36 (lower right of centre)"], ["27", "27 (upper left of centre)"]], ST.pos, v => { ST.pos = v; draw(); });
+  seg($("ld-g"), GSEG, ST.g, v => { ST.g = v; draw(); });
+  seg($("ld-n"), [[false, "2 per height"], [true, "All 4"]], ST.all, v => { ST.all = v; draw(); });
+})();
+
+// ---------------------------------------------------------------- §1 SPANS
+(function spans() {
+  const SP = IT.text_spans; if (!SP || !$("sp2-host")) return;
+  const find = (g, node) => SP.nodes.find(n => n.gauge === g && n.node === node);
+  const pct = v => (100 * v).toFixed(v < 0.1 ? 1 : 0) + "%";
+  const q = s => `‘${esc(disp(s).replace(/ /g, "␣"))}’`;
+  function col(c) {
+    const n = find(c.gauge, c.node); if (!n) return "";
+    const d = n.dirs[c.dir], s = c.side, list = d[s].slice(0, 10);
+    const suf = d[`${s}_500_suffix2_mode`], sf = d[`${s}_500_suffix2_mode_frac`], lb = d[`${s}_500_last_byte_mode`], lf = d[`${s}_500_last_byte_mode_frac`];
+    const useSuf = sf >= 0.8 * lf, k = useSuf ? 2 : 1, isSp = (lb === "␣" || lb === " ");
+    const bf = d[`${s}_last_byte_mode_base_frac`], base = isSp ? `base rate ${pct(bf)} for a final space` : `base rate ${pct(bf)}`;
+    const enr = `<b>${pct(useSuf ? sf : lf)}</b> of the top 500 end in ${q(useSuf ? suf : lb)}; ${base}`;
+    const title = c.title || `ends in ${q(useSuf ? suf : lb)}`;
+    const D = t => esc(disp(t).replace(/ /g, "␣").replace(/\n/g, "↵"));
+    return `<div class="spcol"><div class="t">${title} ${pill(c.gauge)}</div><div class="sub">height-${n.height} node · bytes ${n.positions[0]}–${n.positions[n.positions.length - 1]} (15 = latest) · direction ${c.dir} · ${s === "top" ? "highest" : "lowest"} projection</div>` +
+      `<div class="enr">${enr}</div><ol>${list.map(e => { const sp = e.span; return `<li><i>${D(e.before)}</i><span>${D(sp.slice(0, -k))}</span><b>${D(sp.slice(-k))}</b></li>`; }).join("")}</ol></div>`;
+  }
+  const drawMain = view(function () { $("sp2-host").innerHTML = ANNOT.SPANS.map(col).join(""); });
+  const X = { gauge: "trained", node: 28, dir: 0, side: "top" };
+  const nodes = [...new Set(SP.nodes.map(n => n.node))];
+  const drawX = view(function () { $("sp2-x").innerHTML = col({ ...X, title: null }); });
+  seg($("sp2-g"), GSEG, X.gauge, v => { X.gauge = v; drawX(); });
+  seg($("sp2-node"), nodes.map(n => { const nn = SP.nodes.find(x => x.node === n); return [n, `h${nn.height} · bytes ${nn.positions[0]}–${nn.positions[nn.positions.length - 1]}`]; }), X.node, v => { X.node = v; drawX(); });
+  seg($("sp2-dir"), d3.range(4).map(i => [i, String(i)]), X.dir, v => { X.dir = v; drawX(); });
+  seg($("sp2-side"), [["top", "Highest"], ["bottom", "Lowest"]], X.side, v => { X.side = v; drawX(); });
+})();
+
+// ---------------------------------------------------------------- §2 LAG
+(function lag() {
+  const LG = IC.lag; if (!LG || !$("lag-plot")) return;
+  let met = "info_bits", mn = false;
+  const draw = view(function () {
+    const N = ANNOT.LAG.names, J = LG.lags, P = arr => J.map((j, i) => ({ x: j, y: arr[i], label: `j = ${j}` }));
+    const bits = met === "info_bits";
+    const S = [
+      bits && { name: N.H, color: css("--ink-3"), dash: "1 4", dots: false, width: 1.2, points: P(LG.entropy_bits), notip: true },
+      { name: N.step0, color: css("--ref"), dash: "7 5", r: 2.5, width: 2, points: P(LG.chi64_step0[met]) },
+      { name: N.chi128, color: css("--s1"), r: 2.5, width: 1.8, points: P(LG.chi128[met]) },
+      mn && { name: N.minnorm, color: gcol("minnorm"), dash: "3 3", r: 2, width: 1.6, points: P(LG.chi64_minnorm[met]) },
+      { name: N.chi64, color: css("--accent"), r: 3.4, width: 3.2, points: P(LG.chi64[met]) },
+      bits && { name: N.mi, color: css("--hot"), dash: "2 3", r: 2.4, width: 2, points: P(LG.mi_next_byte_bits), hollow: true },
+    ].filter(Boolean);
+    legend($("lag-leg"), S.map(s => [s.color, s.name]));
+    const r = chart($("lag-plot"), { series: S, xlabel: "lag j (bytes back from the one just read)", ylabel: bits ? "bits about that byte" : "probe top-1 accuracy",
+      height: 340, xfmt: "d", xtickvalues: d3.range(0, 16, ($("lag-plot").clientWidth || 700) < NARROW ? 3 : 1), xdomain: [-0.4, 15.4], ydomain: bits ? [0, 4.7] : [0, 1.02], top: 16 });
+    if (bits) dlabel(r, 15, LG.entropy_bits[15], N.H, css("--ink-3"), { anchor: "end", dx: 0, dy: -6 });
+    if (!bits) { annotate(r, $("lag-plot"), []); return; }
+    const T = LG.chi64.info_bits;
+    annotate(r, $("lag-plot"), [
+      { x: 3, y: T[3], tx: 4.2, ty: 2.25, anchor: "start", text: ANNOT.LAG.below },
+      { x: 9, y: T[9], tx: 11.3, ty: 0.55, text: ANNOT.LAG.nothing },
+      { x: 4, y: LG.mi_next_byte_bits[4], tx: 5.6, ty: 1.55, anchor: "start", text: ANNOT.LAG.mi, kdx: 10, kdy: 16 },
+    ]);
+  });
+  seg($("lag-m"), [["info_bits", "Bits"], ["acc", "Accuracy"]], met, v => { met = v; draw(); });
+  seg($("lag-mn"), [[false, "Off"], [true, "On"]], mn, v => { mn = v; draw(); });
+})();
+(function feats() {
+  const FT = IC.features, el = $("feats-tab"); if (!FT || !el) return;
+  const NM = { in_quote: "inside quotation marks", pos_in_word: "position in word", first_word: "first word of a sentence", capitalised: "word is capitalised",
+    newline_in_window: "a newline in the window", words_since_sentence_start: "words since sentence start" };
+  const order = ["in_quote"].concat(FT.map(f => f.feature).filter(f => f !== "in_quote"));
+  el.innerHTML = `<caption style="caption-side:top;text-align:left;font-family:var(--font-ui);font-size:12px;color:var(--ink-3);padding-bottom:0.3rem">Held-out linear-probe balanced accuracy: what the χ=64 state knows beyond the last three bytes</caption>` +
+    `<tr><th>feature</th><th>state χ=64</th><th>state χ=128</th><th>last 3 bytes</th><th>untrained chain</th><th>chance</th></tr>` +
+    order.map(k => { const f = FT.find(x => x.feature === k), up = f.chi64.bacc > f.ctrl_last3.bacc + 0.03;
+      return `<tr class="${k === "in_quote" ? "head" : "dim"}"><td>${NM[k] || k}</td><td>${up ? `<span class="up">${fmt(f.chi64.bacc, 2)}</span>` : fmt(f.chi64.bacc, 2)}</td><td>${fmt(f.chi128.bacc, 2)}</td><td>${fmt(f.ctrl_last3.bacc, 2)}</td><td>${fmt(f.chi64_step0.bacc, 2)}</td><td>${fmt(f.bacc_majority, 2)}</td></tr>`; }).join("");
+})();
+
+// ---------------------------------------------------------------- §2 RESET
+(function reset() {
+  const MEM = CB.memory; if (!MEM || !$("rs-plot")) return;
+  let run = MAIN, cats = "main", met = "ratio_geo";
+  const draw = view(function () {
+    const R = MEM[run], lags = R.lags, C = cats === "main" ? ["letter", "space", "newline"] : MEM.categories;
+    const pts = (o, nn) => lags.map((l, i) => ({ x: l, y: o[met] ? o[met][i] : null, n: nn[i], label: `n = ${nn[i]} pairs` })).filter(p => p.y != null && p.n >= 30 && (met !== "ratio_geo" || p.y > 0));
+    const S = C.map(c => ({ name: c === "letter" ? "only letters since the change" : `crossed a ${c}`, cat: c, color: clsColB(c), r: 3, width: 2.2, points: R.by_cat[c] ? pts(R.by_cat[c], R.by_cat[c].n) : [] }))
+      .concat([{ name: "all pairs", color: css("--ink"), width: 1.6, dash: "5 3", r: 2, points: pts(R.overall, R.overall.n) }]);
+    legend($("rs-leg"), S.map(s => [s.color, s.name]));
+    const lab = { ratio_geo: "remaining prediction difference (L2 ratio)", js: "JS divergence (bits)" }[met];
+    const wide = ($("rs-plot").clientWidth || 700) >= NARROW;
+    const r = chart($("rs-plot"), { series: S, ylog: true, xlabel: "lag: bytes since the changed letter", ylabel: lab, height: 330, xfmt: "d", right: wide ? 120 : 16, xdomain: [-0.3, 15.3] });
+    if (met !== "ratio_geo" || cats !== "main") { annotate(r, $("rs-plot"), []); return; }
+    const SF = R.step_factor_by_class;
+    annotate(r, $("rs-plot"), ["letter", "space", "newline"].map(c => { const s = S.find(x => x.cat === c), q = s && s.points[s.points.length - 1];
+      return q && { x: q.x, y: q.y, dx: 10, dy: 4, anchor: "start", leader: false, dot: false, text: tpl(ANNOT.RESET[c], { f: fmt(SF[c].factor_l2, 2) }), kdx: 8, kdy: 0 }; }));
+  });
+  seg($("rs-run"), BRUNS, run, v => { run = v; draw(); });
+  seg($("rs-cat"), [["main", "Letter / space / newline"], ["all", "All types"]], cats, v => { cats = v; draw(); });
+  seg($("rs-met"), [["ratio_geo", "L2 ratio"], ["js", "JS bits"]], met, v => { met = v; draw(); });
+})();
+
+// ---------------------------------------------------------------- §2 CARDS + live text
+const LV2 = { kind: "pca", g: "trained", mode: null, k: 0, label: "", listeners: [] };
+function liveDir() {
+  if (LV2.kind === "pca") { const d = (LIVE.state_pca || [])[LV2.k]; return d && { ...d, gauge: "trained" }; }
+  const d = (((LIVE.dirs || {})[LV2.g] || {})[LV2.mode] || [])[LV2.k]; return d && { ...d, gauge: LV2.g };
+}
+function setLive2(kind, g, mode, k, label) { Object.assign(LV2, { kind, g, mode, k, label }); LV2.listeners.forEach(f => f()); }
+LV.listeners.push(() => setLive2("tucker", LV.gauge, LV.mode, LV.k, `${LV.gauge === "trained" ? "trained" : "min-norm"} ${MODE_LAB[LV.mode]} Tucker #${LV.k}`));
+(function cards2() {
+  const DIRS = IC.directions || [], host = $("cd-host"); if (!host || !DIRS.length) return;
+  const NULL = g => ((MM.controls || {})[g] || { random: [] }).random.map(x => x.fluct_all_t8).filter(isFinite);
+  const XMAX = Math.max(1.7, d3.max(DIRS, d => d.fluct_delete_bits) * 1.08);
+  const parse = d => { const m = d.basis === "state PCA" ? null : d.basis.startsWith("in") ? "in" : "out"; return { kind: m ? "tucker" : "pca", g: d.gauge, mode: m, k: d.k }; };
+  const isSel = d => { const p = parse(d); return p.kind === LV2.kind && p.k === LV2.k && (p.kind === "pca" || (p.g === LV2.g && p.mode === LV2.mode)); };
+  const ctx = e => { const s = String(e.ctx), head = s.slice(-19, -1), last = s.slice(-1);
+    return `<div class="ctx2"><i>…</i>${esc(head.replace(/\n/g, "↵"))}<b>${esc(disp(last === "↵" ? "\n" : last))}</b><i> → </i><em>${esc(disp(e.next === " " ? " " : e.next))}</em></div>`; };
+  function delbar(d) {
+    const W = 300, H = 44, nv = NULL(d.gauge).sort(d3.ascending), x = v => 6 + (W - 12) * v / XMAX;
+    const lo = nv[0], hi = nv[nv.length - 1], med = d3.median(nv);
+    return `<div class="delbar"><svg viewBox="0 0 ${W} ${H}" aria-label="deletion cost ${fmt(d.fluct_delete_bits, 2)} bits">` +
+      `<rect x="${x(lo)}" y="6" width="${Math.max(2, x(hi) - x(lo))}" height="16" fill="${css("--ink-3")}" opacity="0.35" rx="2"/><line x1="${x(med)}" x2="${x(med)}" y1="4" y2="24" stroke="${css("--ink-2")}" stroke-width="1.2"/>` +
+      `<rect x="${x(0)}" y="10" width="${Math.max(1, x(d.fluct_delete_bits) - x(0))}" height="8" fill="${gcol(d.gauge)}" rx="2"/>` +
+      `<text x="${x(lo)}" y="38" font-size="10" fill="${css("--ink-3")}">${ANNOT.CARDS.band} (${fmt(lo, 2)}–${fmt(hi, 2)})</text></svg></div>`;
+  }
+  const card = (d, rank) => `<button class="dcard" data-id="${esc(d.id)}" aria-pressed="${isSel(d)}">
+    <div class="rk"><span>#${rank} · ${esc(d.basis)} ${d.k}${d.gauge === "minnorm" ? " · min-norm" : ""}</span><span>${d.state_var_frac != null ? (100 * d.state_var_frac).toFixed(1) + "% of variance" : ""}</span></div>
+    <div class="t2">${esc(ANNOT.CARDS.titles[d.id] || d.label)}</div>
+    <div class="sub">highest projection: last byte read → next byte</div>${d.top.slice(0, 6).map(ctx).join("")}
+    <div class="sub">lowest projection</div>${d.bottom.slice(0, 6).map(ctx).join("")}
+    <div class="toks">raises <span class="p">${d.raises.map(t => esc(disp(t[0]))).join(" ")}</span> · lowers <span class="m">${d.lowers.map(t => esc(disp(t[0]))).join(" ")}</span></div>
+    <div class="sub">cost of deleting its fluctuations: <b style="color:var(--ink);font-family:var(--font-ui);font-size:12px;text-transform:none">${fmt(d.fluct_delete_bits, 2)} bits/byte</b> · z ${fmt(d.z, 0)}</div>${delbar(d)}
+    <div class="sel-hint">${isSel(d) ? ANNOT.CARDS.selected : ANNOT.CARDS.hint}</div></button>`;
+  const rank = d => DIRS.indexOf(d) + 1;  // order of interp_chain.json directions = ranked by deletion z, duplicates removed
+  const main = ANNOT.CARDS.ids.map(id => DIRS.find(d => d.id === id)).filter(Boolean), more = DIRS.filter(d => !ANNOT.CARDS.ids.includes(d.id));
+  const draw = view(function () {
+    host.innerHTML = main.map(d => card(d, rank(d))).join("");
+    if ($("cd-more")) $("cd-more").innerHTML = more.map(d => card(d, rank(d))).join("");
+    document.querySelectorAll("#cd-host .dcard, #cd-more .dcard").forEach(b => { b.onclick = () => { const d = DIRS.find(x => x.id === b.dataset.id), p = parse(d);
+      setLive2(p.kind, p.g, p.mode, p.k, ANNOT.CARDS.titles[d.id] || d.label); }; });
+  });
+  LV2.listeners.push(draw);
+  LV2.label = ANNOT.CARDS.titles[main[0].id] || main[0].label;
+})();
+(function live2() {
+  const out = $("lv2-out"); if (!out) return;
+  let tmr = null;
+  function run() {
+    if (!MODEL || !LIVE.state_pca) { out.textContent = "(model weights or direction vectors missing)"; return; }
+    const txt = $("lv2-text").value, bytes = Array.from(new TextEncoder().encode(txt)).slice(-96), ids = TTN.encodeText(MODEL, txt).slice(-96);
+    if (!ids.length) { out.innerHTML = ""; TRACE = null; atlasHooks.forEach(f => f()); return; }
+    TRACE = { ...TTN.traceMPS(MODEL, TTN.leafStatesText(MODEL, ids)), bytes, ids };
+    atlasHooks.forEach(f => f());
+    colour();
+    $("lv2-note").textContent = `The chain reads the last ${ids.length} bytes from its start state (it was trained on 16-byte windows); the first 8 bytes are faded because states that close to the start are atypical.`;
+  }
+  function colour() {
+    if (!TRACE) return; const d = liveDir(); if (!d) return;
+    $("lv2-name").innerHTML = `— ${esc(LV2.label)} ${pill(d.gauge)}`;
+    const proj = CORE.project(TRACE.states, d.w, d.gauge, LIVE.S), mu = d.act_mean, sc = Math.max(d.q99 - mu, mu - d.q01, 1e-6);
+    const lo = d3.interpolateRgb(css("--surface"), css("--s1")), hi = d3.interpolateRgb(css("--surface"), css("--s2"));
+    const colOf = v => { const t = Math.max(-1, Math.min(1, (v - mu) / sc)); return t >= 0 ? hi(t) : lo(-t); };
+    const V = MODEL.meta.d_out, voc = i => i === 0 ? "¶" : i === 1 ? "unk" : disp(String.fromCharCode(MODEL.meta.bytes[i - 2]));
+    out.innerHTML = TRACE.bytes.map((b, i) => { const ch = b === 10 ? "↵\n" : b < 32 || b >= 128 ? "·" : String.fromCharCode(b);
+      return `<span data-i="${i}" class="${i < 8 ? "early" : ""}" style="background:${colOf(proj[i])}">${esc(ch)}</span>`; }).join("");
+    out.querySelectorAll("span").forEach(s => { const i = +s.dataset.i;
+      s.onpointermove = ev => { const z = TRACE.logits[i], mx = Math.max(...z), e = Array.from(z, v => Math.exp(v - mx)), su = e.reduce((a, b) => a + b, 0);
+        const top = d3.range(V).sort((a, b) => e[b] - e[a]).slice(0, 3).map(j => `${esc(voc(j))} ${(100 * e[j] / su).toFixed(0)}%`).join(" · ");
+        showTip(ev, `<div class="l">state after byte ${i + 1}</div><div class="v">projection ${fmt(proj[i], 3)} (typical ${fmt(mu, 2)})</div><div class="l">next byte: ${top}</div>`); };
+      s.onpointerleave = hideTip; });
+    $("lv2-scale").innerHTML = `<span><i class="ramp" style="background:linear-gradient(90deg,${css("--s1")},${css("--surface")},${css("--s2")})"></i> blue = like the lowest contexts · orange = like the highest</span>`;
+  }
+  LV2.listeners.push(colour); VIEWS.push(colour);
+  $("lv2-text").addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(run, 120); });
+  run();
+})();
+
+// ---------------------------------------------------------------- §3 EMERGE
+const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small balanced init)"], ["chain_adam_bal", "Adam (small balanced init)"], ["chain_sgd_copy", "SGD (copy init)"]].filter(r => IE[r[0]]);
+(function emerge() {
+  if (!EM_RUNS.length || !$("em2-a")) return;
+  const TOG = [["chain_adam_bal", "Adam, small init"], ["chain_adam", "Adam, copy init"], ["chain_sgd", "SGD, small init"], ["chain_sgd_copy", "SGD, copy init"]].filter(r => IE[r[0]]);
+  let run = IE.chain_sgd ? "chain_sgd" : TOG[0][0], extra = false;
+  const A = ANNOT.EMERGE;
+  // log-interpolate a per-checkpoint trace at step s
+  const at = (st, ys, s) => { const i = st.findIndex(x => x >= s); if (i < 1) return ys[Math.max(0, i)];
+    const t = (Math.log(s) - Math.log(st[i - 1])) / (Math.log(st[i]) - Math.log(st[i - 1])); return ys[i - 1] + t * (ys[i] - ys[i - 1]); };
+  const draw = view(function () {
+    const R = IE[run], st = R.steps, T = R.traces, lp = R.features.loss_progress_t8;
+    const lh = R.onsets.loss_progress_t8.rel, rs = R.onsets.reset_space.rel;
+    const xd = [st[1] * 0.9, st[st.length - 1] * 1.1], wide = ($("em2-a").clientWidth || 700) >= NARROW;
+    const base = { xlog: true, xdomain: xd, height: 140, top: 14, bottom: 22, left: 58, right: wide ? 96 : 16, xlabel: "" };
+    const P = (ys, keep = () => true) => st.map((s, i) => ({ x: s, y: ys[i], i })).filter(p => p.x > 0 && p.y != null && keep(p));
+    const guide = r => { vline(r, rs, { color: css("--s2"), width: 1.4 }); };
+    ["a", "b", "c", "d"].forEach(k => { $("em2-t" + k).innerHTML = A.titles[k]; });
+    // (a) loss
+    const ra = chart($("em2-a"), { ...base, series: [{ name: "val bits/byte", color: css("--ink"), width: 2.2, dots: false, points: P(T.bpb_t8).map(p => ({ ...p, label: `step ${p.x}` })) }],
+      ylabel: "bits/byte", yticks: 3 });
+    vline(ra, lh, { dash: "4 3" }); guide(ra);
+    annotate(ra, $("em2-a"), [{ px: ra.x(lh), py: ra.y(at(st, T.bpb_t8, lh)), dx: 8, dy: -10, anchor: "start", text: A.lossHalf }]);
+    // (b) memory
+    const l1 = P(T.lag_info.map(v => v[1])), l3 = P(T.lag_info.map(v => v[3]));
+    const rb = chart($("em2-b"), { ...base, series: [{ name: A.lag3, color: css("--s7"), width: 1.3, dash: "4 3", dots: false, points: l3 },
+      { name: A.lag1, color: css("--s7"), width: 2.6, dots: false, points: l1 }], ylabel: "bits", yticks: 3, ydomain: [0, Math.max(4.4, d3.max(l1, p => p.y) * 1.08)] });
+    guide(rb);
+    if (wide) { dlabel(rb, l1[l1.length - 1].x, l1[l1.length - 1].y, A.lag1, css("--s7")); dlabel(rb, l3[l3.length - 1].x, l3[l3.length - 1].y, A.lag3, css("--s7")); }
+    const pk = l1.reduce((a, b) => b.y > a.y ? b : a), fin = l1[l1.length - 1];
+    annotate(rb, $("em2-b"), [pk.y > fin.y + 0.1 && { x: pk.x, y: pk.y, dx: 12, dy: -6, anchor: "start", text: tpl(A.peak, { v: fmt(pk.y, 1), w: fmt(fin.y, 1) }) }].concat(wide ? [] : [
+      { x: fin.x, y: fin.y, kdx: 0, kdy: -12, text: `solid: ${A.lag1}; dashed: ${A.lag3}` }]));
+    // (c) forgetting at boundaries
+    const keep = p => lp[p.i] >= 0.1, clip = v => Math.max(0.2, Math.min(1.3, v));
+    let clipped = false;
+    const cl = ys => P(ys, keep).map(p => { if (p.y < 0.2 || p.y > 1.3) clipped = true; return { ...p, y: clip(p.y), label: `factor ${fmt(p.y, 2)}` }; });
+    const fl = cl(T.step_factor.letter), fs = cl(T.step_factor.space);
+    const rc = chart($("em2-c"), { ...base, series: [{ name: A.letter, color: clsColB("letter"), width: 2, dots: false, points: fl }, { name: A.space, color: clsColB("space"), width: 2.6, dots: false, points: fs }],
+      ylabel: "shrink factor", ydomain: [0.2, 1.32], yticks: 3, bottom: 36, xlabel: "training step (log)" });
+    rc.svg.insert("line", "g[clip-path]").attr("x1", rc.m.l).attr("x2", rc.W - rc.m.r).attr("y1", rc.y(1)).attr("y2", rc.y(1)).attr("stroke", css("--ink-3")).attr("stroke-dasharray", "2 3");
+    guide(rc);
+    if (wide) { dlabel(rc, fl[fl.length - 1].x, fl[fl.length - 1].y, A.letter, clsColB("letter"), { dy: -4 }); dlabel(rc, fs[fs.length - 1].x, fs[fs.length - 1].y, A.space, clsColB("space"), { dy: 10 }); }
+    // longest run of checkpoints where the space factor is clearly above the letter factor
+    let best = [], cur = [];
+    fs.forEach(p => { const q = fl.find(x => x.i === p.i); if (q && p.y > q.y + 0.04) cur.push(p); else { if (cur.length > best.length) best = cur; cur = []; } });
+    if (cur.length > best.length) best = cur;
+    const mid = best.length >= 2 ? best[Math.floor((best.length - 1) / 2)] : null;
+    const pdone = Math.round(100 * Math.max(0, Math.min(1, at(st, lp, rs))));
+    annotate(rc, $("em2-c"), [
+      { px: rc.x(rs), py: rc.y(clip(at(st, T.step_factor.space, rs))), dx: rc.x(rs) > rc.W * 0.6 ? -10 : 10, dy: rc.x(rs) > rc.W * 0.6 ? rc.y(0.43) - rc.y(clip(at(st, T.step_factor.space, rs))) : -(rc.y(clip(at(st, T.step_factor.space, rs))) - rc.y(1.27)), anchor: rc.x(rs) > rc.W * 0.6 ? "end" : "start", text: tpl(A.reset, { s: d3.format(",.3r")(Math.trunc(rs)), p: pdone }) },
+      mid && { x: mid.x, y: mid.y, dx: rc.x(mid.x) < rc.x(rs) - 120 ? -8 : 8, dy: -18, anchor: rc.x(mid.x) < rc.x(rs) - 120 ? "end" : "start", text: A.lessThan },
+      !wide && { x: fs[fs.length - 1].x, y: fs[fs.length - 1].y, kdx: 0, kdy: 12, text: `blue: ${A.letter}; green: ${A.space}; dotted: ${A.one}` },
+    ]);
+    // (d) optional word position
+    $("em2-dwrap").hidden = !extra;
+    if (extra) { const rd = chart($("em2-d"), { ...base, series: [{ name: "word position", color: css("--s5"), width: 2, dots: false, points: P(T.wordpos_acc) },
+        { name: "majority class", color: css("--ink-3"), dash: "2 3", dots: false, notip: true, points: P(T.wordpos_base_acc) }], ylabel: "accuracy", ydomain: [0, 1], yticks: 3 }); guide(rd); }
+    const skipped = lp.some((v, i) => i > 0 && v < 0.1);
+    $("em2-note").textContent = [skipped ? A.plateauNote : "", clipped ? A.clipNote : ""].filter(Boolean).join(" ");
+  });
+  seg($("em2-run"), TOG, run, v => { run = v; draw(); });
+  seg($("em2-extra"), [[false, "Off"], [true, "On"]], extra, v => { extra = v; draw(); });
+})();
+
+// ---------------------------------------------------------------- §3 MATCHED
+(function matched() {
+  if (!EM_RUNS.length || !$("mt-plot")) return;
+  const STY = { chain_adam: ["--s2", null, 2.8], chain_adam_bal: ["--s4", null, 1.8], chain_sgd: ["--s1", "7 4", 2.8], chain_sgd_copy: ["--s7", "7 4", 1.8] };
+  const draw = view(function () {
+    const onsetPt = R => { const st = R.steps, s = R.onsets.reset_space.rel, i = st.findIndex(x => x >= s); if (i < 1) return null;
+      const t = (Math.log(s) - Math.log(st[i - 1])) / (Math.log(st[i]) - Math.log(st[i - 1])), T = R.traces;
+      return { x: T.bpb_t8[i - 1] + t * (T.bpb_t8[i] - T.bpb_t8[i - 1]), y: T.step_factor.space[i - 1] + t * (T.step_factor.space[i] - T.step_factor.space[i - 1]) }; };
+    const S = EM_RUNS.map(([r, l]) => { const T = IE[r].traces, [c, dash, w] = STY[r] || ["--ink-3", null, 2];
+      return { name: l, run: r, color: css(c), dash, width: w, r: 0, dots: false, nosort: true,
+        points: IE[r].steps.map((s, i) => ({ x: T.bpb_t8[i], y: T.step_factor.space[i], label: `step ${s}` })).filter((p, i) => i > 0) }; });
+    const ons = S.map(s => ({ ...s, points: [onsetPt(IE[s.run])].filter(Boolean).map(p => ({ ...p, label: "reset half-way" })), line: false, dots: true, r: 5.5, hollow: true, width: 2, name: s.name + " · reset onset", notip: false }));
+    legend($("mt-leg"), S.map(s => [s.color + (s.dash ? ";background:repeating-linear-gradient(90deg," + s.color + " 0 7px,transparent 7px 11px)" : ""), s.name]).concat([[css("--ink-3"), "circle: reset half-way", true]]));
+    const r = chart($("mt-plot"), { series: S.concat(ons), xlabel: "validation bits/byte (training proceeds →)", ylabel: "memory kept across a space (step factor)", height: 340, xdomain: [3.3, 1.2], ydomain: [0.35, 1.3], top: 16 });
+    r.svg.insert("line", "g[clip-path]").attr("x1", r.m.l).attr("x2", r.W - r.m.r).attr("y1", r.y(1)).attr("y2", r.y(1)).attr("stroke", css("--ink-3")).attr("stroke-dasharray", "2 3");
+    dlabel(r, 3.25, 1, ANNOT.MATCHED.none, css("--ink-3"), { dx: 0, dy: -6 });
+    const oa = onsetPt(IE.chain_adam), os = onsetPt(IE.chain_sgd);
+    annotate(r, $("mt-plot"), [
+      oa && { x: oa.x, y: oa.y, dx: -10, dy: 52, anchor: "middle", text: tpl(ANNOT.MATCHED.adam, { b: fmt(IE.chain_adam.bpb_t8_at_reset_onset, 2) }) },
+      os && { x: os.x, y: os.y, dx: 0, dy: -44, anchor: "middle", text: tpl(ANNOT.MATCHED.sgd, { b: fmt(IE.chain_sgd.bpb_t8_at_reset_onset, 2) }) },
+    ]);
+  });
+})();
+
+// ---------------------------------------------------------------- §3 STAGES
+(function stages() {
+  const R = EM.chain_sgd; if (!R || !$("st-hk")) return;
+  const draw = view(function () {
+    const seq = d3.scaleSequential(d3.interpolateRgbBasis([css("--s2"), css("--s7"), css("--s1")])).domain([0, 11]);
+    const H = R.hankel.sv;
+    const r = chart($("st-hk"), { series: d3.range(12).map(i => ({ name: `σ${i + 1}`, color: seq(i), width: 1.7, dots: false,
+      points: R.steps.map((s, k) => ({ x: s, y: H[k][i], label: `σ${i + 1}` })).filter(p => p.x >= 2500 && p.y > 0) })),
+      xlog: true, ylog: true, xlabel: "training step (log)", ylabel: "Hankel singular value", height: 270, top: 16, xdomain: [3000, 26000], ydomain: [0.25, 1600] });
+    const k5 = R.steps.findIndex(s => s >= 4200); annotate(r, $("st-hk"), [{ x: R.steps[k5], y: H[k5][9], dx: 40, dy: 46, anchor: "start", text: ANNOT.STAGES.order }]);
+    const runs = [["chain_adam_bal", "Adam (small balanced init)", "--s2"], ["chain_sgd", "SGD (small balanced init)", "--s1"]].filter(x => EM[x[0]]);
+    const S = runs.map(([k, l, c]) => ({ name: l, color: css(c), width: 2.4, dots: false, points: EM[k].steps.map((s, i) => ({ x: s, y: EM[k].imbalance.dq_fro[i][0] })).filter(p => p.x > 0 && p.y > 0) }));
+    const B = R.sgd_drift_budget;
+    if (B) S.push({ name: "SGD drift predicted from the η² term", color: css("--ink"), line: false, r: 4, hollow: true, points: B.steps.map((s, i) => ({ x: s, y: B.pred_fro[i][0] })).filter(p => p.x > 0 && p.y > 0) });
+    legend($("st-cleg"), S.map(s => [s.color, s.name, s.line === false]));
+    const r2 = chart($("st-ch"), { series: S, xlog: true, ylog: true, xlabel: "training step (log)", ylabel: "‖D(t) − D(0)‖ (state bond)", height: 270, top: 16 });
+    if (B) { const i = B.steps.length - 1; annotate(r2, $("st-ch"), [{ x: B.steps[i], y: B.pred_fro[i][0], dx: -20, dy: 34, anchor: "end", text: ANNOT.STAGES.pred }]); }
+  });
+})();
+
+// ---------------------------------------------------------------- §4 TRUNC
+(function trunc() {
+  const BL = ((IT.blocks || {})["img_mnist_sh_chi32_lr0.003_ce"] || {}).gauges; if (!BL || !$("tc-plot")) return;
+  let g = "minnorm";
+  const draw = view(function () {
+    const C = BL[g].cores, full = BL.minnorm.full.acc, HC = ["--s3", "--s4", "--s5", "--s7", "--s8", "--s6"];
+    const S = C.map((c, i) => ({ name: `height ${c.height}`, color: css(HC[i % 6]), width: 2, r: 3,
+      points: Object.entries(c.trunc_rank).map(([rk, m]) => ({ x: +rk, y: m.acc, label: `core at height ${c.height}, rank ${rk}` })) }));
+    const am = BL.minnorm.all_cores_trunc_rank["16"].acc, at = BL.trained.all_cores_trunc_rank["16"].acc;
+    S.push({ name: ANNOT.TRUNC.full, color: css("--ink"), dash: "5 4", dots: false, width: 1.4, notip: true, points: [{ x: 3, y: full }, { x: 25, y: full }] });
+    S.push({ name: `${ANNOT.TRUNC.allcores}, min-norm`, color: gcol("minnorm"), line: false, r: 9, points: [{ x: 16, y: am, label: "all non-root cores at rank 16, min-norm gauge" }] });
+    S.push({ name: `${ANNOT.TRUNC.allcores}, trained`, color: gcol("trained"), line: false, r: 9, points: [{ x: 16, y: at, label: "all non-root cores at rank 16, trained gauge" }] });
+    legend($("tc-leg"), S.slice(0, C.length).map(s => [s.color, `one core, ${s.name}${g === "trained" ? " (trained gauge)" : ""}`]).concat([[gcol("minnorm"), "all cores at once, min-norm", true], [gcol("trained"), "all cores at once, trained", true]]));
+    const r = chart($("tc-plot"), { series: S, xlabel: "Tucker rank kept on every leg (of 32)", ylabel: "test accuracy", height: 340, xdomain: [3, 25], ydomain: [0, 1.04], xtickvalues: [4, 8, 12, 16, 20, 24], xfmt: "d", top: 16 });
+    dlabel(r, 3.2, full, `${ANNOT.TRUNC.full} ${fmt(full, 3)}`, css("--ink-2"), { dx: 0, dy: -6 });
+    annotate(r, $("tc-plot"), [
+      { x: 16, y: am, tx: 19.6, ty: 0.62, anchor: "middle", text: ANNOT.TRUNC.half },
+      { x: 16, y: at, tx: 20.4, ty: 0.3, anchor: "middle", text: ANNOT.TRUNC.chance },
+    ]);
+  });
+  seg($("tc-g"), [["minnorm", "Min-norm"], ["trained", "Trained"]], g, v => { g = v; draw(); });
+})();
 
 // ================================================================ §5 / §6 hooks for data still to come
 const R2 = root.R2 = { DATA, LIVE, chart, bars, heatmap, scatter, seg, legend, pill, view, showTip, hideTip, fmt, fmtG, css,

@@ -1,23 +1,15 @@
-"""Narrative fragments for report2 (structure report). Each upper-case attribute fills the template placeholder __NAME__;
-callables are called with the data dict ({"chain_params", "chain_behaviour", "trees", "emergence"}). Numbers are read from the
-data where practical; the rest come from the analysis notes (report2/data/*.json `_notes`) and are cross-checked before publishing.
+"""Narrative fragments for report2 (structure report, rewrite v2). Each upper-case attribute fills the template placeholder __NAME__;
+callables are called with the data dict ({"chain_params", "chain_behaviour", "trees", "emergence", "interp_chain", "interp_trees",
+"interp_emergence"}). Main-body numbers are read from the data where practical; the rest come from the `_notes` of the analysis
+JSONs (see report2/FINDINGS2.md). Appendix prose is the v1 text (narrative_v1.py) with retracted claims removed.
 """
 import os
 
+import narrative_v1 as V1
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _MAIN = "txt_mps_chi64_lr0.003_ce"
-
-
-def _m(d, run=_MAIN):
-    return d["chain_params"]["models"][run]
-
-
-def _f0(x):
-    return "–" if x is None else f"{x:,.0f}"
-
-
-def _f1(x):
-    return "–" if x is None else f"{x:.1f}"
+_MN = "img_mnist_sh_chi32_lr0.003_ce"
 
 
 def _f2(x):
@@ -29,189 +21,197 @@ def _gem(name):
     return open(p).read() if os.path.exists(p) else ""
 
 
-# ------------------------------------------------------------------ header
-INTRO = ("<p>The first report asked what tensor networks can do on real data. This one opens them up: the shared-core chain that models "
-         "TinyStories bytes, and the tree tensor networks over bytes and over image patches, read as trained — their Tucker singular values "
-         "and vectors, where their parameter norm sits, which directions matter for the predictions, and how all of this forms during "
-         "training.</p><ul>"
-         "<li><b>Adam leaves every network far from balanced.</b> Re-expressing the same function at its minimum-norm gauge cuts the squared "
-         "parameter norm 4–30×, and the gradient-flow-conserved imbalance charge grows by one to two orders of magnitude during training.</li>"
-         "<li><b>Adam generates the imbalance, even from a balanced start</b> (13.7× on the chain, 2.05× on the tree; on the tree the "
-         "initialisation adds to it). Plain SGD stays near balance (1.22 and 1.02) and moves toward balance from an unbalanced start; its "
-         "charge drift is exactly its η² step-size term (the drift's size predicted to within 2.5%), and it learns its output modes in "
-         "stages (§3).</li>"
-         "<li><b>The trained cores are dense.</b> Tucker spectra are nearly flat and no block structure survives in the chain. Balancing "
-         "removes gauge artefacts (hidden rank, directions no input reaches) and makes byte classes cleaner, but the clearest structure is "
-         "in the function: bytes as operators, memory erased at word boundaries, an output spectrum matching the data's.</li></ul>")
+def _lag(d, k="chi64"):
+    return d["interp_chain"]["lag"][k]["info_bits"]
 
 
-def RUNINFO(d):
-    return ("Same trained models as report 1 (JAX, float32, Adam with warmup and cosine decay, batch 256), plus new training runs with "
-            "31 dense checkpoints each for §3. Analyses use held-out validation text and test images. Every chart carries a pill naming "
-            "its view: <b>trained gauge</b> (the tensors exactly as training left them), <b>min-norm gauge</b> (the same function "
-            "re-expressed at the smallest parameter norm), or <b>gauge-free</b> (measured through the network's outputs).")
+def _feat(d, name):
+    return next(f for f in d["interp_chain"]["features"] if f["feature"] == name)
 
 
+def _trunc_all(d, g, r="16"):
+    return d["interp_trees"]["blocks"][_MN]["gauges"][g]["all_cores_trunc_rank"][r]["acc"]
+
+
+# ------------------------------------------------------------------ top
 def GEMINI_SUMMARY(d):
     return _gem("summary")
 
 
-def S0(d):
-    return """<p><b>Three views of one network.</b> Every bond of a tensor network can be re-expressed by an invertible matrix: the
-tensor on one side absorbs S, the other S<sup>−1</sup>, and the function is unchanged. Training picks one point on this <i>gauge
-orbit</i>. Which point is not arbitrary: at every bond, take the Gramian of the child tensor's outgoing leg minus the Gramian of the
-parent's incoming leg. Call this difference the <b>imbalance charge D</b>. Gradient flow conserves D exactly, so the trained gauge is a
-fingerprint of the training trajectory. (For the shared chain, the Gramians aggregate every position's use of the one core, plus the
-start vector and the readout.)</p>
-<p>We read the tensors <b>as trained</b> first. As a reference we use the <b>balanced, minimum-norm</b> point of the same orbit, where D = 0
-at every bond. Quantities that cannot depend on the gauge, such as eigenvalues of per-byte transfer matrices or effects measured through the
-outputs, serve as <b>gauge-free</b> cross-checks. For text models with leaves [1, e(x)] the gauge group also contains translations of the
-embedding, absorbed by the constant channel; we include them in the minimisation. They come with a stationarity condition but no conserved
-charge.</p>"""
+INTRO = """<p>We open up the tensor networks trained in the first report: a <b>shared-core chain</b> (a uniform matrix-product-state
+language model that reads TinyStories one byte at a time, one core A of shape χ×32×χ used at every step) and <b>tree tensor
+networks</b> over 16 bytes or over the 64 4×4 patches of an MNIST / Fashion-MNIST image. We ask what their parts compute, using
+deliberately simple tools: the Tucker singular vectors of each core read on real data (top- and bottom-activating examples), linear
+probes, and deletions with random-direction controls. §1–§3 use the networks as transparent models and could be asked of any
+network; §4 and Appendix A are where the tensor-network structure itself (Tucker ranks, gauge, balance) matters. Four results:</p>
+<ol class="findings">
+<li><b>Image-tree nodes form a part hierarchy</b>: strokes at height 2, digit parts at height 4, half-digits at height 5 (§1).</li>
+<li><b>The language chain is a short memory</b>, about the last 3–5 bytes, that resets at spaces — while the untrained chain keeps its
+whole window decodable (§2).</li>
+<li><b>It learns to remember before it learns to forget</b>: memory of recent bytes is there before the loss
+moves and overshoots; resets at spaces arrive only when 85–98% of the loss drop is done, and the optimiser sets the route (§3).</li>
+<li><b>Singular values pick out the directions that matter only at the balanced point</b>, at least for truncation: truncating every non-root core of the MNIST tree
+to half its Tucker rank keeps 96% accuracy at the minimum-norm gauge and gives chance in the trained gauge (§4).</li>
+</ol>
+<p class="gauge-key">Pills mark the few results that depend on the gauge (the free choice of basis on every bond):
+<b>trained</b> = the tensors exactly as training left them; <b>min-norm</b> = the same function re-expressed at the point of its gauge
+orbit with the least parameter norm (the balanced gauge); <b>gauge-free</b> = measured through the outputs. Everything about balance
+itself is in Appendix A.</p>"""
+
+RUNINFO = ("Same trained models as report 1 (JAX, float32, Adam with warmup and cosine decay, batch 256), plus new training runs "
+           "with 31 dense checkpoints each for §3. All analyses use held-out validation text and test images.")
 
 
+# ------------------------------------------------------------------ §1 trees
 def S1(d):
-    n = _m(d)["norms"]
-    raw = d["chain_behaviour"]["_meta"]["gauge"] if isinstance(d["chain_behaviour"]["_meta"].get("gauge"), dict) else None
-    return f"""<p><b>Much more norm than the function needs.</b> The χ=64 chain starts with squared parameter norm
-{_f0(n['step0']['total'])} and ends at {_f0(n['trained']['total'])} (readout centred over bytes, which removes the softmax-invariant
-shift; {_f0(n['trained']['total'] - n['trained']['B'] + n['trained']['B_uncentred'])} without centring). Re-expressing the same function at
-its minimum-norm gauge brings it down to {_f0(n['minnorm']['total'])}: balancing removes
-{100 * (1 - n['minnorm']['total'] / n['trained']['total']):.0f}% of the squared norm while every prediction stays identical. Training grew the
-squared norm {n['trained']['total'] / n['step0']['total']:.0f}-fold, nearly all of it in the core A ({_f0(n['trained']['A'])}), while the
-embedding <i>shrank</i> from {_f0(n['step0']['emb'])} to {_f0(n['trained']['emb'])}: scale moved from the input vectors into the core. At the
-balanced point the two sides of each bond carry matching norm (embedding {_f0(n['minnorm']['emb'])} against the core's input leg, start
-vector equal to readout). Every model shows this, with trained/min-norm ratios of 4–23× for the chains and 15–30× for the trees.</p>"""
+    return """<p>Take a node of the MNIST tree and one Tucker singular vector of its output leg (trained gauge). Project the node's
+state on it for every test image, and look at the real image crops (the node's receptive field) that score highest and lowest. Read
+up the tree, the pictures change kind: at height 2 (8×8 pixels) they are <b>strokes</b> — a diagonal, a left- or right-leaning
+line; at height 3 <b>stroke ends and arcs</b>; at height 4 (16×16) <b>digit parts</b> such as the bottom bar of a 2 against a
+vertical stem, or the bowl of a 3/5 against the stem of a 7/9/4; at height 5 (16×32, half the image) <b>half-digits</b>: in the default view one
+direction's top images are all 9s and its bottom ones 3s, 5s and 8s, and at another position one direction puts 50 of its top 50
+images in class 4 and 48 of its bottom 50 in class 9. The share of the most common class among a
+direction's top or bottom 50 images rises from 0.44 at height 1 to 0.83 at height 5, against 0.17 for 50 random images.</p>
+<p>These are the leading singular vectors, not hand-picked ones, and each row shows real test images, not optimised inputs. Three
+caveats: larger receptive fields necessarily show larger pieces of digits, so the pictures are qualitative examples at two sampled
+positions, not a measured hierarchy; purity is not monotone in between (0.61, 0.57, 0.55 at heights 2–4), and at the minimum-norm gauge the same kinds of
+pictures appear but the individual directions differ (height-5 purity 0.69). The Fashion-MNIST tree shows silhouette edges,
+necklines and stripe textures, with flat purity of these directions (0.45–0.55), although whole-state class
+separation still rises with height there too.</p>"""
 
 
+S1B = """<p><b>The text tree does the same with suffixes.</b> In the 16-byte text tree, a height-2 node sees 4 bytes and a height-3
+node 8. Their leading directions are suffix detectors: at the minimum-norm gauge, 94% of the 500 top-scoring 4-byte spans of one
+direction end in “d␣” (“ned ”, “ked ”), where only 19% of spans end in a space at all; one height-3 direction separates spans ending
+in “.” (83% of its top 500, against 2.1% of all spans) from spans ending in a space (95% of its bottom 500). In the trained gauge one
+height-2 direction splits “…d” from “…s” (46% and 48% of its top and bottom 500, against base rates near 4%).</p>"""
+
+
+# ------------------------------------------------------------------ §2 chain memory
 def S2(d):
-    m = _m(d)
-    ch, e = m["charge"], m["spectra"]
-    return f"""<p><b>The conserved charge is not conserved.</b> At the copy initialisation the state-bond charge has norm
-{_f1(ch['state']['fro_step0'])}; after Adam training it is {_f0(ch['state']['fro_trained'])}, with eigenvalues from about +214 to −515. On
-the input leg it goes from {_f1(ch['leg']['fro_step0'])} to {_f0(ch['leg']['fro_trained'])}. Under gradient flow both would stay at their
-initial values (gradient clipping only rescales time). Plain SGD drifts too, but by a small, exactly predictable amount (§3).</p>
-<p><b>The trained cores' Tucker spectra (singular values of each unfolding) are nearly flat.</b> For the χ=64 chain the effective ranks of
-the three unfoldings are {_f1(e['trained']['eff_rank']['in'])} / {_f1(e['trained']['eff_rank']['leg'])} / {_f1(e['trained']['eff_rank']['out'])}
-of 64 / 32 / 64, up from {_f1(e['step0']['eff_rank']['in'])} / {_f1(e['step0']['eff_rank']['leg'])} / {_f1(e['step0']['eff_rank']['out'])} at
-initialisation: training spreads the core over almost all of its modes. The internal cores of the text and image trees are also near full
-Tucker rank (image cores lose a little rank relative to initialisation, 31.6 → 24–30 of 32). In the min-norm gauge the chain's spectra keep their
-shape, except that one in-state direction stands out. The gauge can change the picture a lot elsewhere: the balanced text tree's root core
-looks low-rank as trained (left/right effective rank 6.0 / 12.9) but is near full rank (28.5 / 29.6) at the balanced point (§4).</p>"""
+    L, L128, L0 = _lag(d), _lag(d, "chi128"), _lag(d, "chi64_step0")
+    mi = d["interp_chain"]["lag"]["mi_next_byte_bits"]
+    return f"""<p>How much does the chain's state still know about the byte it read j steps ago? Fit a linear probe from the state to
+that byte on held-out text and count the bits it recovers (out of about 4.4 bits of byte entropy). For the χ=64 chain: {_f2(L[0])}
+bits about the byte just read, then {_f2(L[1])}, {_f2(L[2])}, {_f2(L[3])}, {_f2(L[4])} for j = 1…4, and {_f2(L[8])} at j = 8 — roughly
+a factor 0.6 per byte, and the probe recovers almost nothing beyond about 10 bytes. The χ=128 chain keeps more ({_f2(L128[1])} bits at j = 1, {_f2(L128[8])}
+at j = 8) with the same shape. The drop tracks how useful old bytes are: a byte j steps back tells you {_f2(mi[0])}, {_f2(mi[1])},
+{_f2(mi[2])}, {_f2(mi[3])} bits about the next byte for j = 0…3 and {_f2(mi[8])} at j = 8.</p>
+<p>The forgetting is learned. In the untrained chain (copy initialisation, close to the identity) every byte since the window started
+stays linearly decodable: {_f2(L0[3])} bits at j = 3, {_f2(L0[8])} at j = 8, and most about the first byte of the window. The trained
+chain falls below it from j = 3 on: training removes what the next byte does not need.</p>
+<p>Two checks on what the probe finds. Inside a word, the earlier letters look well remembered (about a third of their entropy even 8
+letters back), but a control explains it: the last three bytes plus the position in the word predict those letters better than the
+state does, so this is spelling regularity rather than extra memory. And of the simple features we probed, two are decodable beyond what the last three bytes give: how many words
+into the sentence we are (0.59 against 0.48; the untrained chain does better still) and, most clearly, whether we are inside quotation
+marks (balanced accuracy {_f2(_feat(d, 'in_quote')['chi64']['bacc'])} for χ=64,
+{_f2(_feat(d, 'in_quote')['chi128']['bacc'])} for χ=128, against {_f2(_feat(d, 'in_quote')['ctrl_last3']['bacc'])} from the last three
+bytes).</p>"""
 
 
-def S3(d):
-    m = _m(d)
-    c0 = next(c for c in m["cards"] if c["gauge"] == "trained" and c["mode"] == "in" and c["k"] == 0)
-    c0m = next(c for c in m["cards"] if c["gauge"] == "minnorm" and c["mode"] == "in" and c["k"] == 0)
-    md = m["controls"]["trained"]["mean_dir"]
-    return f"""<p><b>Which state directions matter? Mostly not the Tucker ones.</b> Deleting a direction from the chain's state at every step
-and measuring the extra bits is the obvious test, but it has to be controlled. The leading in-state Tucker direction of the trained core
-(high after a space, low inside a word) costs {_f2(c0['deletion']['full_all_t8'])} bits/byte when projected out, yet projecting out the
-<i>mean-state</i> direction alone costs {_f2(md['full_all_t8'])}: the big number is about the mean. Removing only this direction's
-fluctuations costs {_f2(c0['deletion']['fluct_all_t8'])} bits as trained, against about 0.1 for a random direction; in the min-norm gauge the
-same test gives {_f2(c0m['deletion']['fluct_all_t8'])}, at the level of the random null. Beyond the top two, Tucker state directions matter no
-more than random ones, and the top principal component of the states matters more (1.58 bits for its fluctuations) than any of them
-(chart below).</p>
-<p><b>The input leg reads more cleanly.</b> Its Tucker singular vectors give every byte a score, and several sort bytes into classes the model
-was never told about — vowels against capitals and punctuation, digits, word boundaries. That structure is present as trained (class η² up to
-0.60) and cleaner at the balanced point (up to 0.74); which direction carries which class depends on the gauge. The readout's top direction
-separates lowercase letters from UTF-8 continuation bytes. The cards and the live box are for browsing: type text and watch the word-boundary
-signal in the leading direction.</p>"""
+S2B = """<p><b>Spaces reset it.</b> The same picture through the outputs, with no probe: change one letter of a real context and
+follow how long the change in the predictions survives (distance between the two prediction vectors, centred log-probabilities). Each further letter shrinks the difference by a factor of only 0.97, a space
+by 0.53, a newline by 0.50. After a letter the earlier change still moves the predictions almost as much; after a space or a line break, about half as much. (The groups are formed by what actually followed in real text, so this is an observation, not an intervention.)</p>"""
 
 
+S2C = """<p><b>A few directions of the state are readable.</b> The top principal direction of the χ=64 chain's states is one clear
+axis: “just read a space, a word starts next” against “at the end of a word, a space or punctuation comes next”. To test whether the
+model relies on it, we clamp the state's component along this direction to its average value at every step (removing the variation
+along it while keeping the mean state): the loss rises by 1.58 bits per byte, 58 standard deviations above clamping a random direction.
+That shows the model is unusually sensitive to this direction; it does not prove that the label we give it is the whole story. It is the same axis as the leading
+Tucker direction of the core's input-state leg (correlation 0.73–0.96 across bases and gauges). The next two readable directions are
+“a word-initial consonant was just read, a vowel comes next” (0.68 bits) and “sentence boundary, a capital or newline comes next”
+(0.35 bits). Beyond these, Tucker directions of the state matter no more than random ones under deletion; principal directions of the
+states do somewhat better. Type into the box to watch the first axis flip at every space.</p>"""
+
+
+FEATS_NOTE = ""
+
+
+# ------------------------------------------------------------------ §3 emergence
+S3 = """<p>We retrained the χ=64 chain four times with 31 checkpoints each: Adam or plain SGD, each from the copy initialisation used
+above and from a small, exactly balanced one. All four end at 1.24–1.30 bits/byte. Along the way we tracked the quantities from §2.
+The order is the same in every run. <b>Memory comes first</b>, even before the loss moves: at Adam's first checkpoint from the small
+start (step 50), the validation loss (measured at positions 8–15) is still exactly at its initial 6.19 bits/byte, yet the state already holds 4.2 bits about the
+byte just read and 4.0 about the one before. The memory then <b>overshoots</b>: information about the previous byte peaks at
+3.4–4.2 bits before settling at 2.8–3.3, and word position is readable at 0.87–0.97 accuracy before falling back to 0.80–0.85.
+<b>Forgetting at spaces comes last</b>: the reset at spaces reaches half its final strength only once 85–90% (Adam) or 98% (SGD) of the total
+loss drop is done (resets at newlines, measured on far fewer events, appear earlier in the small-start runs), and the excess memory drains away over the same span. (The order among the memory features themselves — the byte
+just read, the one before, word position — is not resolved: they appear within one checkpoint interval.)</p>
+<p><b>In these runs the optimiser, not the initialisation, sets the route.</b> At the same loss the two Adam runs already reset at spaces
+and the two SGD runs barely do: at 1.5 bits/byte, a space shrinks the prediction difference by a factor 0.57–0.63 under Adam and 0.80–0.90 under
+SGD, which gets to the same loss by holding more of the recent bytes. The reset appears at about 1.85 bits/byte under Adam and only at
+1.34–1.40 under SGD. One seed per run, and the SGD runs also use larger learning rates (0.03–0.1 against 0.003) and 4× the steps.</p>
+<p>The gradient-flow quantities measured on the same runs — staging of the output modes and the drift of the conserved bond
+charge — are in Appendix A.</p>"""
+
+
+S3B = ""
+
+
+# ------------------------------------------------------------------ §4 singular values
 def S4(d):
-    return """<p><b>Bytes as operators.</b> Each byte acts on the state as a matrix M<sub>x</sub>, whose eigenvalues are gauge-free. Under
-repeated application, a generic state lines up with the leading eigenvector at a rate set by the gap |λ₂/λ₁|. Boundary bytes (newline,
-sentence ends, space) have a real leading eigenvalue and the clearest gaps (|λ₂/λ₁| ≈ 0.6 for newline). For 19 of the 45 most frequent bytes,
-mostly letters, the leading eigenvalue is a complex pair, so repetition rotates the state instead of settling it. Over a few steps the
-eigenvalues alone do not fix how much a byte contracts (the matrices are not normal), and the link to measured memory erasure in text (§6) is
-modest: Spearman 0.38 for the gap and 0.56 for the spectral radius at χ=64 (0.15 and 0.50 at χ=128).</p>
-<p><b>No hidden blocks in the chain.</b> Rotating the core into its Tucker basis and looking for groups of modes that only talk to each other
-finds nothing: zeroing the entries between 2, 4 or 8 blocks wrecks the model, no better than random partitions of the same sizes, in either
-gauge. Three seeds agree on gauge-free and balanced-gauge quantities (min-norm spectra within 0.5–2.7%; about 6 of the top 10 input-leg
-directions shared above a random-subspace null), but not on individual state vectors.</p>"""
+    mn, tr = _trunc_all(d, "minnorm"), _trunc_all(d, "trained")
+    e = d["chain_params"]["models"][_MAIN]["spectra"]["trained"]["eff_rank"]
+    return f"""<p>Are the large Tucker singular values the important directions? Truncate one core of the MNIST tree to its top r
+Tucker directions on every leg and measure test accuracy. At the minimum-norm gauge, rank 16 of 32 suffices for every core (0.98
+accuracy against 0.987 for the full model), and truncating all non-root cores to rank 16 at once still gives {mn:.3f}. In the gauge
+training left the network in, the same all-core truncation gives {tr:.3f}, which is chance; on their own, the core at height 2 needs rank 20
+and the one at height 1 more than 24. Part of the reason is visible directly: image leaf states span only 18 of their 32 channels, and in the trained gauge about a
+quarter of the first-level core's squared norm acts on directions no input can reach. Balancing removes that part, and the singular
+values then rank directions by what the data uses.</p>
+<p><b>The chain has no low-rank or block structure to find.</b> Its core's Tucker spectra are nearly flat: the effective rank
+(exp of the spectral entropy) is {e['in']:.0f} of 64 on the incoming state leg, {e['leg']:.0f} of 32 on the input leg and {e['out']:.0f} of 64
+on the outgoing state leg, and zeroing the entries between groups of Tucker modes wrecks it no less
+than random groups do.</p>
+<p><b>Correction.</b> The first version of this page reported a two-block structure in the MNIST tree. It was this truncation in
+disguise: the two “blocks” were the top 16 and bottom 16 Tucker directions of each core; the bottom one carries 0.01–3% of the energy
+and alone gives chance accuracy.</p>"""
 
 
-def S4B(d):
-    return """<p><b>Memory through the outputs.</b> Change one letter of a context and follow how long the difference in predictions
-(centred-logit distance) survives. Each further letter barely shrinks it (factor 0.97 per byte); a space roughly halves it (0.53), and so do
-sentence ends and newlines (≈ 0.50). Four bytes after the change, 74% of the difference is left if only letters followed, 39% after a space
-and 17% after a newline. These groups are formed by what actually followed in real text, so this is an observation, not an intervention.</p>
-<p><b>Order and families.</b> Bytes cluster by their effect on predictions into linguistic families: vowels, a consonant group, and a
-boundary group that includes sentence-initial capitals. Transfer-matrix similarity tracks this as trained (correlation 0.79) as well as
-balanced (0.80). The algebraic commutator of two byte matrices barely predicts whether their order matters (correlation 0.09–0.19). The model's
-order sensitivity does match the data's trigram statistics, beyond the bigram effect (correlation 0.62).</p>
-<p><b>Dimensions.</b> For the prefix × next-byte matrix of centred log-probabilities (a sampled, centred Hankel matrix), the model needs 19
-components for 90% of the energy and the data 18. This is an effective dimension, not a minimal realisation rank. The states are high-dimensional
-(three principal components explain 19% of their variance in the trained gauge, 24% balanced), while the outputs are low-dimensional
-(56% in three components).</p>"""
+# ------------------------------------------------------------------ look-for lines (one per main figure)
+LOOK_LADDER = ("Look for: the pictures changing kind from height to height — strokes, then parts, then half-digits — and the class labels "
+               "under each row becoming uniform near the top.")
+LOOK_SPANS = "Look for: the last one or two bytes of every span in a column — they repeat."
+LOOK_LAG = ("Look for: the trained curve (solid) dropping below the untrained one (dashed) after three bytes, and falling about as fast as "
+            "the dotted line — how much an old byte says about the next one. A linear probe shows what is decodable, not what the model uses.")
+LOOK_RESET = "Look for: the gap between the letter line, which barely falls, and the space and newline lines."
+LOOK_CARDS = "Look for: the last byte of each context (bold) — a space for the top contexts of the first card, a word ending for its bottom ones."
+LOOK_EMERGE = ("Look for: the memory line jumping up as the loss escapes its plateau and peaking before it settles, while the space's "
+               "shrink factor drops away from the letter's only near the end (SGD from the small start, shown first).")
+LOOK_MATCHED = ("Look for: the solid (Adam) lines dropping well before the dashed (SGD) lines at the same loss. One seed per run; the SGD "
+                "runs also use larger learning rates and 4× the steps.")
+LOOK_STAGES = "Look for: under SGD, singular values switching on one after another; on the right, the SGD drift sitting on its η² prediction."
+LOOK_TRUNC = ("Look for: every line reaching 98.1–98.7% by rank 16 (full model 98.7%) — and the two markers at rank 16: all cores "
+              "truncated at once, 95.6% in the balanced gauge vs chance in the trained gauge.")
 
-
-def S5(d):
-    return """<p><b>Trees tell the same story, with two twists.</b> Every tree ends far from balance (trained/min-norm norm² 14.5–29.7×,
-against 1.7–4.6× at initialisation), the leaf bond is the most unbalanced, and Adam breaks the conserved charge on every bond. In text
-trees, the cores nearest the most recent bytes carry the most norm.</p>
-<p><b>Unreachable directions.</b> Image leaf states span only 18 of their 32 channels, so about a quarter of the first-level core's squared norm
-acts on inputs the data can never produce. The balanced gauge strips that part away.</p>
-<p><b>A real block structure in one model.</b> In the MNIST log-loss tree, take one core at a time, split it into two Tucker blocks and zero
-everything between them. Accuracy stays at about 98% for every core except the root, against 32–68% for random blocks of the same sizes. In
-the trained gauge the same holds at the middle levels (98%), but the first two levels drop to 53% and 74%; balancing is what reveals the
-split there. The squared-loss and Fashion-MNIST trees show no such split.</p>
-<p><b>Classes and pairs.</b> The image root is not block-diagonal by class. In the log-loss tree, class subspaces overlap well above chance
-(0.31 against 0.125); in the squared-loss and Fashion trees they overlap at or below chance, and only the gauge-free covariance measure shows
-excess overlap. Class separation rises steadily up the tree in every model. In the text tree, byte-pair nodes align their first-byte subspace
-with the data's bigram statistics far beyond initialisation (principal cosine 0.78–0.87 against 0.36–0.39), even though the pair statistics
-are <i>less</i> linearly readable from the trained states than from the initial ones (R² 0.08–0.12 against 0.13–0.15). The statistics live in
-the subspace, not in a linear readout.</p>"""
-
-
-def S6(d):
-    p = os.path.join(_HERE, "s6.html")
-    return open(p).read() if os.path.exists(p) else ""
-
-
-def LIMITS(d):
-    return """<ul>
-<li><b>Small models, one architecture family.</b> Chains up to χ = 256 and trees at χ = 32; whether full-rank, unbalanced cores persist
-at scale is open.</li>
-<li><b>Interventions are blunt.</b> Deleting a direction at every step compounds through the recurrence. We report fluctuation-only and
-last-step-only controls with random-direction nulls, but none of these isolates a single mechanism.</li>
-<li><b>Block search is heuristic.</b> We tested co-clustered blocks in the Tucker basis of each gauge; other bases could hide structure we
-did not find.</li>
-<li><b>Seeds and learning rates.</b> Three seeds for the χ=128 chain and the MNIST tree. Learning rates differ between model sizes, so the
-imbalance ratios are not a trend in χ.</li>
-<li><b>Observational behaviour.</b> The memory-survival split by boundary type conditions on what followed in real text.</li>
-</ul>"""
-
-
-# ------------------------------------------------------------------ captions
-CAP_NORMS = "Squared parameter norm by tensor: trained model, the same function at its minimum-norm gauge, and the initialisation."
-CAP_SPECTRA = ("Tucker singular values of one unfolding of the core (or of the embedding / centred readout). "
-               "Effective rank = exp(entropy) of the normalised squared spectrum.")
-CAP_IMBAL = ("Eigenvalues of the imbalance charge D, which gradient flow conserves exactly: at initialisation, after training, and at the "
-             "balanced point (where it vanishes by construction; shown as a check).")
-CAP_LEG = "Score of every byte on one input-leg Tucker direction (centred). Colours mark byte classes the model was never told about."
-CAP_BDIRS = "Right singular vectors of the readout B (rows centred over bytes, which removes softmax-invariant shifts): next-byte patterns."
-CAP_CARDS = ("One card per Tucker direction of the state: contexts with the highest and lowest projection (last byte highlighted → next "
-             "byte), the next bytes it raises and lowers, and deletion costs with controls (fluctuation only, last step only) and their "
-             "percentile among 20 random directions. ▯ marks part of a multi-byte character cut off by the context window.")
+# ------------------------------------------------------------------ captions for the main figures
+CAP_LADDER = ("MNIST log-loss tree (trained gauge). Each row: one Tucker direction of a node's output leg; the 8 test crops with the "
+              "highest projection, a divider, the 8 with the lowest; digits under the crops are their classes. The small grid marks the "
+              "node's receptive field in the 32×32 image. Right: class purity of the top/bottom 50 by height vs 50 random images.")
+CAP_SPANS = ("Text tree: real 4- and 8-byte spans with the highest projection on one Tucker direction of a height-2 or height-3 node; "
+             "the final bytes are in bold.")
+CAP_LAG = ("Bits about the byte j steps back recovered by a held-out linear softmax probe from the χ=64 chain's state (16-byte windows, "
+           "states at positions 8–15), for the trained chain, the χ=128 chain and the untrained copy-init chain; dotted: the data's "
+           "mutual information between that byte and the next byte.")
+CAP_RESET = ("Remaining prediction difference (centred logits) after a one-letter change, by lag and by the strongest boundary crossed "
+             "since the change; 8,000 real windows. Gauge-free.")
+CAP_CARDS = ("Three of the four most deletion-sensitive directions we tested in the χ=64 chain's state (ranked by the cost of clamping their "
+             "fluctuations, against 20 random directions; the third, “t read → h next”, is under Explore): real contexts with the highest and lowest projection (last byte bold → next byte), the "
+             "next bytes they raise and lower, and the deletion cost against the random band.")
 CAP_LIVE = "Type anything: the chain runs in your browser and colours each byte by its state's projection on the selected direction."
-CAP_EIG = "Eigenvalues of the selected byte's transfer matrix M_x, divided by its spectral radius. Gauge-free."
-CAP_FIXED = "Readout after feeding one byte 30 times (far outside the 16-byte training window; the softmax often saturates)."
-CAP_BLOCKS = "Held-out loss after zeroing all entries between K Tucker blocks of the core, compared with random partitions of the same sizes."
-CAP_SEEDS = "Three seeds of the χ=128 chain: eigenvalue clouds, and principal cosines between their input-leg subspaces with a random null."
-CAP_MEMORY = ("Remaining prediction difference after a one-letter change, by lag and by the strongest boundary crossed since the change "
-              "(observational grouping).")
-CAP_FAMILIES = "Similarity between bytes by their effect on predictions (behaviour), by transfer matrix, or by embedding; clustered."
-CAP_COMMUTATOR = "Jensen–Shannon divergence between predictions after ab and after ba, for frequent byte pairs; model vs data."
-CAP_HANKEL = "Singular values of the prefix × next-byte matrix of centred log-probabilities, model vs smoothed data counts."
-CAP_ATLAS = "4,000 real states projected on their top principal components (choose the basis); hover for the context."
-CAP_DS = "Per-step change of the log logit scale against the prediction's entropy (gauge-dependent; minor)."
-CAP_PERBYTE = "Bits spent on each target byte and its share of the total loss."
-CAP_STEPFACTOR = "Per byte: how strongly it shrinks prediction differences in real text, against the gap |λ₂/λ₁| of its transfer matrix."
+CAP_EMERGE = ("χ=64 chain retrained with 31 log-spaced checkpoints. Top: validation loss. Middle: bits about the previous byte (and three "
+              "bytes back) recovered by a linear probe from the state. Bottom: how much of a one-letter change survives one further letter "
+              "or space (1 = nothing forgotten). The vertical line marks where the space's reset reaches half its final strength.")
+CAP_MATCHED = ("How strongly a space shrinks prediction differences, against the loss reached so far (training runs left to right). Four "
+               "runs: Adam or SGD, from the copy initialisation or a small balanced one.")
+CAP_STAGES = ("Left: Hankel singular values (prefix × next-byte matrix of centred log-probabilities) along SGD training. Right: Frobenius "
+              "norm of the drift of the conserved bond charge, Adam vs SGD, with the SGD drift predicted from the η² term.")
+CAP_TRUNC = ("MNIST log-loss tree: test accuracy after truncating one core to Tucker rank r on every leg (minimum-norm gauge), one line per "
+             "height; markers: all non-root cores truncated to rank 16 at once, minimum-norm vs trained gauge. Accuracy only; the "
+             "log-loss of the all-core truncation needs the readout refitted.")
 
-
+# ------------------------------------------------------------------ Gemini section blurbs
 def GEM_S1(d):
     return _gem("s1")
 
@@ -228,36 +228,82 @@ def GEM_S4(d):
     return _gem("s4")
 
 
-def GEM_S4B(d):
-    return _gem("s4b")
+def GEM_APP(d):
+    return _gem("app")
 
 
-def GEM_S5(d):
-    return _gem("s5")
+# ------------------------------------------------------------------ appendix
+APP_INTRO = ("<p>Everything else we measured, for readers who want to check or dig further. Each part is collapsed; the figures are "
+             "the interactive ones from the first version of this page, with retracted claims removed.</p>")
 
 
-def GEM_S6(d):
-    return _gem("s6")
+def _refs(t):  # v1 section references -> v2 locations
+    for a, b in (("(§3)", "(below)"), ("(§4)", "(Appendix C)"), ("(§6)", "(§2)")):
+        t = t.replace(a, b)
+    return t
 
 
-CAP_EMRATIO = ("Trained/min-norm norm² ratio along training for every run (1 = perfectly balanced). Table: the same quantities at "
-               "matched validation loss.")
-CAP_EMCHARGE = ("Drift of the imbalance charge D from its initial value, per bond. Adam solid, SGD dashed. Table: the SGD drift predicted "
-                "from the η² step-size term vs measured.")
-CAP_EMSTAGED = ("Gauge-free views of learning: Hankel singular values of the model's predictions, per-target-byte loss, and the eigenvalues "
-                "of one byte's transfer matrix at the slider's checkpoint.")
-CAP_EMTUCKER = ("Effective Tucker ranks of each core along training, the spectrum at the slider's checkpoint, per-class accuracy, and the "
-                "tree's core norms per level against the balanced profile (halving of norm² per level).")
+APP_GF = """<p><b>For the gradient-flow reader: §3's runs.</b> Under SGD from the small balanced start, the singular values of the model's
+prefix × next-byte matrix (gauge-free) switch on one after another between steps 3,500 and 8,100 — an ordered ramp rather than separated
+plateaus. SGD's drift of the conserved bond charge is exactly its second-order η² term (the drift's size predicted to within 2.5%), while
+Adam's drift is 13–40× larger on the chain's bonds. Relative to the bond Gramians, though, the final SGD state-bond imbalance (0.38) is
+not smaller than Adam's (0.32): SGD's charge stays small in absolute terms, not relative ones.</p>"""
 
-CAP_BLOCKHEAT = "Core tensor in its Tucker basis, summed over the input leg, with modes reordered by the block clustering."
-CAP_TREE = ("Each core coloured by the chosen measure; click a node for its Tucker spectra (trained, min-norm, initialisation). "
-            "Bond measures: log of the child-to-parent Gramian trace ratio (0 = balanced) and the drift of the conserved charge.")
-CAP_TPAIRS = ("Text trees: a height-1 node's state as a function of its byte pair (top centred components) next to the data's bigram PMI "
-              "for the same positions.")
-CAP_IMG = ("Image trees: leaf-map singular vectors as 4×4 pixel templates, level-1 pair templates (left ⊗ right patch), and real test "
-           "patches with the highest and lowest projection on a node's top Tucker directions.")
-CAP_CLASSES = ("Root core per class: overlap of the classes' top row spaces (random ≈ 0.125) and per-class effective rank; class "
-               "separation (Fisher ratio, gauge-free) of node states by height.")
-CAP_TBLOCKS = "Accuracy (or bits/byte) after zeroing the entries between 2 or 4 Tucker blocks of one core, vs random blocks of the same sizes."
-CAP_TSEEDS = "Three MNIST seeds: distance between per-level Tucker spectra, and overlap of leaf-template subspaces vs a random baseline."
-CAP_DEAD = "Directions of the first-level cores that no input can reach (leaf states span only part of the bond), and the norm they carry."
+
+def APP_A(d):
+    return _refs("<p><b>Gauge and balance.</b> " + V1.S0(d)[len("<p><b>Three views of one network.</b> "):] + V1.S1(d) + V1.S2(d) + V1.S6(d))
+
+
+def APP_B(d):
+    leg = """<p><b>Input-leg and readout directions.</b> The Tucker singular vectors of the core's input leg give every byte a score.
+One trained direction separates vowels from spaces, newlines and capitals (class η² 0.60), above what a random direction in the same
+embedding gives (95th percentile 0.38); at the minimum-norm gauge the best direction reaches 0.74 (random 0.47). The embedding as a
+whole is organised by byte class — even random directions in it score a median η² of 0.15 — so individual input-leg vectors are only
+modestly special. The readout's top direction separates lowercase letters from UTF-8 continuation bytes.</p>"""
+    return _refs(V1.S4(d) + V1.S4B(d)) + leg
+
+
+def APP_C(d):
+    return """<p><b>Trees: balance and reachability.</b> Every tree ends far from balance (trained/min-norm norm² 14.5–29.7×, against
+1.7–4.6× at initialisation), the leaf bond is the most unbalanced, and Adam breaks the conserved charge on every bond. In text trees, the
+cores nearest the most recent bytes carry the most norm. Image leaf states span only 18 of their 32 channels, so about a quarter of the
+first-level core's squared norm acts on inputs the data can never produce; the balanced gauge strips that part away.</p>
+<p><b>Classes and pairs.</b> The image root is not block-diagonal by class. In the log-loss tree, class subspaces of the root overlap above
+chance (0.31 against 0.125); in the squared-loss and Fashion trees they overlap at or below chance. Class separation of node states rises
+with height in every model. In the text tree, height-1 (byte-pair) nodes encode their pair largely additively (49–86% of the variance of
+their top components is first byte + second byte, mostly the second), and their top components do not track the data's bigram PMI
+(|r| ≤ 0.10).</p>"""
+
+
+def CHANGES(d):
+    return """<ul>
+<li><b>Reorganised</b> around what the networks compute; the balance analysis moved to Appendix A.</li>
+<li><b>Retracted:</b> the “two-block structure” of the MNIST log-loss tree. The blocks were the top and bottom halves of each core's
+Tucker spectrum; the random-block control mixed strong and weak directions, which made the split look special (§4).</li>
+<li><b>Weakened:</b> “several input-leg singular vectors sort bytes into classes” — one direction clearly beats a random-direction
+null; the class structure belongs to the embedding as a whole (Appendix B). “Byte-pair nodes align with bigram statistics” — their
+components do not track PMI (Appendix C).</li>
+<li><b>New:</b> feature pictures by height (§1), probes of the chain's memory (§2), the order in which features emerge (§3), truncation
+by Tucker rank in both gauges (§4).</li>
+</ul>"""
+
+
+def LIMITS(d):
+    return """<ul>
+<li><b>Small models, one architecture family.</b> Chains up to χ = 256, trees at χ = 32.</li>
+<li><b>Probes decode; they do not show use.</b> A linear probe finding information in the state does not mean the model uses it, and a
+probe failing does not mean it is absent (nonlinear codes). Deleting directions in a recurrence compounds; we report fluctuation-only
+deletions against random-direction nulls.</li>
+<li><b>Curated examples.</b> Feature pictures show the leading Tucker directions at fixed node positions; other nodes and directions are
+in the explorer. Class purity summarises them without hand-picking.</li>
+<li><b>Observational behaviour.</b> The memory-survival split by boundary type conditions on what followed in real text.</li>
+<li><b>Seeds.</b> Three seeds for the χ=128 chain and the MNIST tree; the emergence runs are one seed each.</li>
+</ul>"""
+
+
+# ------------------------------------------------------------------ captions kept from v1 (appendix figures)
+for _k in dir(V1):
+    if _k.startswith("CAP_") and _k not in globals():
+        globals()[_k] = getattr(V1, _k)
+CAP_LEG = ("Score of every byte on one input-leg Tucker direction (centred). Colours mark byte classes; the dashed level is the 95th "
+           "percentile of class η² for random directions in the same embedding.")

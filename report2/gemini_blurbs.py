@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SECTIONS = ["s1", "s2", "s3", "s4", "s4b", "s5", "s6"]
+SECTIONS = ["s1", "s2", "s3", "s4", "app"]
 
 
 def page_text():
@@ -24,15 +24,16 @@ def page_text():
     return re.sub(r"\n\s*\n+", "\n", txt).strip()
 
 
-PROMPT = """Below is the full text of an interactive research report (figures omitted) about the internal structure of trained tensor
-networks. Section headings start with § (§0 … §8). Write, in your own voice, for a reader who knows machine learning and some
-tensor-network theory:
-- "summary": the summary shown at the very top of the report: 4-6 bullet points, under 180 words in total, concrete, with the key
-  numbers, including the main caveat.
-- one blurb for each section, keys "s1" (§1), "s2" (§2), "s6" (§3), "s5" (§4), "s4" (§5), "s4b" (§6), "s3" (§7): 1-3 sentences (under 60 words) saying what the reader should
-  take away from that section and, where relevant, what to look at in its interactive figures.
-Only state things the report supports. Output a single JSON object with exactly those keys whose values are HTML strings using only
-<ul>, <li>, <p>, <b>, <i>. No preamble, no code fences.
+PROMPT = """Below is the full text of an interactive research report (figures omitted; their captions and "Look for" lines are
+included) about what the parts of trained tensor networks compute. The reader is a tensor-network learning theorist who will skim
+first and then dig into a few figures. Write, in your own voice:
+- "summary": the summary shown at the very top of the report: 4-5 numbered points (use <ol><li>), under 170 words in total, concrete,
+  with the key numbers, including the main caveat. Lead with what the reader will find most surprising.
+- one blurb for each main section, keys "s1" (§1), "s2" (§2), "s3" (§3), "s4" (§4): 1-3 sentences (under 60 words) saying what the
+  reader should take away and what to look at in the section's main figure.
+- "app": 1-2 sentences telling the reader what is in the appendix and when it is worth opening.
+Only state things the report supports; do not add interpretations it does not make. Output a single JSON object with exactly those
+keys whose values are HTML strings using only <ol>, <ul>, <li>, <p>, <b>, <i>. No preamble, no code fences.
 
 === REPORT TEXT ===
 """
@@ -53,7 +54,7 @@ def main():
     d = json.loads(m.group(0))
     os.makedirs(os.path.join(ROOT, "report2", "gemini"), exist_ok=True)
     for k in ["summary"] + SECTIONS:
-        v = re.sub(r"<(?!/?(ul|li|p|b|i)\b)[^>]*>", "", d.get(k, ""))  # keep only the allowed tags
+        v = re.sub(r"<(?!/?(ol|ul|li|p|b|i)\b)[^>]*>", "", d.get(k, ""))  # keep only the allowed tags
         open(os.path.join(ROOT, "report2", "gemini", f"{k}.html"), "w").write(v)
         print(f"--- {k}\n{v}\n")
     print(f"[{len(txt)} chars of report text sent]")

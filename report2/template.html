@@ -1,7 +1,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inside Trained Tensor Networks</title>
-<meta name="description" content="Structure of trained tensor-network language models: Tucker spectra, gauges, interpretable directions, transfer-matrix eigenvalues and behaviour, with live in-page probes.">
+<meta name="description" content="What trained tensor networks compute: a part hierarchy in image trees, a short memory in a byte-level chain language model, the order in which it is learned, and when Tucker singular values can be trusted.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -176,34 +176,323 @@ canvas.plot { width: 100%; display: block; }
 details.more { margin-top: 1.25rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); padding: 0.3rem 1rem 1rem; }
 details.more > summary { cursor: pointer; font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; padding: 0.55rem 0; color: var(--accent); }
 details.more .bench { background: var(--bg); }
+/* ---- v2: figures organised by claim */
+.deck { font-family: var(--font-body); font-size: var(--step-1); color: var(--ink-2); line-height: 1.45; max-width: 60ch; }
+.intro { margin-top: 1.4rem; }
+.intro ol.findings { margin: 0.9rem 0; padding-left: 1.4rem; display: grid; gap: 0.55rem; }
+.intro ol.findings li::marker { font-family: var(--font-mono); font-size: 0.85em; color: var(--accent); font-weight: 500; }
+.intro p.gauge-key { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-2); border-top: 1px solid var(--rule); padding-top: 0.7rem; margin-top: 1rem; line-height: 1.55; }
+.intro p.gauge-key .pill { margin: 0 0.1rem; }
+.gem-top { margin-top: 1.6rem; }
+figure.fig { margin: 1.4rem 0 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem 1rem 0.85rem; min-width: 0; }
+figure.fig.wide { width: min(1440px, calc(100vw - 32px)); position: relative; left: 50%; transform: translateX(-50%); }
+@media (min-width: 1192px) { figure.fig.wide { width: min(1440px, calc(100vw - 48px)); } }
+.fig-t { font-family: var(--font-display); font-size: var(--step-1); font-weight: 650; margin: 0; line-height: 1.2; display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; align-items: baseline; }
+.fig-t .fid { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--ink-3); letter-spacing: 0.06em; text-transform: uppercase; }
+.look { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-2); margin: 0.35rem 0 0.8rem; max-width: 100ch; line-height: 1.5; }
+.look p { margin: 0; }
+.look .lf { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 0.35rem; }
+figure.fig .cap { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-3); margin-top: 0.7rem; max-width: 110ch; line-height: 1.5; }
+figure.fig .cap p { margin: 0.3rem 0; }
+details.explore { margin-top: 0.7rem; border-top: 1px dashed var(--rule); padding-top: 0.35rem; }
+details.explore > summary { cursor: pointer; font-family: var(--font-ui); font-size: 12px; color: var(--ink-3); list-style: none; display: inline-flex; gap: 0.35rem; align-items: center; padding: 0.15rem 0; }
+details.explore > summary::-webkit-details-marker { display: none; }
+details.explore > summary::before { content: "+"; font-family: var(--font-mono); display: inline-block; width: 1em; text-align: center; color: var(--accent); }
+details.explore[open] > summary::before { content: "−"; }
+details.explore > summary:hover { color: var(--accent); }
+details.explore .controls { margin: 0.5rem 0 0.3rem; }
+details.explore .bench { background: var(--bg); }
+.akey { margin: 0.4rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.2rem; font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); }
+.akey li { display: flex; gap: 0.45rem; align-items: baseline; }
+.akey .n { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 10px; font-weight: 600; display: inline-grid; place-items: center; font-family: var(--font-mono); transform: translateY(2px); }
+svg text.ann { fill: var(--ink); font-size: 12px; font-family: var(--font-ui); paint-order: stroke; stroke: var(--surface); stroke-width: 3.5px; stroke-linejoin: round; }
+svg text.ann.sub { fill: var(--ink-2); font-size: 11px; }
+svg text.dlab { font-size: 11.5px; font-family: var(--font-ui); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; font-weight: 600; }
+
+/* ladder */
+.ladder { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) 8.5rem; column-gap: 14px; align-items: center; }
+.ladder .hd { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding-bottom: 0.35rem; border-bottom: 1px solid var(--rule); align-self: end; }
+.ladder .hd.mid { display: grid; grid-template-columns: 1fr 13px 1fr; }
+.ladder .hd.mid span:first-child { text-align: right; }
+.ladder .lab, .ladder .crops, .ladder .pur { padding: 5px 0; }
+.ladder .grp { border-top: 1px solid var(--rule); }
+.ladder .hd + .lab, .ladder .hd + .hd + .lab { border-top: 0; }
+.ladder .lab { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 8px; align-items: center; min-width: 0; }
+.ladder .lab .ico { grid-row: span 2; }
+.ladder .lab .h { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+.ladder .lab .h b { color: var(--ink); font-weight: 600; }
+.ladder .lab .a { font-family: var(--font-display); font-size: 14px; font-weight: 500; color: var(--ink); line-height: 1.2; }
+.ladder .lab .a.none { font-family: var(--font-ui); font-size: 11.5px; color: var(--ink-3); font-weight: 400; }
+.ladder .crops { display: grid; grid-template-columns: 1fr 13px 1fr; align-items: start; min-width: 0; }
+.ladder .half { display: flex; flex-wrap: nowrap; gap: 3px; min-width: 0; }
+.ladder .half.top { justify-content: flex-end; }
+.ladder .div { width: 1px; background: var(--ink-3); opacity: 0.6; justify-self: center; align-self: stretch; }
+.ladder figure { margin: 0; display: grid; justify-items: center; gap: 1px; }
+.ladder figure canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 2px; background: #000; }
+.ladder figure figcaption { font-family: var(--font-mono); font-size: 9.5px; line-height: 1; color: var(--ink-3); }
+.ladder figure.mean figcaption { font-family: var(--font-ui); font-size: 10px; }
+.ladder .pur { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); padding-left: 6px; border-left: 1px solid var(--rule); }
+.ladder .pur .bar { position: relative; height: 10px; background: var(--sunk); border-radius: 3px; }
+.ladder .pur .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; }
+.ladder .pur .bar u { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1.5px dashed var(--ink-3); }
+.ladder .pur b { color: var(--ink); font-weight: 500; }
+.ladder .foot { grid-column: 3; font-family: var(--font-ui); font-size: 10.5px; color: var(--ink-3); padding: 4px 0 0 6px; line-height: 1.3; }
+.ladder-note { font-family: var(--font-ui); font-size: 12px; color: var(--hot); margin: 0 0 0.5rem; }
+.purmini { display: none; }
+@media (max-width: 760px) {
+  .ladder { grid-template-columns: minmax(0, 1fr); }
+  .ladder .hd, .ladder .pur, .ladder .foot { display: none; }
+  .ladder .lab { padding-top: 10px; }
+  .ladder .crops { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 2px; }
+  .ladder .half.top { justify-content: flex-start; }
+  .ladder .half::before { content: attr(data-l); font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); writing-mode: vertical-rl; transform: rotate(180deg); margin-right: 2px; }
+  .ladder .div { display: none; }
+  .purmini { display: block; margin-top: 0.8rem; }
+}
+
+/* spans */
+.spans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; }
+.spcol { border: 1px solid var(--rule); border-radius: 8px; padding: 0.6rem 0.75rem; background: var(--bg); min-width: 0; }
+.spcol .t { font-family: var(--font-display); font-size: 16px; font-weight: 650; color: var(--ink); display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; align-items: baseline; }
+.spcol .sub { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); margin: 0.1rem 0 0.35rem; }
+.spcol .enr { font-family: var(--font-ui); font-size: 12.5px; color: var(--ink-2); margin-bottom: 0.4rem; }
+.spcol .enr b { color: var(--hot); font-weight: 600; }
+.spcol ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; font-family: var(--font-mono); font-size: 12.5px; }
+.spcol li { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.spcol li i { font-style: normal; color: var(--ink-3); opacity: 0.75; }
+.spcol li span { color: var(--ink); background: var(--sunk); border-radius: 2px; }
+.spcol li b { color: var(--hot); background: var(--hot-wash); font-weight: 600; border-radius: 2px; }
+
+/* direction cards v2 */
+.dcards3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.dcards3 .dcard { cursor: pointer; gap: 0.35rem; font-size: 12px; }
+.dcard .t2 { font-family: var(--font-display); font-size: 15px; font-weight: 650; color: var(--ink); line-height: 1.25; }
+.dcard .rk { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em; display: flex; justify-content: space-between; gap: 0.5rem; }
+.dcard .ctx2 { font-family: var(--font-mono); font-size: 11.5px; white-space: pre; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); line-height: 1.5; }
+.dcard .ctx2 b { color: var(--hot); background: var(--hot-wash); font-weight: 600; border-radius: 2px; }
+.dcard .ctx2 em { font-style: normal; color: var(--accent); font-weight: 600; }
+.dcard .ctx2 i { font-style: normal; color: var(--ink-3); }
+.delbar svg { display: block; width: 100%; }
+.dcard .sel-hint { font-family: var(--font-ui); font-size: 11px; color: var(--ink-3); }
+.dcard[aria-pressed="true"] .sel-hint { color: var(--accent); font-weight: 600; }
+.feats { margin-top: 1rem; }
+.feats table { font-size: 12.5px; }
+.feats tr.dim td { color: var(--ink-3); }
+.feats tr.head td { font-weight: 600; color: var(--ink); background: var(--accent-wash); }
+.feats td .up { color: var(--accent); font-weight: 600; }
+.liveb { margin-top: 1rem; border-top: 1px solid var(--rule); padding-top: 0.8rem; }
+.liveb .ph2 { font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; color: var(--ink); display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; margin-bottom: 0.4rem; }
+.mini2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.mini2 .ph { font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; color: var(--ink); margin-bottom: 0.2rem; }
+details.app { margin-top: 1rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); padding: 0.2rem 1rem 1rem; }
+details.app > summary { cursor: pointer; font-family: var(--font-display); font-size: var(--step-1); font-weight: 650; padding: 0.6rem 0; color: var(--ink); }
+details.app > summary span { font-family: var(--font-ui); font-size: var(--step--1); font-weight: 400; color: var(--ink-3); margin-left: 0.5rem; }
+details.app .bench { background: var(--bg); }
+details.app > .col { margin-bottom: 0.5rem; }
+.nullnote { font-family: var(--font-ui); font-size: 12px; color: var(--ink-3); }
+@media (max-width: 560px) { figure.fig { padding: 0.75rem 0.7rem 0.7rem; } .bench { padding: 0.75rem; } h1 { font-size: 2rem; } }
+.emstack { display: grid; gap: 2px; }
+.emp .ph3 { font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; color: var(--ink); margin: 0.2rem 0 -0.1rem; }
+.emp .ph3 span { font-weight: 400; color: var(--ink-3); }
 </style>
 
 <div class="wrap">
 <header class="top">
   <div class="txt">
-    <div class="eyebrow">Tree tensor networks · structure report</div>
-    <h1>Inside Trained Tensor Networks</h1>
-    <div class="lede">__INTRO__</div>
+    <div class="eyebrow">Tensor networks · structure report, second version</div>
+    <h1>Inside trained tensor networks</h1>
+    <div class="deck">What the parts of trained tree and chain tensor networks compute, read off real data: a part hierarchy in image trees, a short memory in a language chain, the order in which it is learned, and when singular values can be trusted.</div>
     <div class="byline">__RUNINFO__</div>
   </div>
 </header>
+
+<aside class="gem gem-top"><div class="gem-h">Summary written independently by Gemini 3.1 Pro</div>__GEMINI_SUMMARY__</aside>
+
+<div class="col intro">__INTRO__</div>
 <nav class="toc" aria-label="Sections">
-  <a href="#s0">§0 How to read</a><a href="#s1">§1 Norm</a><a href="#s2">§2 Charge and spectra</a><a href="#s3">§3 Adam vs SGD</a>
-  <a href="#s4">§4 Trees and images</a><a href="#s5">§5 Bytes as operators</a><a href="#s6">§6 Behaviour</a><a href="#s7">§7 Singular vectors</a><a href="#s8">Limitations</a>
+  <a href="#s1">§1 A part hierarchy</a><a href="#s2">§2 A short memory</a><a href="#s3">§3 Remember, then forget</a><a href="#s4">§4 Singular values</a><a href="#app">Appendix</a>
 </nav>
 
-<aside class="gem"><div class="gem-h">Independent summary by Gemini 3.1 Pro</div>__GEMINI_SUMMARY__</aside>
-
-<h2 id="s0"><span class="sec">§0</span>How to read this page</h2>
-<div class="col">__S0__</div>
-<div class="nums" style="margin-top:0.8rem">
-  <span><span class="pill tr">trained gauge</span> parameters as training left them</span>
-  <span><span class="pill mn">min-norm gauge</span> the least-norm point of the same gauge orbit (same function)</span>
-  <span><span class="pill gf">gauge-free</span> eigenvalues of transfer matrices and anything measured through the outputs</span>
-</div>
-
-<h2 id="s1"><span class="sec">§1</span>Where the norm goes</h2>
+<!-- ============================================================ §1 -->
+<h2 id="s1"><span class="sec">§1</span>Image-tree nodes form a part hierarchy</h2>
 <div class="col">__S1__</div>
+<figure class="fig wide" id="fig-ladder">
+  <h3 class="fig-t">Going up the tree, nodes respond to strokes, then digit parts, then half-digits <span id="ld-pill"></span></h3>
+  <div class="look">__LOOK_LADDER__</div>
+  <div class="ladder-note" id="ld-note" hidden></div>
+  <div id="ld-host"></div>
+  <div class="purmini" id="ld-purmini"></div>
+  <details class="explore"><summary>Explore: dataset, position, gauge, all four directions</summary>
+    <div class="controls">
+      <span><span class="lbl">Model</span><span class="seg" id="ld-run"></span></span>
+      <span><span class="lbl">Patch</span><span class="seg" id="ld-pos"></span></span>
+      <span><span class="lbl">Gauge</span><span class="seg" id="ld-g"></span></span>
+      <span><span class="lbl">Directions</span><span class="seg" id="ld-n"></span></span>
+    </div>
+  </details>
+  <figcaption class="cap">__CAP_LADDER__</figcaption>
+</figure>
+<div class="col">__S1B__</div>
+<figure class="fig" id="fig-spans">
+  <h3 class="fig-t">Text-tree nodes detect suffixes <span class="pill mn">min-norm gauge</span></h3>
+  <div class="look">__LOOK_SPANS__</div>
+  <div class="spans" id="sp2-host"></div>
+  <details class="explore"><summary>Explore: other nodes, directions, the trained gauge</summary>
+    <div class="controls">
+      <span><span class="lbl">Gauge</span><span class="seg" id="sp2-g"></span></span>
+      <span><span class="lbl">Node</span><span class="seg" id="sp2-node"></span></span>
+      <span><span class="lbl">Direction</span><span class="seg" id="sp2-dir"></span></span>
+      <span><span class="lbl">Side</span><span class="seg" id="sp2-side"></span></span>
+    </div>
+    <div class="spans" id="sp2-x"></div>
+  </details>
+  <figcaption class="cap">__CAP_SPANS__</figcaption>
+</figure>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S1__</aside>
+
+<!-- ============================================================ §2 -->
+<h2 id="s2"><span class="sec">§2</span>The language chain is a short memory that training taught to forget</h2>
+<div class="col">__S2__</div>
+<figure class="fig" id="fig-lag">
+  <h3 class="fig-t">The trained chain keeps a few bytes decodable; the untrained one keeps the whole window</h3>
+  <div class="look">__LOOK_LAG__</div>
+  <div class="legend" id="lag-leg"></div>
+  <div id="lag-plot"></div>
+  <details class="explore"><summary>Explore: accuracy instead of bits, min-norm check</summary>
+    <div class="controls">
+      <span><span class="lbl">Show</span><span class="seg" id="lag-m"></span></span>
+      <span><span class="lbl">Min-norm states</span><span class="seg" id="lag-mn"></span></span>
+    </div>
+  </details>
+  <figcaption class="cap">__CAP_LAG__</figcaption>
+</figure>
+<div class="feats">
+  <div class="scroll"><table id="feats-tab"></table></div>
+  <div class="nullnote">__FEATS_NOTE__</div>
+</div>
+<div class="col">__S2B__</div>
+<figure class="fig" id="fig-reset">
+  <h3 class="fig-t">After a space or a newline, an earlier change moves the predictions half as much; after a letter, almost as much <span class="pill gf">gauge-free</span></h3>
+  <div class="look">__LOOK_RESET__</div>
+  <div class="legend" id="rs-leg"></div>
+  <div id="rs-plot"></div>
+  <details class="explore"><summary>Explore: χ=128, all boundary types, one example pair</summary>
+    <div class="controls">
+      <span><span class="lbl">Model</span><span class="seg" id="rs-run"></span></span>
+      <span><span class="lbl">Boundaries</span><span class="seg" id="rs-cat"></span></span>
+      <span><span class="lbl">Measure</span><span class="seg" id="rs-met"></span></span>
+    </div>
+    <div class="bench">
+  <div class="controls"><span><span class="lbl">Example pair</span><select id="ex-pick"></select></span></div>
+  <div class="ph">One perturbed window, step by step (χ=64) <span class="pill gf">gauge-free</span></div>
+  <div class="exv" id="ex-strings"></div>
+  <div class="two"><div class="panel" id="ex-plot"></div><div class="panel scroll"><table id="ex-tab"></table></div></div>
+</div>
+  </details>
+  <figcaption class="cap">__CAP_RESET__</figcaption>
+</figure>
+<div class="col">__S2C__</div>
+<figure class="fig wide" id="fig-cards">
+  <h3 class="fig-t">Three readable directions of the state: word start, consonant onset, sentence boundary <span class="pill tr">trained gauge</span></h3>
+  <div class="look">__LOOK_CARDS__</div>
+  <div class="dcards3" id="cd-host"></div>
+  <div class="liveb" id="live2">
+    <div class="ph2">Live: your text, coloured by the selected direction <span id="lv2-name" style="font-weight:400;color:var(--ink-2)"></span></div>
+    <textarea class="live-in" id="lv2-text" spellcheck="false" aria-label="Text to feed the chain">Once upon a time, there was a little girl named Lily. She said, "Can I play?"</textarea>
+    <div class="live-out" id="lv2-out" aria-live="polite" style="margin-top:0.5rem"></div>
+    <div class="nums" id="lv2-scale" style="margin-top:0.4rem"></div>
+    <div class="verified" id="lv2-note"></div>
+    <div class="cap" style="font-family:var(--font-ui);font-size:var(--step--1);color:var(--ink-3)">__CAP_LIVE__</div>
+  </div>
+  <details class="explore"><summary>Explore: all eight curated directions, the v1 Tucker direction cards and the deletion controls</summary>
+    <div class="ph" style="font-family:var(--font-ui);font-size:var(--step--1);font-weight:600;margin:0.6rem 0 0.4rem">Five more curated directions (click one to colour the live text)</div>
+    <div class="dcards3" id="cd-more"></div>
+    <div class="bench" id="dc-ctrl-bench"><div class="controls"><span><span class="lbl">Gauge</span><span class="seg" id="dc-cgauge"></span></span></div><div id="dc-ctrl-host"></div></div>
+    <div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Gauge</span><span class="seg" id="dc-gauge"></span></span>
+    <span><span class="lbl">Mode</span><span class="seg" id="dc-mode"></span></span>
+  </div>
+  <div class="ph">Tucker direction cards (first version): state projections onto the top Tucker vectors of A <span id="dc-pill"></span></div>
+  <div class="dcards" id="dc-grid"></div>
+  <div class="cap">First-version cards: the top in-state and out-state Tucker directions of the core A, with real contexts, the next bytes they raise and lower, and the cost of deleting them (whole direction or its fluctuations only, z against 20 random directions). Beyond the top two, these directions matter no more than random ones.</div>
+</div>
+  </details>
+  <figcaption class="cap">__CAP_CARDS__</figcaption>
+</figure>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S2__</aside>
+
+<!-- ============================================================ §3 -->
+<h2 id="s3"><span class="sec">§3</span>How it is learned: remember first, forget at boundaries later</h2>
+<div class="col">__S3__</div>
+<figure class="fig" id="fig-emerge">
+  <h3 class="fig-t">Memory comes first and overshoots; the reset at spaces comes much later</h3>
+  <div class="look">__LOOK_EMERGE__</div>
+  <div class="controls" style="margin-bottom:0.3rem"><span><span class="lbl">Run</span><span class="seg" id="em2-run"></span></span></div>
+  <div class="emstack">
+    <div class="emp"><div class="ph3" id="em2-ta"></div><div id="em2-a"></div></div>
+    <div class="emp"><div class="ph3" id="em2-tb"></div><div id="em2-b"></div></div>
+    <div class="emp"><div class="ph3" id="em2-tc"></div><div id="em2-c"></div></div>
+    <div class="emp" id="em2-dwrap" hidden><div class="ph3" id="em2-td"></div><div id="em2-d"></div></div>
+  </div>
+  <div class="nullnote" id="em2-note"></div>
+  <details class="explore"><summary>Explore: word-position probe</summary>
+    <div class="controls"><span><span class="lbl">Word-position panel</span><span class="seg" id="em2-extra"></span></span></div>
+  </details>
+  <figcaption class="cap">__CAP_EMERGE__</figcaption>
+</figure>
+<figure class="fig" id="fig-matched">
+  <h3 class="fig-t">At the same loss, the Adam runs already reset at spaces; the SGD runs barely do</h3>
+  <div class="look">__LOOK_MATCHED__</div>
+  <div class="legend" id="mt-leg"></div>
+  <div id="mt-plot"></div>
+  <figcaption class="cap">__CAP_MATCHED__</figcaption>
+</figure>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S3__</aside>
+
+<!-- ============================================================ §4 -->
+<h2 id="s4"><span class="sec">§4</span>What singular values do and don't tell you</h2>
+<div class="col">__S4__</div>
+<figure class="fig" id="fig-trunc">
+  <h3 class="fig-t">Truncating to half the Tucker rank works in the balanced gauge, not in the trained one <span class="pill mn">min-norm</span><span class="pill tr">trained</span></h3>
+  <div class="look">__LOOK_TRUNC__</div>
+  <div class="legend" id="tc-leg"></div>
+  <div id="tc-plot"></div>
+  <details class="explore"><summary>Explore: one-core truncation in the trained gauge; the chain's flat Tucker spectra</summary>
+    <div class="controls"><span><span class="lbl">One-core lines in</span><span class="seg" id="tc-g"></span></span></div>
+    <div class="bench">
+  <div class="controls">
+    <span><span class="lbl">Model</span><span class="seg" id="sp-model"></span></span>
+    <span><span class="lbl">Mode</span><span class="seg" id="sp-mode"></span></span>
+    <span><span class="lbl">Scale</span><span class="seg" id="sp-scale"></span></span>
+  </div>
+  <div class="ph">Singular values of one unfolding <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
+  <div class="legend" id="sp-leg"></div>
+  <div id="sp-plot"></div>
+  <div class="scroll"><table id="sp-eff"></table></div>
+  <div class="cap">__CAP_SPECTRA__</div>
+</div>
+  </details>
+  <figcaption class="cap">__CAP_TRUNC__</figcaption>
+</figure>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S4__</aside>
+
+<!-- ============================================================ appendix -->
+<h2 id="app"><span class="sec">App.</span>Appendix</h2>
+<div class="col">__APP_INTRO__</div>
+
+<details class="app" id="app-a"><summary>A. Gauge and balance<span>norms, conserved charges, Adam vs SGD over training</span></summary>
+<div class="col">__APP_GF__</div>
+<figure class="fig" id="fig-stages">
+  <h3 class="fig-t">Under SGD, output modes switch on one after another, and the drift of the conserved charge is exactly the η² term</h3>
+  <div class="look">__LOOK_STAGES__</div>
+  <div class="mini2">
+    <div class="panel"><div class="ph">(a) Hankel singular values, SGD from small balanced init <span class="pill gf">gauge-free</span></div><div id="st-hk"></div></div>
+    <div class="panel"><div class="ph">(b) Drift of the conserved charge, state bond <span class="pill tr">trained-gauge trajectory</span></div><div class="legend" id="st-cleg"></div><div id="st-ch"></div></div>
+  </div>
+  <figcaption class="cap">__CAP_STAGES__</figcaption>
+</figure>
+<div class="col">__APP_A__</div>
 <div class="bench">
   <div class="two">
     <div class="panel">
@@ -219,11 +508,8 @@ details.more .bench { background: var(--bg); }
   </div>
   <div class="cap">__CAP_NORMS__</div>
 </div>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S1__</aside>
-
-<h2 id="s2"><span class="sec">§2</span>Conserved charge and Tucker spectra</h2>
-<div class="col">__S2__</div>
 <div class="bench" id="charge">
+  <div class="controls"><span><span class="lbl">Model</span><span class="seg" id="im-model"></span></span></div>
   <div class="ph">Imbalance charge D: step 0 (copy init) vs trained <span class="pill tr">trained</span><span class="pill s0">step 0</span><span class="pill mn">min-norm (D = 0)</span></div>
   <div class="legend" id="im-leg"></div>
   <div class="two">
@@ -234,34 +520,12 @@ details.more .bench { background: var(--bg); }
   <div class="nums" id="im-extra"></div>
   <div class="cap">__CAP_IMBAL__</div>
 </div>
-<div class="bench">
-  <div class="controls">
-    <span><span class="lbl">Model</span><span class="seg" id="sp-model"></span></span>
-    <span><span class="lbl">Mode</span><span class="seg" id="sp-mode"></span></span>
-    <span><span class="lbl">Scale</span><span class="seg" id="sp-scale"></span></span>
-  </div>
-  <div class="ph">Singular values of one unfolding <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
-  <div class="legend" id="sp-leg"></div>
-  <div id="sp-plot"></div>
-  <div class="scroll"><table id="sp-eff"></table></div>
-  <div class="cap">__CAP_SPECTRA__</div>
-</div>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S2__</aside>
-
-<h2 id="s3"><span class="sec">§3</span>How the structure forms: Adam vs SGD</h2>
-<div class="col">__S6__</div>
 <template id="cap-emratio">__CAP_EMRATIO__</template><template id="cap-emcharge">__CAP_EMCHARGE__</template><template id="cap-emstaged">__CAP_EMSTAGED__</template><template id="cap-emtucker">__CAP_EMTUCKER__</template>
 <div id="sec-emergence"></div>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S6__</aside>
+</details>
 
-<h2 id="s4"><span class="sec">§4</span>Trees and images</h2>
-<div class="col">__S5__</div>
-<template id="cap-tree">__CAP_TREE__</template><template id="cap-tpairs">__CAP_TPAIRS__</template><template id="cap-img">__CAP_IMG__</template><template id="cap-classes">__CAP_CLASSES__</template><template id="cap-tblocks">__CAP_TBLOCKS__</template><template id="cap-tseeds">__CAP_TSEEDS__</template><template id="cap-dead">__CAP_DEAD__</template>
-<div id="sec-trees"></div>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S5__</aside>
-
-<h2 id="s5"><span class="sec">§5</span>Bytes as operators, and blocks</h2>
-<div class="col">__S4__</div>
+<details class="app" id="app-b"><summary>B. More on the chain<span>byte operators, behaviour, families, Hankel, atlas, directions, seeds</span></summary>
+<div class="col">__APP_B__</div>
 <div class="bench">
   <div class="controls">
     <span><span class="lbl">Byte</span><select id="eg-byte"></select></span>
@@ -283,6 +547,11 @@ details.more .bench { background: var(--bg); }
   <div class="cap">__CAP_STEPFACTOR__</div>
 </div>
 <div class="bench">
+  <div class="ph">Repeating one byte: where the state goes <span class="pill gf">gauge-free</span></div>
+  <div class="tabwrap"><table id="fp-tab"></table></div>
+  <div class="cap">__CAP_FIXED__</div>
+</div>
+<div class="bench">
   <div class="controls">
     <span><span class="lbl">Gauge</span><span class="seg" id="bk-gauge"></span></span>
     <span><span class="lbl">Basis</span><span class="seg" id="bk-basis"></span></span>
@@ -293,55 +562,6 @@ details.more .bench { background: var(--bg); }
     <div class="panel"><div class="scroll"><table id="bk-tab"></table></div></div>
   </div>
   <div class="cap">__CAP_BLOCKS__</div>
-</div>
-<div class="bench">
-  <div class="controls">
-    <span><span class="lbl">Byte</span><span class="seg" id="sd-byte"></span></span>
-    <span><span class="lbl">Subspace size k</span><span class="seg" id="sd-k"></span></span>
-  </div>
-  <div class="two">
-    <div class="panel"><div class="ph">Three seeds (χ=128): eigenvalues of M<sub>x</sub> ÷ ρ <span class="pill gf">gauge-free</span></div><div class="legend" id="sd-leg"></div><div id="sd-cloud" style="max-width:420px"></div></div>
-    <div class="panel"><div class="ph">Principal cosines between input-leg byte-score subspaces <span class="pill mn">min-norm</span></div><div class="legend" id="sd-leg2"></div><div id="sd-cos"></div></div>
-  </div>
-  <div class="scroll"><table id="sd-tab"></table></div>
-  <div class="cap">__CAP_SEEDS__</div>
-</div>
-<details class="more" id="more4"><summary>More: repeated-byte fixed points, block heatmaps</summary>
-<div class="bench">
-  <div class="ph">Repeating one byte: where the state goes <span class="pill gf">gauge-free</span></div>
-  <div class="tabwrap"><table id="fp-tab"></table></div>
-  <div class="cap">__CAP_FIXED__</div>
-</div>
-<div class="bench">
-  <div class="controls">
-    <span><span class="lbl">Gauge</span><span class="seg" id="bh-gauge"></span></span>
-    <span><span class="lbl">Basis</span><span class="seg" id="bh-basis"></span></span>
-    <span><span class="lbl">Slice</span><span class="seg" id="bh-slice"></span></span>
-  </div>
-  <div class="ph">|core| summed over the input leg, rows/cols reordered by the K=4 clustering (lines: K=4 blocks) <span id="bh-pill"></span></div>
-  <div class="scroll"><div id="bk-heat" class="heat"></div></div>
-  <div class="cap">__CAP_BLOCKHEAT__</div>
-</div>
-</details>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S4__</aside>
-
-<h2 id="s6"><span class="sec">§6</span>Behaviour through the outputs</h2>
-<div class="col">__S4B__</div>
-<div class="bench">
-  <div class="controls">
-    <span><span class="lbl">Model</span><span class="seg" id="mm-run"></span></span>
-    <span><span class="lbl">Measure</span><span class="seg" id="mm-metric"></span></span>
-  </div>
-  <div class="ph">Memory of a one-letter change, by the strongest boundary crossed since <span class="pill gf">gauge-free</span></div>
-  <div class="legend" id="mm-leg"></div>
-  <div id="mm-plot"></div>
-  <div class="cap">__CAP_MEMORY__</div>
-</div>
-<div class="bench">
-  <div class="controls"><span><span class="lbl">Example pair</span><select id="ex-pick"></select></span></div>
-  <div class="ph">One perturbed window, step by step (χ=64) <span class="pill gf">gauge-free</span></div>
-  <div class="exv" id="ex-strings"></div>
-  <div class="two"><div class="panel" id="ex-plot"></div><div class="panel scroll"><table id="ex-tab"></table></div></div>
 </div>
 <div class="bench">
   <div class="controls"><span><span class="lbl">Matrix</span><span class="seg" id="fm-mat"></span></span></div>
@@ -395,7 +615,6 @@ details.more .bench { background: var(--bg); }
     <div class="scroll"><div id="pb-plot" style="min-width:460px"></div></div>
     <div class="cap">__CAP_PERBYTE__</div>
   </div>
-<details class="more" id="more4b"><summary>More: norm as confidence (Δs vs entropy)</summary>
   <div class="bench">
     <div class="controls"><span><span class="lbl">Gauge</span><span class="seg" id="ds-g"></span></span></div>
     <div class="ph">Log-norm increment Δs vs predicted entropy <span id="ds-pill"></span></div>
@@ -404,12 +623,6 @@ details.more .bench { background: var(--bg); }
     <div class="nums" id="ds-nums"></div>
     <div class="cap">__CAP_DS__</div>
   </div>
-</details>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S4B__</aside>
-
-<h2 id="s7"><span class="sec">§7</span>What the singular vectors look like</h2>
-<div class="col">__S3__</div>
-<div class="bench" id="dc-ctrl-bench"><div class="controls"><span><span class="lbl">Gauge</span><span class="seg" id="dc-cgauge"></span></span></div><div id="dc-ctrl-host"></div></div>
 <div class="bench">
   <div class="controls">
     <span><span class="lbl">Gauge</span><span class="seg" id="ls-gauge"></span></span>
@@ -418,6 +631,7 @@ details.more .bench { background: var(--bg); }
   <div class="ph">(a) Byte scores on one input-leg Tucker direction <span id="ls-pill"></span></div>
   <div class="legend" id="ls-leg"></div>
   <div class="scroll"><div id="ls-plot" style="min-width:620px"></div></div>
+  <div class="ph" style="margin-top:0.6rem;font-family:var(--font-ui);font-size:var(--step--1);font-weight:600">Class η² of each input-leg direction (dashed: 95th percentile for single random directions)</div><div id="ls-eta" style="max-width:560px"></div>
   <div class="nums" id="ls-nums"></div>
   <div class="cap">__CAP_LEG__</div>
 </div>
@@ -431,31 +645,34 @@ details.more .bench { background: var(--bg); }
   <div class="nums" id="bd-nums"></div>
   <div class="cap">__CAP_BDIRS__</div>
 </div>
+<p class="nullnote" style="margin-top:1rem">The v1 Tucker direction cards and the deletion controls are under “Explore” in the direction-card figure of §2.</p>
 <div class="bench">
   <div class="controls">
-    <span><span class="lbl">Gauge</span><span class="seg" id="dc-gauge"></span></span>
-    <span><span class="lbl">Mode</span><span class="seg" id="dc-mode"></span></span>
+    <span><span class="lbl">Byte</span><span class="seg" id="sd-byte"></span></span>
+    <span><span class="lbl">Subspace size k</span><span class="seg" id="sd-k"></span></span>
   </div>
-  <div class="ph">(c) Direction cards: state projections onto the top Tucker vectors of A <span id="dc-pill"></span></div>
-  <div class="dcards" id="dc-grid"></div>
-  <div class="cap">__CAP_CARDS__</div>
-</div>
-<div class="bench" id="live">
-  <div class="ph">(d) Live: your text, coloured by the state's projection on the selected direction <span id="lv-pill"></span></div>
-  <div class="controls">
-    <span><span class="lbl">Direction</span><select id="lv-dir"></select></span>
-    <span class="nums" id="lv-scale" style="margin:0"></span>
+  <div class="two">
+    <div class="panel"><div class="ph">Three seeds (χ=128): eigenvalues of M<sub>x</sub> ÷ ρ <span class="pill gf">gauge-free</span></div><div class="legend" id="sd-leg"></div><div id="sd-cloud" style="max-width:420px"></div></div>
+    <div class="panel"><div class="ph">Principal cosines between input-leg byte-score subspaces <span class="pill mn">min-norm</span></div><div class="legend" id="sd-leg2"></div><div id="sd-cos"></div></div>
   </div>
-  <textarea class="live-in" id="lv-text" spellcheck="false">Once upon a time, there was a little girl named Lily. She said, "Can I play?"</textarea>
-  <div class="live-out" id="lv-out" aria-live="polite" style="margin-top:0.5rem"></div>
-  <div id="lv-plot"></div>
-  <div class="verified" id="lv-note"></div>
-  <div class="cap">__CAP_LIVE__</div>
+  <div class="scroll"><table id="sd-tab"></table></div>
+  <div class="cap">__CAP_SEEDS__</div>
 </div>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div>__GEM_S3__</aside>
+</details>
 
-<h2 id="s8"><span class="sec">§8</span>Limitations</h2>
+<details class="app" id="app-c"><summary>C. More on the trees<span>tree browser, image leaf maps, class structure, seeds, dead directions</span></summary>
+<div class="col">__APP_C__</div>
+<template id="cap-tree">__CAP_TREE__</template><template id="cap-tpairs">__CAP_TPAIRS__</template><template id="cap-img">__CAP_IMG__</template><template id="cap-classes">__CAP_CLASSES__</template><template id="cap-tseeds">__CAP_TSEEDS__</template><template id="cap-dead">__CAP_DEAD__</template>
+<div id="sec-trees"></div>
+</details>
+
+<details class="app" id="app-d"><summary>D. What changed since the first version, and limitations</summary>
+<h3>What changed</h3>
+<div class="col">__CHANGES__</div>
+<h3>Limitations</h3>
 <div class="col">__LIMITS__</div>
+</details>
+<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take on the appendix</div>__GEM_APP__</aside>
 </div>
 
 <div class="tip" id="tip" hidden></div>
