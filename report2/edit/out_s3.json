@@ -1,0 +1,61 @@
+{
+ "heading": "Networks learn to remember before forgetting",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>Does a network learn to remember past data and forget irrelevant data at the same time? We find that it learns to remember first, and forgets much later. The memory overshoots: it peaks above its final level, then settles. Forgetting emerges only after the loss drop is mostly complete.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section",
+   "html": "<p>We trained a chain tensor network language model on bytes of children's stories. The same tensor is applied at every byte to update a hidden state of size 64, and a linear readout predicts the next byte. A linear probe[^1] measures memory by recovering bits about past bytes from the state. The validation loss is measured in bits per byte. A plateau is the initial stretch of training where this loss does not move. We measure forgetting through the prediction difference: how far the next-byte prediction moves after an earlier one-letter change. The shrink factor measures how much of this difference survives one more byte, where 1 means nothing is forgotten. A reset at spaces occurs when a space's shrink factor drops well below a letter's. We tracked these quantities across four runs using Adam or stochastic gradient descent (SGD). Each run started from either a copy initialisation (which remembers everything) or a small random balanced initialisation (which remembers nothing). The network can be written in many equivalent bases on its internal bonds (its gauge); \"trained gauge\" means the tensors exactly as training left them, \"balanced gauge\" the equivalent form with the smallest total squared weights (minimum-norm), and \"gauge-free\" a measurement through the outputs that is the same in any gauge.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<p>The figure below plots this sequence across the four runs. Memory peaks before the network learns to reset at spaces.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "emerge"
+  },
+  {
+   "type": "details",
+   "summary": "Exact timings of the memory overshoot and forgetting",
+   "html": "<p>The order is identical across all four runs. Under Adam with a small start, the validation loss at positions 8 to 15 stays at its initial 6.19 bits per byte at step 50. Yet, the state already holds 4.2 bits about the byte just read and 4.0 bits about the one before. Under SGD with a small start, memory jumps up as the loss escapes its initial plateau around step 2,800. Information about the byte one step back peaks at 3.4 to 4.2 bits before settling at 2.8 to 3.3 bits. Word position is readable at 0.87 to 0.97 accuracy before falling back to 0.80 to 0.85. The reset at spaces reaches half its final strength only once 85–90% (Adam) and 98–99% (SGD) of the loss drop is done. This happens at step 43,600 of 160,000 for the small-start SGD run, and steps 830 to 1,100 of 40,000 for Adam. The excess memory drains away over this same broad span.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Finer details on memory features and spaces",
+   "html": "<p>The exact order among the memory features themselves is not resolved. Memory of the byte just read, the one before it, and word position all appear within one checkpoint interval. Resets at newlines are measured on far fewer events and appear earlier in the small-start runs. In mid-training under SGD, the space's shrink factor is briefly above the letter's, meaning a space briefly erases less than a letter does. In the final models, reading a letter shrinks the prediction difference by a factor of 0.97. A space shrinks it by 0.53. All four runs end at 1.24 to 1.30 bits per byte.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<p>The optimiser[^2] determines the exact route the network takes. The figure below compares the runs at identical loss values, while gradient-flow quantities are in the appendix (collapsed at the bottom of the page).</p>"
+  },
+  {
+   "type": "figure",
+   "id": "matched"
+  },
+  {
+   "type": "details",
+   "summary": "How Adam and SGD differ at the same loss",
+   "html": "<p>At a loss of 1.5 bits per byte, a space shrinks the prediction difference by a factor of 0.57 to 0.63 in the two Adam runs. It shrinks by 0.80 to 0.90 in the two SGD runs. The SGD runs reach that loss by holding more of the recent bytes. The reset appears at about 1.85 bits per byte under Adam, but only at 1.34 to 1.40 bits per byte under SGD. The initialisation makes little difference.</p>"
+  }
+ ],
+ "figures": {
+  "emerge": {
+   "title": "Networks learn to remember recent bytes before forgetting at spaces",
+   "look": "Look for the memory jumping up and peaking, and the space shrink factor separating from the letter's only near the end.",
+   "caption": "Training progress over log-scaled steps shows memory capacity peaking while the loss remains high. Spaces drop below letters to erase prediction differences only near the end, and plateau checkpoints are omitted from the bottom panel."
+  },
+  "matched": {
+   "title": "The optimiser determines when the reset at spaces emerges",
+   "look": "Look for the circles marking each run's reset half-way point.",
+   "caption": "Plotting the space shrink factor against the decreasing validation loss reveals the optimiser's influence. The Adam runs develop the reset at a much higher loss than the SGD runs."
+  }
+ },
+ "footnotes": [
+  "A linear probe is a linear model trained to extract features from the state in the trained gauge.",
+  "All four runs use a single seed. The SGD runs differ in learning rate and number of steps, so \"optimiser\" here means the whole training recipe."
+ ]
+}

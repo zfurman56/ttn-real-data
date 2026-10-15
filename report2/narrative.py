@@ -58,8 +58,8 @@ to half its Tucker rank keeps 96% accuracy at the minimum-norm gauge and gives c
 orbit with the least parameter norm (the balanced gauge); <b>gauge-free</b> = measured through the outputs. Everything about balance
 itself is in Appendix A.</p>"""
 
-RUNINFO = ("Same trained models as report 1 (JAX, float32, Adam with warmup and cosine decay, batch 256), plus new training runs "
-           "with 31 dense checkpoints each for §3. All analyses use held-out validation text and test images.")
+RUNINFO = ("Analyses and figures by Claude (Anthropic); page text written and edited by Gemini 3.1 Pro from fact sheets, "
+           "fact-checked against the data.")
 
 
 # ------------------------------------------------------------------ §1 trees

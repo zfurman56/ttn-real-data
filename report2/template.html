@@ -154,7 +154,7 @@ tr.grp td { background: var(--sunk); font-weight: 600; color: var(--ink-2); }
 .toks .p { color: var(--s3); } .toks .m { color: var(--s8); }
 .live-out { font-family: var(--font-mono); font-size: 0.95rem; line-height: 2.1; white-space: pre-wrap; word-break: break-all; background: var(--sunk); border-radius: 7px; padding: 0.6rem 0.75rem; min-height: 4rem; }
 .live-out span { padding: 3px 1px; border-radius: 2px; cursor: default; }
-.live-out span.early { opacity: 0.55; }
+.live-out span.early { opacity: 0.8; }
 .live-in { width: 100%; min-height: 3.6rem; font-family: var(--font-mono); font-size: 0.95rem; padding: 0.6rem; border: 1px solid var(--rule); border-radius: 7px; background: var(--bg); color: var(--ink); resize: vertical; }
 .ramp { display: inline-block; width: 120px; height: 10px; border-radius: 3px; vertical-align: middle; }
 .pending-sec { border: 1px dashed var(--rule); border-radius: 10px; padding: 1.2rem; color: var(--ink-3); font-family: var(--font-ui); font-size: var(--step--1); margin-top: 1.25rem; }
@@ -195,11 +195,11 @@ figure.fig.wide { width: min(1440px, calc(100vw - 32px)); position: relative; le
 figure.fig .cap { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-3); margin-top: 0.7rem; max-width: 110ch; line-height: 1.5; }
 figure.fig .cap p { margin: 0.3rem 0; }
 details.explore { margin-top: 0.7rem; border-top: 1px dashed var(--rule); padding-top: 0.35rem; }
-details.explore > summary { cursor: pointer; font-family: var(--font-ui); font-size: 12px; color: var(--ink-3); list-style: none; display: inline-flex; gap: 0.35rem; align-items: center; padding: 0.15rem 0; }
+details.explore > summary { cursor: pointer; font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: var(--accent); list-style: none; display: inline-flex; gap: 0.35rem; align-items: center; padding: 0.15rem 0; }
 details.explore > summary::-webkit-details-marker { display: none; }
 details.explore > summary::before { content: "+"; font-family: var(--font-mono); display: inline-block; width: 1em; text-align: center; color: var(--accent); }
 details.explore[open] > summary::before { content: "−"; }
-details.explore > summary:hover { color: var(--accent); }
+details.explore > summary:hover { color: var(--ink); }
 details.explore .controls { margin: 0.5rem 0 0.3rem; }
 details.explore .bench { background: var(--bg); }
 .akey { margin: 0.4rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.2rem; font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); }
@@ -210,26 +210,33 @@ svg text.ann.sub { fill: var(--ink-2); font-size: 11px; }
 svg text.dlab { font-size: 11.5px; font-family: var(--font-ui); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; font-weight: 600; }
 
 /* ladder */
-.ladder { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) 8.5rem; column-gap: 14px; align-items: center; }
-.ladder .hd { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding-bottom: 0.35rem; border-bottom: 1px solid var(--rule); align-self: end; }
+.ladder { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 8.5rem; column-gap: 14px; align-items: center; }
+.ladder .hd { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); padding-bottom: 0.35rem; border-bottom: 1px solid var(--rule); align-self: end; }
 .ladder .hd.mid { display: grid; grid-template-columns: 1fr 13px 1fr; }
 .ladder .hd.mid span:first-child { text-align: right; }
 .ladder .lab, .ladder .crops, .ladder .pur { padding: 5px 0; }
 .ladder .grp { border-top: 1px solid var(--rule); }
 .ladder .hd + .lab, .ladder .hd + .hd + .lab { border-top: 0; }
-.ladder .lab { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 8px; align-items: center; min-width: 0; }
-.ladder .lab .ico { grid-row: span 2; }
+.ladder .lab { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 8px; align-items: start; align-self: stretch; padding-top: 8px !important; min-width: 0; }
+.ladder .lab .ico { grid-row: span 1; }
 .ladder .lab .h { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); white-space: nowrap; }
 .ladder .lab .h b { color: var(--ink); font-weight: 600; }
 .ladder .lab .a { font-family: var(--font-display); font-size: 14px; font-weight: 500; color: var(--ink); line-height: 1.2; }
 .ladder .lab .a.none { font-family: var(--font-ui); font-size: 11.5px; color: var(--ink-3); font-weight: 400; }
-.ladder .crops { display: grid; grid-template-columns: 1fr 13px 1fr; align-items: start; min-width: 0; }
+.ladder .crops { min-width: 0; }
+.ladder .rdesc { font-family: var(--font-display); font-size: 14.5px; font-weight: 500; color: var(--ink); line-height: 1.2; margin: 2px 0 4px; cursor: default; }
+.ladder .rdesc.none { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); font-weight: 400; }
+.ladder .pair { display: grid; grid-template-columns: 1fr 13px 1fr; align-items: start; min-width: 0; }
+.ladder .pair.stack { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ladder .pair.stack .half.top { justify-content: flex-start; }
+.ladder .pair.stack .div { display: none; }
+.ladder .pair.stack .half::before, .ladder .pair.stack .half::before { content: attr(data-l); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-2); writing-mode: vertical-rl; transform: rotate(180deg); margin-right: 3px; }
 .ladder .half { display: flex; flex-wrap: nowrap; gap: 3px; min-width: 0; }
 .ladder .half.top { justify-content: flex-end; }
 .ladder .div { width: 1px; background: var(--ink-3); opacity: 0.6; justify-self: center; align-self: stretch; }
 .ladder figure { margin: 0; display: grid; justify-items: center; gap: 1px; }
 .ladder figure canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 2px; background: #000; }
-.ladder figure figcaption { font-family: var(--font-mono); font-size: 9.5px; line-height: 1; color: var(--ink-3); }
+.ladder figure figcaption { font-family: var(--font-mono); font-size: 11px; line-height: 1.05; color: var(--ink); font-weight: 500; }
 .ladder figure.mean figcaption { font-family: var(--font-ui); font-size: 10px; }
 .ladder .pur { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); padding-left: 6px; border-left: 1px solid var(--rule); }
 .ladder .pur .bar { position: relative; height: 10px; background: var(--sunk); border-radius: 3px; }
@@ -243,7 +250,8 @@ svg text.dlab { font-size: 11.5px; font-family: var(--font-ui); paint-order: str
   .ladder { grid-template-columns: minmax(0, 1fr); }
   .ladder .hd, .ladder .pur, .ladder .foot { display: none; }
   .ladder .lab { padding-top: 10px; }
-  .ladder .crops { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 2px; }
+  .ladder .pair { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 2px; }
+  .ladder .lab:empty { display: none; }
   .ladder .half.top { justify-content: flex-start; }
   .ladder .half::before { content: attr(data-l); font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); writing-mode: vertical-rl; transform: rotate(180deg); margin-right: 2px; }
   .ladder .div { display: none; }
@@ -273,6 +281,8 @@ svg text.dlab { font-size: 11.5px; font-family: var(--font-ui); paint-order: str
 .dcard .ctx2 em { font-style: normal; color: var(--accent); font-weight: 600; }
 .dcard .ctx2 i { font-style: normal; color: var(--ink-3); }
 .delbar svg { display: block; width: 100%; }
+.dcard .cost { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); }
+.dcard .cost b { color: var(--ink); }
 .dcard .sel-hint { font-family: var(--font-ui); font-size: 11px; color: var(--ink-3); }
 .dcard[aria-pressed="true"] .sel-hint { color: var(--accent); font-weight: 600; }
 .feats { margin-top: 1rem; }
@@ -294,12 +304,31 @@ details.app > .col { margin-bottom: 0.5rem; }
 .emstack { display: grid; gap: 2px; }
 .emp .ph3 { font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; color: var(--ink); margin: 0.2rem 0 -0.1rem; }
 .emp .ph3 span { font-weight: 400; color: var(--ink-3); }
+/* ---- Gemini-edited prose: collapsible details and footnotes ---- */
+details.more { max-width: 68ch; margin: 0.55rem 0 0.9rem; border-left: 2px solid var(--rule); padding: 0.1rem 0 0.1rem 0.8rem; }
+details.more > summary { cursor: pointer; font-family: var(--font-ui); font-size: 13.5px; color: var(--accent); list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: "+"; display: inline-block; width: 1.1em; font-weight: 700; }
+details.more[open] > summary::before { content: "−"; }
+details.more[open] { border-left-color: var(--accent); }
+details.more > div { font-size: 0.95em; color: var(--ink-2); margin-top: 0.35rem; }
+details.more > div p { margin: 0.4rem 0; }
+sup.fn { position: relative; font-family: var(--font-ui); font-size: 0.68em; line-height: 0; }
+sup.fn > a { color: var(--accent); text-decoration: none; padding: 0 0.1em; font-weight: 600; }
+sup.fn .fn-pop { display: none; position: absolute; left: 50%; bottom: 1.6em; transform: translateX(-50%); width: min(22rem, 80vw);
+  background: var(--surface); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px; padding: 0.5rem 0.65rem;
+  font-size: 12.5px; line-height: 1.45; font-weight: 400; box-shadow: 0 6px 18px rgb(0 0 0 / 0.12); z-index: 20; text-align: left; }
+sup.fn:hover .fn-pop, sup.fn:focus-within .fn-pop { display: block; }
+ol.footnotes { max-width: 68ch; margin: 1.2rem 0 0.5rem; padding-left: 1.4rem; font-family: var(--font-ui); font-size: 12.5px; color: var(--ink-3); border-top: 1px solid var(--rule); padding-top: 0.5rem; }
+ol.footnotes li { margin: 0.2rem 0; }
+ol.footnotes li:target { color: var(--ink); background: var(--accent-wash); }
+.feats .cap { margin-top: 0.4rem; }
 </style>
 
 <div class="wrap">
 <header class="top">
   <div class="txt">
-    <div class="eyebrow">Tensor networks · structure report, second version</div>
+    <div class="eyebrow">Tensor networks · structure report</div>
     <h1>Inside trained tensor networks</h1>
     <div class="deck">What the parts of trained tree and chain tensor networks compute, read off real data: a part hierarchy in image trees, a short memory in a language chain, the order in which it is learned, and when singular values can be trusted.</div>
     <div class="byline">__RUNINFO__</div>
@@ -334,7 +363,7 @@ details.app > .col { margin-bottom: 0.5rem; }
 </figure>
 <div class="col">__S1B__</div>
 <figure class="fig" id="fig-spans">
-  <h3 class="fig-t">Text-tree nodes detect suffixes <span class="pill mn">min-norm gauge</span></h3>
+  <h3 class="fig-t">Text-tree nodes detect suffixes <span class="pill mn">balanced gauge</span></h3>
   <div class="look">__LOOK_SPANS__</div>
   <div class="spans" id="sp2-host"></div>
   <details class="explore"><summary>Explore: other nodes, directions, the trained gauge</summary>
@@ -358,16 +387,17 @@ details.app > .col { margin-bottom: 0.5rem; }
   <div class="look">__LOOK_LAG__</div>
   <div class="legend" id="lag-leg"></div>
   <div id="lag-plot"></div>
-  <details class="explore"><summary>Explore: accuracy instead of bits, min-norm check</summary>
+  <details class="explore"><summary>Explore: accuracy instead of bits, balanced-gauge check</summary>
     <div class="controls">
       <span><span class="lbl">Show</span><span class="seg" id="lag-m"></span></span>
-      <span><span class="lbl">Min-norm states</span><span class="seg" id="lag-mn"></span></span>
+      <span><span class="lbl">Balanced-gauge states</span><span class="seg" id="lag-mn"></span></span>
     </div>
   </details>
   <figcaption class="cap">__CAP_LAG__</figcaption>
 </figure>
 <div class="feats">
   <div class="scroll"><table id="feats-tab"></table></div>
+  <div class="nullnote" id="feats-leg"></div>
   <div class="nullnote">__FEATS_NOTE__</div>
 </div>
 <div class="col">__S2B__</div>
@@ -376,6 +406,7 @@ details.app > .col { margin-bottom: 0.5rem; }
   <div class="look">__LOOK_RESET__</div>
   <div class="legend" id="rs-leg"></div>
   <div id="rs-plot"></div>
+  <div class="nullnote" id="rs-note"></div>
   <details class="explore"><summary>Explore: χ=128, all boundary types, one example pair</summary>
     <div class="controls">
       <span><span class="lbl">Model</span><span class="seg" id="rs-run"></span></span>
@@ -404,7 +435,7 @@ details.app > .col { margin-bottom: 0.5rem; }
     <div class="verified" id="lv2-note"></div>
     <div class="cap" style="font-family:var(--font-ui);font-size:var(--step--1);color:var(--ink-3)">__CAP_LIVE__</div>
   </div>
-  <details class="explore"><summary>Explore: all eight curated directions, the v1 Tucker direction cards and the deletion controls</summary>
+  <details class="explore"><summary>Explore: all eight tested directions, the core's Tucker-direction cards and the deletion controls</summary>
     <div class="ph" style="font-family:var(--font-ui);font-size:var(--step--1);font-weight:600;margin:0.6rem 0 0.4rem">Five more curated directions (click one to colour the live text)</div>
     <div class="dcards3" id="cd-more"></div>
     <div class="bench" id="dc-ctrl-bench"><div class="controls"><span><span class="lbl">Gauge</span><span class="seg" id="dc-cgauge"></span></span></div><div id="dc-ctrl-host"></div></div>
@@ -413,7 +444,7 @@ details.app > .col { margin-bottom: 0.5rem; }
     <span><span class="lbl">Gauge</span><span class="seg" id="dc-gauge"></span></span>
     <span><span class="lbl">Mode</span><span class="seg" id="dc-mode"></span></span>
   </div>
-  <div class="ph">Tucker direction cards (first version): state projections onto the top Tucker vectors of A <span id="dc-pill"></span></div>
+  <div class="ph">Tucker-direction cards: state projections onto the top Tucker vectors of A <span id="dc-pill"></span></div>
   <div class="dcards" id="dc-grid"></div>
   <div class="cap">First-version cards: the top in-state and out-state Tucker directions of the core A, with real contexts, the next bytes they raise and lower, and the cost of deleting them (whole direction or its fluctuations only, z against 20 random directions). Beyond the top two, these directions matter no more than random ones.</div>
 </div>
@@ -454,7 +485,7 @@ details.app > .col { margin-bottom: 0.5rem; }
 <h2 id="s4"><span class="sec">§4</span>What singular values do and don't tell you</h2>
 <div class="col">__S4__</div>
 <figure class="fig" id="fig-trunc">
-  <h3 class="fig-t">Truncating to half the Tucker rank works in the balanced gauge, not in the trained one <span class="pill mn">min-norm</span><span class="pill tr">trained</span></h3>
+  <h3 class="fig-t">Truncating to half the Tucker rank works in the balanced gauge, not in the trained one <span class="pill mn">balanced gauge</span><span class="pill tr">trained gauge</span></h3>
   <div class="look">__LOOK_TRUNC__</div>
   <div class="legend" id="tc-leg"></div>
   <div id="tc-plot"></div>
@@ -466,7 +497,7 @@ details.app > .col { margin-bottom: 0.5rem; }
     <span><span class="lbl">Mode</span><span class="seg" id="sp-mode"></span></span>
     <span><span class="lbl">Scale</span><span class="seg" id="sp-scale"></span></span>
   </div>
-  <div class="ph">Singular values of one unfolding <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
+  <div class="ph">Singular values of one unfolding <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span><span class="pill s0">step 0</span></div>
   <div class="legend" id="sp-leg"></div>
   <div id="sp-plot"></div>
   <div class="scroll"><table id="sp-eff"></table></div>
@@ -497,10 +528,10 @@ details.app > .col { margin-bottom: 0.5rem; }
   <div class="two">
     <div class="panel">
       <div class="ph">Shared-core chain (uniform MPS language model)</div>
-      <svg id="diagram" viewBox="0 0 520 250" role="img" aria-label="Diagram: byte embedding, leaf vector, shared core A applied to 16 bytes, readout B" style="width:100%"></svg>
+      <svg id="diagram" viewBox="0 0 520 266" role="img" aria-label="Diagram: byte embedding, leaf vector, shared core A applied to 16 bytes, readout B" style="width:100%"></svg>
     </div>
     <div class="panel">
-      <div class="ph">Where the parameter norm sits <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
+      <div class="ph">Where the parameter norm sits <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span><span class="pill s0">step 0</span></div>
       <div class="controls"><span class="seg" id="n-model"></span><span class="seg" id="n-mode"></span></div>
       <div id="n-bars"></div>
       <div class="nums" id="n-nums"></div>
@@ -510,7 +541,7 @@ details.app > .col { margin-bottom: 0.5rem; }
 </div>
 <div class="bench" id="charge">
   <div class="controls"><span><span class="lbl">Model</span><span class="seg" id="im-model"></span></span></div>
-  <div class="ph">Imbalance charge D: step 0 (copy init) vs trained <span class="pill tr">trained</span><span class="pill s0">step 0</span><span class="pill mn">min-norm (D = 0)</span></div>
+  <div class="ph">Imbalance charge D: step 0 (copy init) vs trained <span class="pill tr">trained gauge</span><span class="pill s0">step 0</span><span class="pill mn">balanced gauge (D = 0)</span></div>
   <div class="legend" id="im-leg"></div>
   <div class="two">
     <div class="panel"><div class="ph">State bond: D = G<sub>out</sub> + h₀h₀ᵀ − G<sub>in</sub> − B<sub>c</sub>B<sub>c</sub>ᵀ</div><div id="im-state"></div></div>
@@ -645,7 +676,7 @@ details.app > .col { margin-bottom: 0.5rem; }
   <div class="nums" id="bd-nums"></div>
   <div class="cap">__CAP_BDIRS__</div>
 </div>
-<p class="nullnote" style="margin-top:1rem">The v1 Tucker direction cards and the deletion controls are under “Explore” in the direction-card figure of §2.</p>
+<p class="nullnote" style="margin-top:1rem">The core's Tucker-direction cards and the deletion controls are under “Explore” in the direction-card figure of §2.</p>
 <div class="bench">
   <div class="controls">
     <span><span class="lbl">Byte</span><span class="seg" id="sd-byte"></span></span>
@@ -653,7 +684,7 @@ details.app > .col { margin-bottom: 0.5rem; }
   </div>
   <div class="two">
     <div class="panel"><div class="ph">Three seeds (χ=128): eigenvalues of M<sub>x</sub> ÷ ρ <span class="pill gf">gauge-free</span></div><div class="legend" id="sd-leg"></div><div id="sd-cloud" style="max-width:420px"></div></div>
-    <div class="panel"><div class="ph">Principal cosines between input-leg byte-score subspaces <span class="pill mn">min-norm</span></div><div class="legend" id="sd-leg2"></div><div id="sd-cos"></div></div>
+    <div class="panel"><div class="ph">Principal cosines between input-leg byte-score subspaces <span class="pill mn">balanced gauge</span></div><div class="legend" id="sd-leg2"></div><div id="sd-cos"></div></div>
   </div>
   <div class="scroll"><table id="sd-tab"></table></div>
   <div class="cap">__CAP_SEEDS__</div>

@@ -1,0 +1,33 @@
+{
+ "summary": "Limitations and scope of the findings",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>This part lists the limitations of our results. All findings come from small tensor-network models using a single architecture family. We analyze chains up to a maximum bond dimension (χ) of 256. We analyze tree structures up to χ = 32. Our methods rely on linear probes and observational measurements. These approaches have strict limits in scale, causality, and scope.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Training seeds and model scale",
+   "html": "<p>We evaluated three random seeds for the χ = 128 chain and the MNIST tree. The emergence runs use one random seed each. These emergence runs are the four retraining runs with saved checkpoints.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Limits of probing and deletions",
+   "html": "<p>Probes only decode information from the model state. They do not show that the network actually uses that information. A linear probe finding information does not mean the model relies on it. A linear probe failing does not mean the information is absent.[^1] Freezing a direction at every step affects all later steps, so its cost can exceed its direct effect. We report fluctuation-only deletions against random-direction null models.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Data curation and observational behavior",
+   "html": "<p>We show curated examples in the feature pictures. These pictures are visualizations of individual network components. They show the leading Tucker directions at fixed node positions. Tucker directions are the singular vectors of the core reshaped into a matrix along one leg. You can view other nodes and directions in the explorer. The explorer is our interactive web tool. We use a class purity metric to summarize features without hand-picking. Class purity measures how cleanly a feature separates target labels. Our measurements reflect observational behavior. The memory-survival split by boundary type conditions on what followed in real text.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Gauge dependence of results",
+   "html": "<p>A few results depend on the specific mathematical representation of the tensors. We label these gauge-dependent results. The singular-vector pictures and the truncation results are gauge-dependent. Everything measured through the final network outputs is gauge-free.</p>"
+  }
+ ],
+ "captions": {},
+ "footnotes": [
+  "The network might store information using nonlinear codes."
+ ]
+}

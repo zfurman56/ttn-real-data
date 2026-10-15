@@ -1,0 +1,60 @@
+{
+ "heading": "Nodes detect larger pieces of digits and become class-specific",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>We ask what internal nodes in a tree tensor network compute. Moving up the tree, nodes respond to increasingly larger features. Lower nodes detect simple strokes, while top nodes distinguish highly class-specific half-digits.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section",
+   "html": "<p><b>Model.</b> A binary tree classifies 32-by-32 pixel handwritten digits into 10 classes, minimizing log-loss (a penalty for confident wrong answers).</p><p><b>Heights and receptive fields.</b> The image is cut into 4-by-4 pixel patches. Leaves see one patch. Height-1 nodes sit just above the leaves and see two patches (4-by-8 pixels). This part of the image is their receptive field. Higher nodes see larger pieces up to the root (height 6). Each internal node merges two child states, which are vectors of size 32, using a three-index core tensor.</p><p><b>Projection.</b> To interpret a node, we reshape its core tensor into a matrix by merging the two input indices into columns and making the output index the rows. We compute its leading left singular vectors in the output space. The projection is the dot product of a real test image's state with this vector, yielding a signed score per image.</p><p><b>Gauge.</b> The network can be written in equivalent bases on its internal bonds (its gauge). \"Trained gauge\" means the tensors exactly as training left them. \"Balanced gauge\" is the equivalent form with the smallest total squared weights.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<p>Visual features change from simple strokes at height 2 to digit parts at height 4.[^1] Height-5 nodes see half the image and separate specific half-digits, distinguishing 9s from 3s, 5s, and 8s.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "ladder"
+  },
+  {
+   "type": "text",
+   "html": "<p>Class purity summarizes this separation. For each direction we take its 50 top-scoring and 50 bottom-scoring test images, find the share belonging to the most common class in each set, and average. Purity starts at 0.44, stays flat across middle heights (0.61, 0.57, 0.55), and jumps to 0.83 at height 5.[^2] With 10 equally common classes, 50 random images average 0.17 by chance. A clothing model's purity remains flat.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Clothing image models detect textures and edges",
+   "html": "<p>In a separate tree trained on Fashion-MNIST clothing images, directions detect silhouette edges, necklines, and stripe textures. The class purity of these directions remains flat between 0.45 and 0.55 across heights. However, a different measure of class separation for the whole node state still rises with height.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<p><b>Text networks detect character suffixes.</b> A separate text-predicting tree also detects specific patterns, where leading directions strongly separate real text spans based on their final characters.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "spans"
+  },
+  {
+   "type": "details",
+   "summary": "Text tree nodes detect specific character suffixes",
+   "html": "<p>The text tree processes 16 bytes of text. Height-2 nodes see 4 bytes, and height-3 nodes see 8 bytes. In the balanced gauge, 94 percent of a height-2 direction's top 500 spans end in “d” followed by a space (“d␣”), compared to a 19 percent base rate (overall frequency) for spaces. A height-3 direction separates spans ending in a period (83 percent of its top 500, against a 2.1 percent base rate) from spans ending in a space (95 percent of its bottom 500). In the trained gauge, a height-2 direction separates spans ending in “d” from “s” (46 and 48 percent of its top and bottom spans, against base rates near 4 percent).</p>"
+  }
+ ],
+ "figures": {
+  "ladder": {
+   "title": "Singular directions capture strokes at the bottom and half-digits at the top.",
+   "look": "Look for diagonal strokes in the height-2 rows and clear half-digits in the height-5 rows.",
+   "caption": "The highest and lowest activating test image crops are shown for singular directions at five tree heights. A bar chart displays the class purity for each height compared to the random baseline."
+  },
+  "spans": {
+   "title": "Text network nodes detect specific character suffixes.",
+   "look": "Look for the bolded final characters in the highest-scoring text spans.",
+   "caption": "Top and bottom scoring text spans are shown for two singular directions in a text-prediction tree. The percentages indicate how often specific final bytes appear in these sets compared to the base rate."
+  }
+ },
+ "footnotes": [
+  "Larger receptive fields necessarily show larger pieces of digits. The pictures are qualitative examples at two sampled node positions, not a strictly measured hierarchy.",
+  "Re-expressing the network in its balanced gauge reduces the height-5 purity from 0.83 to 0.69."
+ ]
+}

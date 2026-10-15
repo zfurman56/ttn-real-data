@@ -3,7 +3,7 @@
 // ================================================================ pure core (also loaded by report2/check_live.js under node)
 // Projection of normalised trained-gauge states h (Float64Array chi) on an exported direction.
 //   trained gauge: h . w
-//   min-norm gauge: the min-norm state is normalise(h S), so h_mn . u = (h . w) / ||h S|| with w = S u (export_dirs.py)
+//   balanced gauge: the balanced state is normalise(h S), so h_mn . u = (h . w) / ||h S|| with w = S u (export_dirs.py)
 const CORE = {
   project(states, w, gauge, S) {
     const chi = w.length;
@@ -46,11 +46,11 @@ function seg(el, items, cur, onpick) {
     b.onclick = () => { [...el.children].forEach(c => c.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); onpick(v); }; el.appendChild(b); });
 }
 function legend(el, items) { if (el) el.innerHTML = items.map(([c, l, dot]) => `<span><i class="sw${dot ? " dot" : ""}" style="background:${c}"></i>${l}</span>`).join(""); }
-const GLAB = { trained: "trained gauge", minnorm: "min-norm gauge", step0: "step 0 (init)", gaugefree: "gauge-free" };
+const GLAB = { trained: "trained gauge", minnorm: "balanced gauge", step0: "step 0 (init)", gaugefree: "gauge-free" };
 const GCLS = { trained: "tr", minnorm: "mn", step0: "s0", gaugefree: "gf" };
 const pill = g => `<span class="pill ${GCLS[g]}">${GLAB[g]}</span>`;
 const gcol = g => css({ trained: "--g-tr", minnorm: "--g-mn", step0: "--ref", gaugefree: "--g-gf" }[g]);
-const GSEG = [["trained", "Trained"], ["minnorm", "Min-norm"]];
+const GSEG = [["trained", "Trained"], ["minnorm", "Balanced"]];
 
 // redraw registry: theme flips and width changes re-render every view
 const VIEWS = [];
@@ -82,10 +82,12 @@ function chart(host, opt) {
   if (!opt.xlog && opt.xfmt) xa.tickFormat(d3.format(opt.xfmt));
   if (opt.xtickvalues) xa.tickFormat(d3.format(opt.xfmt || "~g"));
   if (!opt.ylog && !opt.ysymlog && opt.yfmt) ya.tickFormat(d3.format(opt.yfmt));
+  if (opt.ytickvalues) ya.tickValues(opt.ytickvalues);
   svg.append("g").attr("class", "gridline").attr("transform", `translate(${m.l},0)`).call(ya.tickSize(-(W - m.l - m.r)).tickFormat("")).select(".domain").remove();
   ya.tickSize(6); if (opt.ysymlog) ya.tickFormat(d3.format("~s")); else if (opt.yfmt && !opt.ylog) ya.tickFormat(d3.format(opt.yfmt)); else ya.tickFormat(null);
   if (opt.ylog) { const lf = y.tickFormat(opt.yticks || 5, opt.yfmt || "~g");
     ya = d3.axisLeft(y).ticks(opt.yticks || 5).tickFormat(v => { const t = lf(v); return t && (v < 1e-3 || v >= 1e5) ? d3.format(".0e")(v) : t; }); }
+  if (opt.ytickvalues) ya = d3.axisLeft(y).tickValues(opt.ytickvalues).tickFormat(d3.format("~g"));
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(xa);
   svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(ya);
   svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 6).attr("text-anchor", "middle").attr("font-size", 12).text(opt.xlabel || "");
@@ -238,8 +240,9 @@ view(function diagram() {
   svg.append("rect").attr("x", 462).attr("y", yA - 16).attr("width", 40).attr("height", 32).attr("rx", 7).attr("fill", css("--hot-wash")).attr("stroke", hot).attr("stroke-width", 1.6);
   T(482, yA + 5, "B", { s: 15, c: ink });
   L(482, yA - 16, 482, 52, hot); T(482, 44, "next byte", { s: 11 }); T(482, 30, "softmax(73)", { s: 11, m: true, c: ink3 });
-  T(260, 224, "leaf(x) = [1, e(x)] ∈ ℝ³², e(x) = emb[x] (73 bytes × 31); one core A (χ × 32 × χ) for all 16 steps", { s: 11, c: ink3 });
-  T(260, 244, "state normalised after every step; log-norms carried as the logit scale", { s: 11, c: ink3 });
+  T(260, 222, "leaf(x) = [1, e(x)] ∈ ℝ³², e(x) = emb[x] (73 bytes × 31)", { s: 11, c: ink3 });
+  T(260, 238, "one core A (χ × 32 × χ) shared by all 16 steps", { s: 11, c: ink3 });
+  T(260, 254, "state normalised after every step; log-norms carried as the logit scale", { s: 11, c: ink3 });
   T(240, 22, "h ← normalise(h · Σⱼ leafⱼ(x) A[:, j, :])", { s: 12, m: true, c: ink });
 });
 
@@ -256,7 +259,7 @@ const RUNS6 = [["txt_mps_chi32_lr0.003_ce", "χ=32"], [MAIN, "χ=64"], [R128, "�
     const svg = d3.select(host).append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("width", "100%");
     svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5, mode === "abs" ? "~s" : ".0%"));
     gs.forEach(g => { let acc = 0; const t = tot(g);
-      svg.append("text").attr("x", m.l - 6).attr("y", y(g) + y.bandwidth() / 2 + 4).attr("text-anchor", "end").attr("font-size", 12).attr("fill", gcol(g) || css("--ink-2")).text({ trained: "trained", minnorm: "min-norm", step0: "step 0" }[g]);
+      svg.append("text").attr("x", m.l - 6).attr("y", y(g) + y.bandwidth() / 2 + 4).attr("text-anchor", "end").attr("font-size", 12).attr("fill", gcol(g) || css("--ink-2")).text({ trained: "trained", minnorm: "balanced", step0: "step 0" }[g]);
       comps.forEach(([k, l, c]) => { const v = mode === "abs" ? N[g][k] : N[g][k] / t;
         svg.append("rect").attr("x", x(acc)).attr("y", y(g)).attr("width", Math.max(0, x(acc + v) - x(acc))).attr("height", y.bandwidth()).attr("fill", css(c))
           .on("pointermove", ev => showTip(ev, `<div class="l">${GLAB[g]} · ${run}</div><div class="v">‖${k === "B" ? "B_c" : k}‖² = ${fmtG(N[g][k])}</div><div class="l">${(100 * N[g][k] / t).toFixed(1)}% of ${fmtG(t)}</div>`)).on("pointerleave", hideTip);
@@ -265,8 +268,8 @@ const RUNS6 = [["txt_mps_chi32_lr0.003_ce", "χ=32"], [MAIN, "χ=64"], [R128, "�
     });
     svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 2).attr("text-anchor", "middle").attr("font-size", 11).text(mode === "abs" ? "squared parameter norm" : "share of squared norm");
     const info = MODELS[run].minnorm_info || {};
-    $("n-nums").innerHTML = `<span>trained / min-norm norm² <b>${fmt(N.trained.total / N.minnorm.total, 1)}×</b></span><span>trained ‖A‖² share <b>${(100 * N.trained.A / N.trained.total).toFixed(0)}%</b></span>` +
-      `<span>min-norm function check <b>${fmtG(MODELS[run].gauge_check_minnorm)}</b> (rel. centred-logit error)</span><span>with uncentred B: trained norm² <b>${fmtG(info.norm_trained_uncentredB)}</b></span>`;
+    $("n-nums").innerHTML = `<span>trained / balanced norm² <b>${fmt(N.trained.total / N.minnorm.total, 1)}×</b></span><span>trained ‖A‖² share <b>${(100 * N.trained.A / N.trained.total).toFixed(0)}%</b></span>` +
+      `<span>balanced function check <b>${fmtG(MODELS[run].gauge_check_minnorm)}</b> (rel. centred-logit error)</span><span>with uncentred B: trained norm² <b>${fmtG(info.norm_trained_uncentredB)}</b></span>`;
   });
   const lg = document.createElement("div"); lg.className = "legend"; $("n-bars").before(lg); legend(lg, comps.map(([k, l, c]) => [css(c), l, true]));
   seg($("n-model"), RUNS6, run, v => { run = v; draw(); });
@@ -442,7 +445,7 @@ const atlasHooks = [];
   const sel = $("lv-dir"); if (!sel) return;
   const D = LIVE.dirs || {};
   const opts = [];
-  for (const g of ["trained", "minnorm"]) for (const m of ["in", "out"]) for (const d of ((D[g] || {})[m] || [])) opts.push([`${g}|${m}|${d.k}`, `${g === "trained" ? "trained" : "min-norm"} · ${MODE_LAB[m]} #${d.k} (σ ${fmt(d.sv, 2)})`]);
+  for (const g of ["trained", "minnorm"]) for (const m of ["in", "out"]) for (const d of ((D[g] || {})[m] || [])) opts.push([`${g}|${m}|${d.k}`, `${g === "trained" ? "trained" : "balanced"} · ${MODE_LAB[m]} #${d.k} (σ ${fmt(d.sv, 2)})`]);
   sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
   sel.onchange = () => { const [g, m, k] = sel.value.split("|"); setLive(g, m, +k); };
   const S = LIVE.S;
@@ -616,7 +619,7 @@ const BASIS_SEG = [["hosvd", "HOSVD (separate in/out)"], ["shared", "Shared stat
           { name: "random subspaces: 95th pct", color: css("--ink-3"), dash: "1 3", dots: false, points: nc.p95.map((v, j) => ({ x: j + 1, y: v, label: `null p95, cosine ${j + 1}` })) }];
         return [{ name: "random-subspace mean", color: css("--ink-3"), dash: "4 4", dots: false, points: [{ x: 1, y: nc }, { x: +k, y: nc }] }]; })),
       xlabel: "principal cosine index", ylabel: "cosine", ydomain: [0, 1.04], height: 280, xfmt: "d", xdomain: [0.7, +k + 0.3], xtickvalues: d3.range(1, +k + 1) });
-    $("sd-tab").innerHTML = `<tr><th>seed pair</th><th>Spearman |λ₂/λ₁|</th><th>Pearson</th><th>mean |λ|-profile corr</th><th>fixed-point top-1 agree</th><th>min-norm spectra Δ (in/leg/out/emb/B)</th><th>trained B Δ</th></tr>` +
+    $("sd-tab").innerHTML = `<tr><th>seed pair</th><th>Spearman |λ₂/λ₁|</th><th>Pearson</th><th>mean |λ|-profile corr</th><th>fixed-point top-1 agree</th><th>balanced spectra Δ (in/leg/out/emb/B)</th><th>trained B Δ</th></tr>` +
       SD.pairs.map(p => `<tr><td class="mono">${p.pair.map(r => (r.match(/_s(\d)$/) || [0, "0"])[1]).join(" vs ")}</td><td>${fmt(p.lam2_lam1_spearman, 2)}</td><td>${fmt(p.lam2_lam1_pearson, 2)}</td><td>${fmt(d3.mean(p.eig_mag_profile_corr), 3)}</td><td>${(100 * p.fixed_point_top1_agree).toFixed(0)}%</td>` +
         `<td>${["in", "leg", "out", "emb", "B"].map(q => (100 * p.minnorm_spectra_rel_diff[q]).toFixed(1) + "%").join(" / ")}</td><td>${(100 * p.trained_spectra_rel_diff.B).toFixed(1)}%</td></tr>`).join("");
   });
@@ -631,7 +634,7 @@ const BASIS_SEG = [["hosvd", "HOSVD (separate in/out)"], ["shared", "Shared stat
   const draw = view(function () {
     const R = MEM[run], lags = R.lags;
     const S = MEM.categories.map(c => ({ name: c, color: clsColB(c), r: 3, points: lags.map((l, i) => ({ x: l, y: R.by_cat[c] && R.by_cat[c][met] ? R.by_cat[c][met][i] : null, label: `n = ${R.by_cat[c] ? R.by_cat[c].n[i] : 0}` })).filter(p => p.y != null) }))
-      .concat([{ name: "all pairs", color: css("--ink"), width: 2.6, r: 3, points: lags.map((l, i) => ({ x: l, y: R.overall[met][i], label: `n = ${R.overall.n[i]}` })) }]);
+      .concat([{ name: ANNOT.RESET.all, color: css("--ink"), width: 2.6, r: 3, points: lags.map((l, i) => ({ x: l, y: R.overall[met][i], label: `n = ${R.overall.n[i]}` })) }]);
     legend($("mm-leg"), S.map(s => [s.color, s.name]));
     const lab = { ratio_geo: "remaining L2 (geo-mean ratio)", ratio_med: "remaining L2 (median ratio)", js: "JS divergence (bits)", frac_js_gt_0p01: "fraction with JS > 0.01" }[met];
     chart($("mm-plot"), { series: S, ylog: met !== "frac_js_gt_0p01", xlabel: "lag: bytes since the changed letter", ylabel: lab, height: 320, xfmt: "d" });
@@ -659,8 +662,8 @@ function corrBars(host, rows) {
 }
 (function families() {
   const F = CB.families; if (!F || !$("fm-heat")) return;
-  const MATS = [["behaviour", "Behaviour χ=64", "gaugefree"], ["behaviour_chi128", "Behaviour χ=128", "gaugefree"], ["M_trained", "M_x trained", "trained"], ["M_min_norm", "M_x min-norm", "minnorm"],
-    ["emb_trained", "emb trained", "trained"], ["emb_min_norm", "emb min-norm", "minnorm"], ["Mc_trained", "M_x centred, trained", "trained"], ["Mc_min_norm", "M_x centred, min-norm", "minnorm"]];
+  const MATS = [["behaviour", "Behaviour χ=64", "gaugefree"], ["behaviour_chi128", "Behaviour χ=128", "gaugefree"], ["M_trained", "M_x trained", "trained"], ["M_min_norm", "M_x balanced", "minnorm"],
+    ["emb_trained", "emb trained", "trained"], ["emb_min_norm", "emb balanced", "minnorm"], ["Mc_trained", "M_x centred, trained", "trained"], ["Mc_min_norm", "M_x centred, balanced", "minnorm"]];
   let cur = "behaviour";
   const draw = view(function () {
     const m = MATS.find(x => x[0] === cur), o = F.order, labs = o.map(i => disp(F.labels[i]));
@@ -670,7 +673,7 @@ function corrBars(host, rows) {
     heatmap($("fm-heat"), { M, color: divCol(1), rowLabels: labs, colLabels: labs, rowBreaks: breaks(cl), colBreaks: breaks(cl), maxw: 560,
       tip: (a, b, v) => `<div class="v">${esc(labs[a])} · ${esc(labs[b])}: ${fmt(v, 3)}</div><div class="l">${m[1]} cosine · clusters ${cl[a]} / ${cl[b]}</div>` });
     const C = F.corr_with_behaviour;
-    corrBars($("fm-corr"), MATS.slice(1).map(x => [x[1], (C[x[0]] || {}).pearson, x[2]]).concat([["emb centred, trained", (C.embc_trained || {}).pearson, "trained"], ["emb centred, min-norm", (C.embc_min_norm || {}).pearson, "minnorm"]]));
+    corrBars($("fm-corr"), MATS.slice(1).map(x => [x[1], (C[x[0]] || {}).pearson, x[2]]).concat([["emb centred, trained", (C.embc_trained || {}).pearson, "trained"], ["emb centred, balanced", (C.embc_min_norm || {}).pearson, "minnorm"]]));
     $("fm-clusters").innerHTML = "<span class='lbl'>behavioural clusters (8)</span>" + Object.entries(F.cluster_members).map(([c, mem]) => `<span><b>${c}</b> <span class="mono">${mem.map(x => esc(disp(x))).join(" ")}</span></span>`).join("");
   });
   seg($("fm-mat"), MATS.map(x => [x[0], x[1]]), cur, v => { cur = v; draw(); });
@@ -678,7 +681,7 @@ function corrBars(host, rows) {
 (function commutator() {
   const Cm = CB.commutator; if (!Cm || !$("cm-heat")) return;
   const MATS = [["js_lag0", "Model χ=64", "gaugefree"], ["js_lag1", "χ=64, +1 byte", "gaugefree"], ["js_lag0_chi128", "Model χ=128", "gaugefree"], ["js_lag1_chi128", "χ=128, +1 byte", "gaugefree"],
-    ["emp_trigram_js", "Data (trigram)", "gaugefree"], ["emp_bigram_js", "Data (bigram ref.)", "gaugefree"], ["alg_trained", "‖[M_a,M_b]‖ trained", "trained"], ["alg_min", "‖[M_a,M_b]‖ min-norm", "minnorm"]];
+    ["emp_trigram_js", "Data (trigram)", "gaugefree"], ["emp_bigram_js", "Data (bigram ref.)", "gaugefree"], ["alg_trained", "‖[M_a,M_b]‖ trained", "trained"], ["alg_min", "‖[M_a,M_b]‖ balanced", "minnorm"]];
   let cur = "js_lag0";
   const draw = view(function () {
     const m = MATS.find(x => x[0] === cur), o = Cm.order, labs = o.map(i => disp(Cm.labels[i]));
@@ -688,7 +691,7 @@ function corrBars(host, rows) {
       tip: (a, b, v) => `<div class="v">a = ${esc(labs[a])}, b = ${esc(labs[b])}: ${fmtG(v)}</div><div class="l">${m[1]}${cur.startsWith("alg") ? "" : " (bits)"}</div>` });
     const C = Cm.corr_with_js_lag0;
     corrBars($("cm-corr"), MATS.slice(1).map(x => [x[1], (C[x[0]] || {}).pearson, x[2]]).concat([
-      ["lag-1 JS vs ‖[M_a,M_b]‖ trained", Cm.corr_js_lag1_vs_alg.trained.pearson, "trained"], ["lag-1 JS vs ‖[M_a,M_b]‖ min-norm", Cm.corr_js_lag1_vs_alg.min_norm.pearson, "minnorm"],
+      ["lag-1 JS vs ‖[M_a,M_b]‖ trained", Cm.corr_js_lag1_vs_alg.trained.pearson, "trained"], ["lag-1 JS vs ‖[M_a,M_b]‖ balanced", Cm.corr_js_lag1_vs_alg.min_norm.pearson, "minnorm"],
       ["beyond-bigram: model vs data", Cm.corr_js_lag0_minus_bigram_vs_trigram_minus_bigram.pearson, "gaugefree"]]));
   });
   seg($("cm-mat"), MATS.map(x => [x[0], x[1]]), cur, v => { cur = v; draw(); });
@@ -753,7 +756,7 @@ function corrBars(host, rows) {
     $("at-note").textContent = note;
   });
   atlasHooks.push(draw);
-  seg($("at-basis"), [["trained", "Trained"], ["minnorm", "Min-norm"], ["logit", "Centred logits"]], basis, v => { basis = v; draw(); });
+  seg($("at-basis"), [["trained", "Trained"], ["minnorm", "Balanced"], ["logit", "Centred logits"]], basis, v => { basis = v; draw(); });
   seg($("at-pc"), [["0,1", "PC1–PC2"], ["0,2", "PC1–PC3"], ["1,2", "PC2–PC3"]], "0,1", v => { ax = v.split(",").map(Number); draw(); });
 })();
 (function dsEntropy() {
@@ -788,7 +791,7 @@ function renderTrees(T, el) {
   const capT = id => { const t = document.getElementById(id); return t ? t.innerHTML : ""; };
   const RUNS = [["txt_chi32_lr0.003_ce", "Text, balanced"], ["txt_chain_chi32_lr0.003_ce", "Text, chain"], ["img_mnist_sh_chi32_lr0.003_ce", "MNIST log-loss"],
     ["img_mnist_sh_chi32_lr0.003", "MNIST sq. loss"], ["img_fashion_sh_chi32_lr0.003", "Fashion sq. loss"]].filter(r => T.models[r[0]]);
-  const G3 = [["trained", "Trained"], ["minnorm", "Min-norm"], ["step0", "Step 0"]];
+  const G3 = [["trained", "Trained"], ["minnorm", "Balanced"], ["step0", "Step 0"]];
   const ST = { run: RUNS.find(r => r[0] === "img_mnist_sh_chi32_lr0.003_ce") ? "img_mnist_sh_chi32_lr0.003_ce" : RUNS[0][0], gauge: "trained", node: null };
   const isTxt = () => ST.run.startsWith("txt");
   const FASHION = ["T-shirt", "Trouser", "Pullover", "Dress", "Coat", "Sandal", "Shirt", "Sneaker", "Bag", "Boot"];
@@ -803,7 +806,7 @@ function renderTrees(T, el) {
     <div class="ph">(a) The tree, coloured per core or bond <span id="tr-pill"></span></div>
     <div class="legend" id="tr-leg"></div>
     <div class="scroll"><svg id="tr-svg" viewBox="0 0 1100 300" style="min-width:640px;width:100%"></svg></div>
-    <div class="ph" style="margin-top:0.6rem">Tucker spectra of the selected core <span id="tr-node"></span> <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
+    <div class="ph" style="margin-top:0.6rem">Tucker spectra of the selected core <span id="tr-node"></span> <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span><span class="pill s0">step 0</span></div>
     <div class="three" id="tr-spec"></div>
     <div class="cap">${capT("cap-tree")}</div></div>
   <div class="bench" id="tp-bench"><div class="controls"><span><span class="lbl">Height-1 node</span><span class="seg" id="tp-node"></span></span></div>
@@ -838,8 +841,8 @@ function renderTrees(T, el) {
   function summary() {
     const gs = TU("trained") && M().tucker.gauge_summary || {}, mt = M().metric || {};
     const met = isTxt() ? `val ${fmt((mt.trained || {}).bpb, 3)} bits/byte` : `test acc ${fmt((mt.trained || {}).acc, 4)}`;
-    $("tr-sum").innerHTML = `<span>norm² trained <b>${fmtG(gs.norm2_trained)}</b> · min-norm <b>${fmtG(gs.norm2_minnorm)}</b> · ratio <b>${fmt(gs.ratio, 1)}×</b></span>` +
-      `<span>step 0 norm² ${fmtG(gs.norm2_step0)}, already ${fmt(gs.ratio_step0, 2)}× its own min-norm</span><span>${met}</span><span>min-norm function check ${fmtG(gs.func_maxrel)}</span>`;
+    $("tr-sum").innerHTML = `<span>norm² trained <b>${fmtG(gs.norm2_trained)}</b> · balanced <b>${fmtG(gs.norm2_minnorm)}</b> · ratio <b>${fmt(gs.ratio, 1)}×</b></span>` +
+      `<span>step 0 norm² ${fmtG(gs.norm2_step0)}, already ${fmt(gs.ratio_step0, 2)}× its own balanced point</span><span>${met}</span><span>balanced function check ${fmtG(gs.func_maxrel)}</span>`;
     $("tp-bench").style.display = isTxt() ? "" : "none";
     ["im-bench", "cl-bench", "dl-bench"].forEach(id => $(id).style.display = isTxt() ? "none" : "");
     $("sd2-bench").style.display = ST.run === "img_mnist_sh_chi32_lr0.003_ce" ? "" : "none";
@@ -987,7 +990,7 @@ function renderTrees(T, el) {
     chart($("cs-plot"), { series: S, ylog: true, xlabel: "node height (0 = leaves)", ylabel: "class separation (mean over nodes)", height: 250, xfmt: "d", xtickvalues: d3.range(0, 7) });
   }
   subs.push(drawClasses);
-  seg($("cl-g"), [["trained", "Trained"], ["minnorm", "Min-norm"], ["step0", "Step 0"], ["gauge_free", "Gauge-free (data metric)"]], clg, v => { clg = v; drawClasses(); });
+  seg($("cl-g"), [["trained", "Trained"], ["minnorm", "Balanced"], ["step0", "Step 0"], ["gauge_free", "Gauge-free (data metric)"]], clg, v => { clg = v; drawClasses(); });
 
   // ---------- (f) seeds
   let sg = "minnorm";
@@ -1007,11 +1010,11 @@ function renderTrees(T, el) {
     const TT = SU.templates, lim = d3.max(Object.values(TT).flat(2), Math.abs) || 1;
     $("sd2-tiles").innerHTML = Object.entries(TT).map(([r, ts]) => `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0;font-family:var(--font-ui);font-size:12px;color:var(--ink-2)"><span style="width:4.5rem">${(r.match(/_s(\d)_/) || [0, "0"])[1] === "0" ? "seed 0" : "seed " + r.match(/_s(\d)_/)[1]}</span>${ts.map(t => tileSVG(t, 4, 4, lim, 8)).join("")}</div>`).join("");
     const X = SD.cross_model_leaf_map_minnorm || {};
-    $("sd2-tab").innerHTML = `<tr><th>leaf-map subspace overlap, different loss / data (min-norm)</th><th>k=2</th><th>k=4</th><th>k=8</th></tr>` +
+    $("sd2-tab").innerHTML = `<tr><th>leaf-map subspace overlap, different loss / data (balanced)</th><th>k=2</th><th>k=4</th><th>k=8</th></tr>` +
       Object.entries(X).map(([k, v]) => `<tr><td class="mono">${esc(k.replace(/img_|_sh_chi32_lr0\.003/g, "").replace("|", " vs "))}</td><td>${fmt(v[2], 2)}</td><td>${fmt(v[4], 2)}</td><td>${fmt(v[8], 2)}</td></tr>`).join("");
   }
   subs.push(drawSeeds);
-  seg($("sd2-g"), [["trained", "Trained"], ["minnorm", "Min-norm"]], sg, v => { sg = v; drawSeeds(); });
+  seg($("sd2-g"), [["trained", "Trained"], ["minnorm", "Balanced"]], sg, v => { sg = v; drawSeeds(); });
 
   // ---------- (g) dead leaf directions
   function drawDead() {
@@ -1049,7 +1052,7 @@ function renderEmergence(E, el) {
   el.innerHTML = `
   <div class="bench" style="margin-top:1.25rem"><div class="controls"><span><span class="lbl">Checkpoint</span><input id="em-k" type="range" min="0" max="${K - 1}" step="1" value="${K - 1}" style="width:min(320px,60vw)"></span><span class="nums" id="em-kl" style="margin:0"></span></div>
     <div class="verified">The slider drives the snapshot views below (eigenvalues, spectra, tree norms). Runs share checkpoint indices (30 log-spaced + step 0); SGD runs are 4× longer.</div></div>
-  <div class="bench"><div class="ph">(a) Distance from balance during training: norm² trained / min-norm <span class="pill tr">trained</span><span class="pill mn">min-norm</span></div>
+  <div class="bench"><div class="ph">(a) Distance from balance during training: norm² trained / balanced <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span></div>
     <div class="legend" id="em-rleg"></div><div id="em-ratio"></div>
     <div class="controls" style="margin-top:0.6rem"><span><span class="lbl">Matched loss</span><span class="seg" id="em-mfam"></span></span></div>
     <div class="scroll"><table id="em-mtab"></table></div><div class="cap">${capT("cap-emratio")}</div></div>
@@ -1067,11 +1070,11 @@ function renderEmergence(E, el) {
     <div class="three" id="em-eig"></div>
     <div class="cap">${capT("cap-emstaged")}</div></div>
   <div class="bench"><div class="controls"><span><span class="lbl">Model</span><span class="seg" id="em-tr"></span></span><span><span class="lbl">Core / leg</span><select id="em-tm"></select></span></div>
-    <div class="ph">(d) Tucker spectra over training <span class="pill tr">trained</span><span class="pill mn">min-norm</span></div>
+    <div class="ph">(d) Tucker spectra over training <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span></div>
     <div class="two"><div class="panel"><div class="ph">Effective rank vs step (trained gauge)</div><div id="em-er"></div></div>
       <div class="panel"><div class="ph">Spectrum at the slider checkpoint</div><div class="legend" id="em-spleg"></div><div id="em-sp"></div></div></div>
     <div class="two" style="margin-top:0.6rem"><div class="panel"><div class="ph">Per-class test accuracy, MNIST tree <span class="pill gf">gauge-free</span></div><div class="controls"><span class="seg" id="em-car"></span></div><div class="legend" id="em-caleg"></div><div id="em-ca"></div></div>
-      <div class="panel"><div class="ph">Tree core norm² per level at the slider checkpoint <span class="pill tr">trained</span></div><div class="legend" id="em-tnleg"></div><div id="em-tn"></div></div></div>
+      <div class="panel"><div class="ph">Tree core norm² per level at the slider checkpoint <span class="pill tr">trained gauge</span></div><div class="legend" id="em-tnleg"></div><div id="em-tn"></div></div></div>
     <div class="cap">${capT("cap-emtucker")}</div></div>`;
 
   // ---------- slider
@@ -1083,15 +1086,18 @@ function renderEmergence(E, el) {
   subs.push(function ratio() {
     const S = RUNS.map(([r]) => ser(r, E[r].norm_ratio, { lab: `ratio at ` }));
     legend($("em-rleg"), S.map(s => [s.color, `${s.name} (${dashName(s.dash)})`]).concat([[css("--ink-3"), "filled dots = chain, hollow = MNIST tree", true]]));
-    chart($("em-ratio"), { series: S, xlog: true, ylog: true, xlabel: "training step (log)", ylabel: "norm² trained / min-norm", height: 300, yfmt: "~g" });
+    chart($("em-ratio"), { series: S, xlog: true, ylog: true, xlabel: "training step (log)", ylabel: "norm² trained / balanced", height: 300, yfmt: "~g" });
   });
   let mfam = "chain";
   function mtab() {
     const M = (E.matched || {})[mfam]; if (!M) return;
-    const fq = a => (a || []).map(v => fmt(v, 2)).join(" ");
-    const extra = mfam === "chain" ? ["Hankel rank A / S", r => `${r.adam_hankel_rank} / ${r.sgd_hankel_rank}`] : ["mean class acc A / S", r => `${fmt(d3.mean(r.adam_class_acc), 3)} / ${fmt(d3.mean(r.sgd_class_acc), 3)}`];
-    $("em-mtab").innerHTML = `<tr><th>${M.loss} level</th><th>Adam step</th><th>SGD step</th><th>Adam loss</th><th>SGD loss</th><th>Adam ratio</th><th>SGD ratio</th><th>q_rel Adam (per bond)</th><th>q_rel SGD</th><th>${extra[0]}</th></tr>` +
-      M.rows.map(r => `<tr><td>${fmtG(r.level)}</td><td>${r.adam_step}</td><td>${r.sgd_step}</td><td>${fmt(r.adam_loss, 3)}</td><td>${fmt(r.sgd_loss, 3)}</td><td><b>${fmt(r.adam_norm_ratio, 2)}</b></td><td><b>${fmt(r.sgd_norm_ratio, 2)}</b></td><td class="mono">${fq(r.adam_q_rel)}</td><td class="mono">${fq(r.sgd_q_rel)}</td><td>${extra[1](r)}</td></tr>`).join("");
+    const runs = (M.runs || []).filter(r => E[r]), lab = r => (RUNS.find(x => x[0] === r) || [r, r])[1];
+    const xh = mfam === "chain" ? "Hankel rank" : "mean class acc";
+    const xv = o => mfam === "chain" ? (o.hankel_rank != null ? o.hankel_rank : "–") : (o.class_acc ? fmt(d3.mean(o.class_acc), 3) : "–");
+    $("em-mtab").innerHTML = `<tr><th rowspan="2">${esc(M.loss.replace("_", " "))} level</th>${runs.map(r => `<th colspan="3" style="text-align:center">${esc(lab(r))}</th>`).join("")}</tr>` +
+      `<tr>${runs.map(() => `<th>step</th><th>norm² ratio</th><th>${xh}</th>`).join("")}</tr>` +
+      M.rows.map(row => `<tr><td>${fmtG(row.level)}</td>${runs.map(r => { const o = (row.runs || {})[r];
+        return o ? `<td>${o.step}</td><td><b>${fmt(o.norm_ratio, 2)}</b></td><td>${xv(o)}</td>` : "<td>–</td><td>–</td><td>–</td>"; }).join("")}</tr>`).join("");
   }
   subs.push(mtab);
   seg($("em-mfam"), [["chain", "Chain (val bits/byte)"], ["img", "MNIST tree (val loss)"]], mfam, v => { mfam = v; mtab(); });
@@ -1163,7 +1169,7 @@ function renderEmergence(E, el) {
     let j = -1; ms.forEach((s, i) => { if (s <= E[tr].steps[k]) j = i; });
     const S = [{ name: `trained, step ${E[tr].steps[k]}`, color: gcol("trained"), r: 2.4, points: T[k].map((v, i) => ({ x: i + 1, y: v })) },
       { name: "trained, step 0", color: css("--ref"), dash: "5 4", dots: false, points: T[0].map((v, i) => ({ x: i + 1, y: v })) }];
-    if (TM && j >= 0) S.push({ name: `min-norm, step ${ms[j]}`, color: gcol("minnorm"), r: 2.4, points: TM[j].map((v, i) => ({ x: i + 1, y: v })) });
+    if (TM && j >= 0) S.push({ name: `balanced, step ${ms[j]}`, color: gcol("minnorm"), r: 2.4, points: TM[j].map((v, i) => ({ x: i + 1, y: v })) });
     legend($("em-spleg"), S.map(s => [s.color, s.name]));
     chart($("em-sp"), { series: S, ylog: true, xlabel: "index", ylabel: "singular value", height: 240, xfmt: "d" });
   }
@@ -1197,48 +1203,61 @@ function renderEmergence(E, el) {
 // ================================================================ MAIN BODY (v2): one claim per figure
 // All text drawn ON the main charts lives here, so wording can change without touching code. {placeholders} are filled from data.
 const ANNOT = {
+  PILLS: { tr: "the tensors exactly as training left them", mn: "the same function rewritten with the smallest total squared weights",
+    gf: "measured through the outputs; the same in any gauge", s0: "the network at initialisation, before any training" },
+  FEATS: { legend: "bold = beats the last-three-bytes baseline" },
   LADDER: {
     // row labels for MNIST log-loss tree, patch 36, trained gauge; key = h<height>d<direction>
     rows: { h2d0: "diagonal strokes", h2d1: "strokes leaning left vs right", h3d0: "horizontal bar vs right-hand arc",
       h3d3: "vertical stem vs stroke end", h4d0: "bottom bar of a 2 vs vertical stem", h4d2: "bowl of a 3/5 vs stem of a 7/9/4",
       h5d0: "9 vs 3/5/8", h5d1: "2/7 vs 3" },
-    hiHead: "8 highest projection", loHead: "8 lowest", purHead: "class purity",
-    purFoot: "dashed: 50 random images ({r})", minnormNote: "Min-norm gauge: individual crops are not stored, so each half shows the mean receptive field of the 50 highest / lowest images.",
+    hiHead: "8 test images with the highest score", loHead: "8 with the lowest", purHead: "class purity",
+    purFoot: "dashed: 50 random images ({r})", minnormNote: "Balanced gauge: individual crops are not stored, so each half shows the mean receptive field of the 50 highest / lowest images.",
   },
   SPANS: [
     { gauge: "minnorm", node: 28, dir: 0, side: "top", title: "ends in “d␣”" },
     { gauge: "minnorm", node: 29, dir: 1, side: "top", title: "ends in “.”" },
   ],
-  LAG: { below: "trained falls below the\nuntrained chain here", nothing: "≈ 0 bits recovered", mi: "how much this byte tells you\nabout the next one",
-    names: { chi64: "trained χ=64", chi128: "trained χ=128", step0: "untrained (copy init) χ=64", mi: "data: I(byte j back; next byte)", H: "byte entropy", minnorm: "χ=64, min-norm states" } },
-  RESET: { letter: "×{f} per letter", space: "×{f} per space", newline: "×{f} per newline" },
+  LAG: { untrained: "untrained: the window's first bytes\nstay most decodable", below: "trained falls below the\nuntrained chain here", nothing: "≈ 0 bits recovered", mi: "how much this byte tells you\nabout the next one",
+    names: { chi64: "trained χ=64", chi128: "trained χ=128", step0: "untrained (copy init) χ=64", mi: "data, not the model: what byte j back tells about the next byte", H: "byte entropy", minnorm: "χ=64, balanced states" } },
+  RESET: { letter: "×{f} per letter", space: "×{f} per space", newline: "×{f} per newline", all: "all windows",
+    note: "Each line starts at the first lag at which that kind of boundary can have been crossed since the changed letter." },
   CARDS: {
     ids: ["trained/state PCA/0", "trained/state PCA/1", "trained/state PCA/2"],
     titles: { "trained/state PCA/0": "just read a space vs end of a word", "trained/state PCA/1": "word-initial consonant → vowel next",
       "trained/state PCA/2": "sentence boundary → capital next" },
-    band: "20 random directions", hint: "click to colour the live text ↓", selected: "colouring the live text ↓",
+    band: "range for 20 random directions ({lo}–{hi} bits)", cost: "freezing it costs {b} bits/byte · {z} s.d. above a random direction", hint: "click to colour the live text ↓", selected: "colouring the live text ↓",
   },
   EMERGE: {
     titles: { a: "Loss <span>validation bits per byte</span>", b: "Memory <span>bits the state holds about an earlier byte (linear probe)</span>",
       c: "Forgetting at boundaries <span>per-step shrink of a one-letter change's effect (1 = nothing forgotten)</span>", d: "Word position <span>probe accuracy</span>" },
-    lossHalf: "½ of the loss drop", peak: "peaks at {v} bits, settles at {w}",
-    reset: "space starts erasing memory: step {s},\n{p}% of the loss drop done", lessThan: "here a space erases\nless than a letter",
+    lossHalf: "½ of the loss drop", guide: "space reset half-way", peak: "peaks at {v} bits, settles at {w}",
+    reset: "space starts erasing memory: step {s},\n{p}% of the loss drop done", lessThan: "here a space erases less than a letter",
     lag1: "1 byte back", lag3: "3 bytes back", letter: "after a letter", space: "after a space", one: "1 = nothing forgotten",
     plateauNote: "Shrink factors are not drawn while the loss is still on its initial plateau (the state carries nothing yet).",
     clipNote: "Points outside 0.2–1.3 are clipped to the panel.",
   },
-  MATCHED: { adam: "Adam: reset by {b} bits/byte", sgd: "SGD: reset only by {b} bits/byte", none: "no reset (factor 1)" },
+  MATCHED: { adam: "Adam: reset by {b} bits/byte", sgd: "SGD: reset only by {b} bits/byte", none: "no reset (factor 1)",
+    xlabel: "validation bits/byte (lower = later in training) →", xlabelShort: "val bits/byte (lower = later) →", ylabel: "shrink factor after a space" },
   STAGES: { order: "modes switch on in order", pred: "η² prediction" },
-  TRUNC: { half: "half the rank is enough\n(balanced gauge)", chance: "same truncation in the\ntrained gauge: chance", full: "full model", allcores: "all non-root cores at rank 16" },
+  TRUNC: { one: "one core at a time:\nrank 16 is enough", allMn: "all cores at once, balanced: {v}", allTr: "all cores at once, trained: {v}", chance: "chance (10%)",
+    full: "full model", allcores: "all non-root cores at rank 16", legendLine: "one core truncated, height {h}", legendNote: "height 1 = just above the leaves" },
 };
 
 const IC = DATA.interp_chain || {}, IT = DATA.interp_trees || {}, IE = DATA.interp_emergence || {}, EM = DATA.emergence || {};
 const tpl = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => o[k] != null ? o[k] : m);
 const NARROW = 460;
 
+// gauge pills: hover / tap for a one-line definition
+document.addEventListener("pointerover", ev => { const p = ev.target.closest && ev.target.closest(".pill"); if (!p) return;
+  const k = ["tr", "mn", "gf", "s0"].find(c => p.classList.contains(c)); if (!k || !ANNOT.PILLS[k]) return;
+  showTip(ev, `<div class="v">${esc(p.textContent)}</div><div>${esc(ANNOT.PILLS[k])}</div>`);
+  const out = () => { hideTip(); p.removeEventListener("pointerleave", out); }; p.addEventListener("pointerleave", out); });
+document.addEventListener("click", ev => { const p = ev.target.closest && ev.target.closest(".pill"); if (!p) return;
+  const k = ["tr", "mn", "gf", "s0"].find(c => p.classList.contains(c)); if (k && ANNOT.PILLS[k]) { showTip(ev, `<div class="v">${esc(p.textContent)}</div><div>${esc(ANNOT.PILLS[k])}</div>`); setTimeout(hideTip, 3500); } });
 // "Look for:" lead-ins and gauge pills in the intro key
-document.querySelectorAll(".look").forEach(el => { el.innerHTML = el.innerHTML.replace(/^(\s*(?:<p>)?\s*)Look for:\s*/, '$1<span class="lf">Look for</span>'); });
-document.querySelectorAll(".gauge-key b").forEach(b => { const t = b.textContent.trim(), g = { trained: "trained", "min-norm": "minnorm", "gauge-free": "gaugefree" }[t];
+document.querySelectorAll(".look").forEach(el => { el.innerHTML = el.innerHTML.replace(/^(\s*(?:<p>)?\s*)Look for:?\s*/i, '$1<span class="lf">Look for</span>'); });
+document.querySelectorAll(".gauge-key b").forEach(b => { const t = b.textContent.trim(), g = { trained: "trained", "trained gauge": "trained", balanced: "minnorm", "balanced gauge": "minnorm", "min-norm": "minnorm", "gauge-free": "gaugefree" }[t];
   if (g) b.outerHTML = pill(g); });
 
 // On-chart annotations. items: {x, y} = the mark (data coords) or {px, py}; {tx, ty} = text position (data) or {dx, dy} offset (px);
@@ -1309,20 +1328,21 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
     $("ld-pill").innerHTML = pill(ST.g);
     const note = $("ld-note"); note.hidden = ST.g !== "minnorm"; note.textContent = ANNOT.LADDER.minnormNote;
     const pur = purity(ST.run, ST.g);
-    const cropsW = wide ? W - 184 - 136 - 28 : W - 16;
+    const cropsW = wide ? W - 152 - 136 - 28 : W - 16;
     let html = wide ? `<div class="hd"></div><div class="hd mid"><span>${ANNOT.LADDER.hiHead} ←</span><span></span><span>→ ${ANNOT.LADDER.loHead}</span></div><div class="hd" style="padding-left:6px">${ANNOT.LADDER.purHead}</div>` : "";
     const rows = [];
     L.forEach((nd, hi) => {
       const [h, w] = nd.shape, a = w / h, dirs = ST.all ? d3.range(nd.dirs.length) : (isDefault() ? PICK[nd.height] : [0, 1]);
-      let per = 8, H;
-      if (wide) H = Math.min(44, ((cropsW - 13) / 2 - 7 * 3) / (8 * a));
+      let per = 8, H; const stack = wide && nd.height <= 2;   // small receptive fields: high / low on separate lines, larger crops
+      if (stack) H = Math.min(nd.height === 1 ? 36 : 52, (cropsW - 7 * 3 - 22) / (8 * a));
+      else if (wide) H = Math.min(44, ((cropsW - 13) / 2 - 7 * 3) / (8 * a));
       else { H = Math.min(44, (cropsW - 7 * 3) / (8 * a)); if (H < 22) { per = 4; H = Math.min(44, (cropsW - 3 * 3) / (4 * a)); } }
       dirs.forEach((r, j) => {
         const d = nd.dirs[r], key = `h${nd.height}d${r}`, an = isDefault() ? ANNOT.LADDER.rows[key] : null;
         rows.push({ nd, d, r, j, n: dirs.length, H, per, an, hi });
-        html += `<div class="lab${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}">${j === 0 ? icon(nd.box) : `<span class="ico"></span>`}<span class="h">${j === 0 ? `<b>height ${nd.height}</b> · ${h}×${w} px` : ""}</span>` +
-          `<span class="a${an ? "" : " none"}">${an ? esc(an) : `direction ${r}`}</span></div>` +
-          `<div class="crops${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}"><div class="half top" data-l="high"></div><div class="div"></div><div class="half bot" data-l="low"></div></div>` +
+        html += `<div class="lab${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}">${j === 0 ? icon(nd.box) + `<span class="h"><b>height ${nd.height}</b><br>${h}×${w} px</span>` : ""}</div>` +
+          `<div class="crops${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}"><div class="rdesc${an ? "" : " none"}">${an ? esc(an) : `direction ${r + 1}`}</div>` +
+          `<div class="pair${stack ? " stack" : ""}"><div class="half top" data-l="highest"></div><div class="div"></div><div class="half bot" data-l="lowest"></div></div></div>` +
           (j === 0 && wide ? `<div class="pur grp" style="grid-row:span ${dirs.length}"><div><b>${fmt(pur[hi], 2)}</b></div><div class="bar"><i style="width:${100 * pur[hi]}%"></i><u style="left:${100 * RANDOM_PURITY}%"></u></div></div>` : "");
       });
     });
@@ -1336,9 +1356,9 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
       else [["top", d.mean_top, "mean of top 50"], ["bot", d.mean_bottom, "mean of bottom 50"]].forEach(([k, im, t]) => { const f = document.createElement("figure"); f.className = "mean";
         f.appendChild(crop(im, h, w, Math.min(2 * H, 88))); const c = document.createElement("figcaption"); c.textContent = t; f.appendChild(c); el.querySelector("." + k).appendChild(f); });
     });
-    host.querySelectorAll(".lab").forEach(el => { const R = rows[+el.dataset.row], d = R.d;
+    host.querySelectorAll(".crops .rdesc").forEach(el => { const R = rows[+el.parentElement.dataset.row], d = R.d;
       const hist = hh => d3.range(10).map(c => [c, hh[c]]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => `${esc(lab(c))} ${n}`).join(" · ");
-      el.onpointermove = ev => showTip(ev, `<div class="l">node ${R.nd.node}, height ${R.nd.height}, direction ${R.r} (σ ${fmt(d.s, 2)}, ${(100 * d.var_frac).toFixed(1)}% of state variance)</div><div>top 50: ${hist(d.class_hist_top)}</div><div>bottom 50: ${hist(d.class_hist_bottom)}</div><div class="l">pixels rows ${R.nd.box[0]}–${R.nd.box[1]}, cols ${R.nd.box[2]}–${R.nd.box[3]}</div>`);
+      el.onpointermove = ev => showTip(ev, `<div class="l">node ${R.nd.node}, height ${R.nd.height}, direction ${R.r + 1} (σ ${fmt(d.s, 2)}, ${(100 * d.var_frac).toFixed(1)}% of state variance)</div><div>top 50: ${hist(d.class_hist_top)}</div><div>bottom 50: ${hist(d.class_hist_bottom)}</div><div class="l">pixels rows ${R.nd.box[0]}–${R.nd.box[1]}, cols ${R.nd.box[2]}–${R.nd.box[3]}</div>`);
       el.onpointerleave = hideTip; });
     const pm = $("ld-purmini");
     if (!wide && pm) { const r = chart(pm, { series: [{ name: "class purity", color: css("--accent"), points: pur.map((v, i) => ({ x: i + 1, y: v, label: `height ${i + 1}` })) },
@@ -1390,7 +1410,7 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
     const bits = met === "info_bits";
     const S = [
       bits && { name: N.H, color: css("--ink-3"), dash: "1 4", dots: false, width: 1.2, points: P(LG.entropy_bits), notip: true },
-      { name: N.step0, color: css("--ref"), dash: "7 5", r: 2.5, width: 2, points: P(LG.chi64_step0[met]) },
+      { name: N.step0, color: css("--ink-2"), dash: "7 5", r: 2.5, width: 2.2, points: P(LG.chi64_step0[met]) },
       { name: N.chi128, color: css("--s1"), r: 2.5, width: 1.8, points: P(LG.chi128[met]) },
       mn && { name: N.minnorm, color: gcol("minnorm"), dash: "3 3", r: 2, width: 1.6, points: P(LG.chi64_minnorm[met]) },
       { name: N.chi64, color: css("--accent"), r: 3.4, width: 3.2, points: P(LG.chi64[met]) },
@@ -1404,8 +1424,8 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
     const T = LG.chi64.info_bits;
     annotate(r, $("lag-plot"), [
       { x: 3, y: T[3], tx: 4.2, ty: 2.25, anchor: "start", text: ANNOT.LAG.below },
-      { x: 9, y: T[9], tx: 11.3, ty: 0.55, text: ANNOT.LAG.nothing },
       { x: 4, y: LG.mi_next_byte_bits[4], tx: 5.6, ty: 1.55, anchor: "start", text: ANNOT.LAG.mi, kdx: 10, kdy: 16 },
+      { x: 14, y: LG.chi64_step0.info_bits[14], tx: 12.6, ty: 3.15, anchor: "middle", text: ANNOT.LAG.untrained },
     ]);
   });
   seg($("lag-m"), [["info_bits", "Bits"], ["acc", "Accuracy"]], met, v => { met = v; draw(); });
@@ -1418,8 +1438,9 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
   const order = ["in_quote"].concat(FT.map(f => f.feature).filter(f => f !== "in_quote"));
   el.innerHTML = `<caption style="caption-side:top;text-align:left;font-family:var(--font-ui);font-size:12px;color:var(--ink-3);padding-bottom:0.3rem">Held-out linear-probe balanced accuracy: what the χ=64 state knows beyond the last three bytes</caption>` +
     `<tr><th>feature</th><th>state χ=64</th><th>state χ=128</th><th>last 3 bytes</th><th>untrained chain</th><th>chance</th></tr>` +
+    (($("feats-leg") || {}).textContent = ANNOT.FEATS.legend, "") +
     order.map(k => { const f = FT.find(x => x.feature === k), up = f.chi64.bacc > f.ctrl_last3.bacc + 0.03;
-      return `<tr class="${k === "in_quote" ? "head" : "dim"}"><td>${NM[k] || k}</td><td>${up ? `<span class="up">${fmt(f.chi64.bacc, 2)}</span>` : fmt(f.chi64.bacc, 2)}</td><td>${fmt(f.chi128.bacc, 2)}</td><td>${fmt(f.ctrl_last3.bacc, 2)}</td><td>${fmt(f.chi64_step0.bacc, 2)}</td><td>${fmt(f.bacc_majority, 2)}</td></tr>`; }).join("");
+      return `<tr class="${k === "in_quote" ? "head" : "dim"}"><td>${NM[k] || k}</td><td>${up ? `<span class="up">${fmt(f.chi64.bacc, 2)}</span>` : fmt(f.chi64.bacc, 2)}</td><td>${f.chi128.bacc > f.ctrl_last3.bacc + 0.03 ? `<span class="up">${fmt(f.chi128.bacc, 2)}</span>` : fmt(f.chi128.bacc, 2)}</td><td>${fmt(f.ctrl_last3.bacc, 2)}</td><td>${fmt(f.chi64_step0.bacc, 2)}</td><td>${fmt(f.bacc_majority, 2)}</td></tr>`; }).join("");
 })();
 
 // ---------------------------------------------------------------- §2 RESET
@@ -1430,11 +1451,12 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
     const R = MEM[run], lags = R.lags, C = cats === "main" ? ["letter", "space", "newline"] : MEM.categories;
     const pts = (o, nn) => lags.map((l, i) => ({ x: l, y: o[met] ? o[met][i] : null, n: nn[i], label: `n = ${nn[i]} pairs` })).filter(p => p.y != null && p.n >= 30 && (met !== "ratio_geo" || p.y > 0));
     const S = C.map(c => ({ name: c === "letter" ? "only letters since the change" : `crossed a ${c}`, cat: c, color: clsColB(c), r: 3, width: 2.2, points: R.by_cat[c] ? pts(R.by_cat[c], R.by_cat[c].n) : [] }))
-      .concat([{ name: "all pairs", color: css("--ink"), width: 1.6, dash: "5 3", r: 2, points: pts(R.overall, R.overall.n) }]);
+      .concat([{ name: ANNOT.RESET.all, color: css("--ink"), width: 1.6, dash: "5 3", r: 2, points: pts(R.overall, R.overall.n) }]);
     legend($("rs-leg"), S.map(s => [s.color, s.name]));
     const lab = { ratio_geo: "remaining prediction difference (L2 ratio)", js: "JS divergence (bits)" }[met];
     const wide = ($("rs-plot").clientWidth || 700) >= NARROW;
-    const r = chart($("rs-plot"), { series: S, ylog: true, xlabel: "lag: bytes since the changed letter", ylabel: lab, height: 330, xfmt: "d", right: wide ? 120 : 16, xdomain: [-0.3, 15.3] });
+    const r = chart($("rs-plot"), { series: S, ylog: true, ytickvalues: [0.1, 0.2, 0.5, 1], xlabel: "lag: bytes since the changed letter", ylabel: lab, height: 330, xfmt: "d", right: wide ? 120 : 16, xdomain: [-0.3, 15.3] });
+    if ($("rs-note")) $("rs-note").textContent = ANNOT.RESET.note;
     if (met !== "ratio_geo" || cats !== "main") { annotate(r, $("rs-plot"), []); return; }
     const SF = R.step_factor_by_class;
     annotate(r, $("rs-plot"), ["letter", "space", "newline"].map(c => { const s = S.find(x => x.cat === c), q = s && s.points[s.points.length - 1];
@@ -1452,7 +1474,7 @@ function liveDir() {
   const d = (((LIVE.dirs || {})[LV2.g] || {})[LV2.mode] || [])[LV2.k]; return d && { ...d, gauge: LV2.g };
 }
 function setLive2(kind, g, mode, k, label) { Object.assign(LV2, { kind, g, mode, k, label }); LV2.listeners.forEach(f => f()); }
-LV.listeners.push(() => setLive2("tucker", LV.gauge, LV.mode, LV.k, `${LV.gauge === "trained" ? "trained" : "min-norm"} ${MODE_LAB[LV.mode]} Tucker #${LV.k}`));
+LV.listeners.push(() => setLive2("tucker", LV.gauge, LV.mode, LV.k, `${LV.gauge === "trained" ? "trained" : "balanced"} ${MODE_LAB[LV.mode]} Tucker #${LV.k}`));
 (function cards2() {
   const DIRS = IC.directions || [], host = $("cd-host"); if (!host || !DIRS.length) return;
   const NULL = g => ((MM.controls || {})[g] || { random: [] }).random.map(x => x.fluct_all_t8).filter(isFinite);
@@ -1467,15 +1489,15 @@ LV.listeners.push(() => setLive2("tucker", LV.gauge, LV.mode, LV.k, `${LV.gauge 
     return `<div class="delbar"><svg viewBox="0 0 ${W} ${H}" aria-label="deletion cost ${fmt(d.fluct_delete_bits, 2)} bits">` +
       `<rect x="${x(lo)}" y="6" width="${Math.max(2, x(hi) - x(lo))}" height="16" fill="${css("--ink-3")}" opacity="0.35" rx="2"/><line x1="${x(med)}" x2="${x(med)}" y1="4" y2="24" stroke="${css("--ink-2")}" stroke-width="1.2"/>` +
       `<rect x="${x(0)}" y="10" width="${Math.max(1, x(d.fluct_delete_bits) - x(0))}" height="8" fill="${gcol(d.gauge)}" rx="2"/>` +
-      `<text x="${x(lo)}" y="38" font-size="10" fill="${css("--ink-3")}">${ANNOT.CARDS.band} (${fmt(lo, 2)}–${fmt(hi, 2)})</text></svg></div>`;
+      `<text x="${x(lo)}" y="38" font-size="10.5" fill="${css("--ink-2")}">${tpl(ANNOT.CARDS.band, { lo: fmt(lo, 2), hi: fmt(hi, 2) })}</text></svg></div>`;
   }
   const card = (d, rank) => `<button class="dcard" data-id="${esc(d.id)}" aria-pressed="${isSel(d)}">
-    <div class="rk"><span>#${rank} · ${esc(d.basis)} ${d.k}${d.gauge === "minnorm" ? " · min-norm" : ""}</span><span>${d.state_var_frac != null ? (100 * d.state_var_frac).toFixed(1) + "% of variance" : ""}</span></div>
+    <div class="rk"><span>${d.basis === "state PCA" ? `principal direction ${d.k + 1}` : `${esc(d.basis)} direction ${d.k + 1}`}${d.gauge === "minnorm" ? " · balanced gauge" : ""}</span><span>${d.state_var_frac != null ? (100 * d.state_var_frac).toFixed(1) + "% of variance" : ""}</span></div>
     <div class="t2">${esc(ANNOT.CARDS.titles[d.id] || d.label)}</div>
     <div class="sub">highest projection: last byte read → next byte</div>${d.top.slice(0, 6).map(ctx).join("")}
     <div class="sub">lowest projection</div>${d.bottom.slice(0, 6).map(ctx).join("")}
     <div class="toks">raises <span class="p">${d.raises.map(t => esc(disp(t[0]))).join(" ")}</span> · lowers <span class="m">${d.lowers.map(t => esc(disp(t[0]))).join(" ")}</span></div>
-    <div class="sub">cost of deleting its fluctuations: <b style="color:var(--ink);font-family:var(--font-ui);font-size:12px;text-transform:none">${fmt(d.fluct_delete_bits, 2)} bits/byte</b> · z ${fmt(d.z, 0)}</div>${delbar(d)}
+    <div class="cost">${tpl(ANNOT.CARDS.cost, { b: `<b>${fmt(d.fluct_delete_bits, 2)}</b>`, z: fmt(d.z, 0) })}</div>${delbar(d)}
     <div class="sel-hint">${isSel(d) ? ANNOT.CARDS.selected : ANNOT.CARDS.hint}</div></button>`;
   const rank = d => DIRS.indexOf(d) + 1;  // order of interp_chain.json directions = ranked by deletion z, duplicates removed
   const main = ANNOT.CARDS.ids.map(id => DIRS.find(d => d.id === id)).filter(Boolean), more = DIRS.filter(d => !ANNOT.CARDS.ids.includes(d.id));
@@ -1522,7 +1544,7 @@ LV.listeners.push(() => setLive2("tucker", LV.gauge, LV.mode, LV.k, `${LV.gauge 
 })();
 
 // ---------------------------------------------------------------- §3 EMERGE
-const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small balanced init)"], ["chain_adam_bal", "Adam (small balanced init)"], ["chain_sgd_copy", "SGD (copy init)"]].filter(r => IE[r[0]]);
+const EM_RUNS = [["chain_adam", "Adam, copy init"], ["chain_sgd", "SGD, small init"], ["chain_adam_bal", "Adam, small init"], ["chain_sgd_copy", "SGD, copy init"]].filter(r => IE[r[0]]);
 (function emerge() {
   if (!EM_RUNS.length || !$("em2-a")) return;
   const TOG = [["chain_adam_bal", "Adam, small init"], ["chain_adam", "Adam, copy init"], ["chain_sgd", "SGD, small init"], ["chain_sgd_copy", "SGD, copy init"]].filter(r => IE[r[0]]);
@@ -1543,6 +1565,7 @@ const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small b
     const ra = chart($("em2-a"), { ...base, series: [{ name: "val bits/byte", color: css("--ink"), width: 2.2, dots: false, points: P(T.bpb_t8).map(p => ({ ...p, label: `step ${p.x}` })) }],
       ylabel: "bits/byte", yticks: 3 });
     vline(ra, lh, { dash: "4 3" }); guide(ra);
+    { const gx = ra.x(rs), endA = gx > ra.W - ra.m.r - 140; ra.svg.append("text").attr("class", "ann sub").attr("x", gx + (endA ? -4 : 4)).attr("y", ra.m.t + 9).attr("text-anchor", endA ? "end" : "start").attr("fill", css("--s2")).text(A.guide); }
     annotate(ra, $("em2-a"), [{ px: ra.x(lh), py: ra.y(at(st, T.bpb_t8, lh)), dx: 8, dy: -10, anchor: "start", text: A.lossHalf }]);
     // (b) memory
     const l1 = P(T.lag_info.map(v => v[1])), l3 = P(T.lag_info.map(v => v[3]));
@@ -1571,7 +1594,7 @@ const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small b
     const pdone = Math.round(100 * Math.max(0, Math.min(1, at(st, lp, rs))));
     annotate(rc, $("em2-c"), [
       { px: rc.x(rs), py: rc.y(clip(at(st, T.step_factor.space, rs))), dx: rc.x(rs) > rc.W * 0.6 ? -10 : 10, dy: rc.x(rs) > rc.W * 0.6 ? rc.y(0.43) - rc.y(clip(at(st, T.step_factor.space, rs))) : -(rc.y(clip(at(st, T.step_factor.space, rs))) - rc.y(1.27)), anchor: rc.x(rs) > rc.W * 0.6 ? "end" : "start", text: tpl(A.reset, { s: d3.format(",.3r")(Math.trunc(rs)), p: pdone }) },
-      mid && { x: mid.x, y: mid.y, dx: rc.x(mid.x) < rc.x(rs) - 120 ? -8 : 8, dy: -18, anchor: rc.x(mid.x) < rc.x(rs) - 120 ? "end" : "start", text: A.lessThan },
+      mid && { x: mid.x, y: mid.y, dx: -14, ty: 1.255, anchor: "end", text: A.lessThan },
       !wide && { x: fs[fs.length - 1].x, y: fs[fs.length - 1].y, kdx: 0, kdy: 12, text: `blue: ${A.letter}; green: ${A.space}; dotted: ${A.one}` },
     ]);
     // (d) optional word position
@@ -1598,13 +1621,13 @@ const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small b
         points: IE[r].steps.map((s, i) => ({ x: T.bpb_t8[i], y: T.step_factor.space[i], label: `step ${s}` })).filter((p, i) => i > 0) }; });
     const ons = S.map(s => ({ ...s, points: [onsetPt(IE[s.run])].filter(Boolean).map(p => ({ ...p, label: "reset half-way" })), line: false, dots: true, r: 5.5, hollow: true, width: 2, name: s.name + " · reset onset", notip: false }));
     legend($("mt-leg"), S.map(s => [s.color + (s.dash ? ";background:repeating-linear-gradient(90deg," + s.color + " 0 7px,transparent 7px 11px)" : ""), s.name]).concat([[css("--ink-3"), "circle: reset half-way", true]]));
-    const r = chart($("mt-plot"), { series: S.concat(ons), xlabel: "validation bits/byte (training proceeds →)", ylabel: "memory kept across a space (step factor)", height: 340, xdomain: [3.3, 1.2], ydomain: [0.35, 1.3], top: 16 });
+    const r = chart($("mt-plot"), { series: S.concat(ons), xlabel: ($("mt-plot").clientWidth || 700) < NARROW ? ANNOT.MATCHED.xlabelShort : ANNOT.MATCHED.xlabel, ylabel: ANNOT.MATCHED.ylabel, height: 340, xdomain: [3.3, 1.2], ydomain: [0.35, 1.3], top: 16, left: 66 });
     r.svg.insert("line", "g[clip-path]").attr("x1", r.m.l).attr("x2", r.W - r.m.r).attr("y1", r.y(1)).attr("y2", r.y(1)).attr("stroke", css("--ink-3")).attr("stroke-dasharray", "2 3");
-    dlabel(r, 3.25, 1, ANNOT.MATCHED.none, css("--ink-3"), { dx: 0, dy: -6 });
+    r.svg.append("text").attr("class", "dlab").attr("x", r.m.l + 6).attr("y", r.y(1) - 6).attr("fill", css("--ink-3")).text(ANNOT.MATCHED.none);
     const oa = onsetPt(IE.chain_adam), os = onsetPt(IE.chain_sgd);
     annotate(r, $("mt-plot"), [
       oa && { x: oa.x, y: oa.y, dx: -10, dy: 52, anchor: "middle", text: tpl(ANNOT.MATCHED.adam, { b: fmt(IE.chain_adam.bpb_t8_at_reset_onset, 2) }) },
-      os && { x: os.x, y: os.y, dx: 0, dy: -44, anchor: "middle", text: tpl(ANNOT.MATCHED.sgd, { b: fmt(IE.chain_sgd.bpb_t8_at_reset_onset, 2) }) },
+      os && { x: os.x, y: os.y, tx: 1.72, ty: 1.2, anchor: "middle", text: tpl(ANNOT.MATCHED.sgd, { b: fmt(IE.chain_sgd.bpb_t8_at_reset_onset, 2) }) },
     ]);
   });
 })();
@@ -1633,23 +1656,32 @@ const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small b
 (function trunc() {
   const BL = ((IT.blocks || {})["img_mnist_sh_chi32_lr0.003_ce"] || {}).gauges; if (!BL || !$("tc-plot")) return;
   let g = "minnorm";
+  const A = ANNOT.TRUNC, pc = v => (100 * v).toFixed(1) + "%";
   const draw = view(function () {
-    const C = BL[g].cores, full = BL.minnorm.full.acc, HC = ["--s3", "--s4", "--s5", "--s7", "--s8", "--s6"];
-    const S = C.map((c, i) => ({ name: `height ${c.height}`, color: css(HC[i % 6]), width: 2, r: 3,
+    const C = BL[g].cores, full = BL.minnorm.full.acc;
+    const ramp = t => d3.interpolateRgb(d3.interpolateRgb(css("--surface"), css("--s3"))(0.42), d3.interpolateRgb(css("--s3"), css("--ink"))(0.55))(t);   // height 1 light -> 6 dark
+    const S = C.map((c, i) => ({ name: tpl(A.legendLine, { h: c.height }), color: ramp(i / Math.max(1, C.length - 1)), width: 1.6, r: 2.2,
       points: Object.entries(c.trunc_rank).map(([rk, m]) => ({ x: +rk, y: m.acc, label: `core at height ${c.height}, rank ${rk}` })) }));
     const am = BL.minnorm.all_cores_trunc_rank["16"].acc, at = BL.trained.all_cores_trunc_rank["16"].acc;
-    S.push({ name: ANNOT.TRUNC.full, color: css("--ink"), dash: "5 4", dots: false, width: 1.4, notip: true, points: [{ x: 3, y: full }, { x: 25, y: full }] });
-    S.push({ name: `${ANNOT.TRUNC.allcores}, min-norm`, color: gcol("minnorm"), line: false, r: 9, points: [{ x: 16, y: am, label: "all non-root cores at rank 16, min-norm gauge" }] });
-    S.push({ name: `${ANNOT.TRUNC.allcores}, trained`, color: gcol("trained"), line: false, r: 9, points: [{ x: 16, y: at, label: "all non-root cores at rank 16, trained gauge" }] });
-    legend($("tc-leg"), S.slice(0, C.length).map(s => [s.color, `one core, ${s.name}${g === "trained" ? " (trained gauge)" : ""}`]).concat([[gcol("minnorm"), "all cores at once, min-norm", true], [gcol("trained"), "all cores at once, trained", true]]));
+    S.push({ name: A.full, color: css("--ink"), dash: "5 4", dots: false, width: 1.4, notip: true, points: [{ x: 3, y: full }, { x: 25, y: full }] });
+    S.push({ name: A.chance, color: css("--ink-3"), dash: "1 3", dots: false, width: 1.4, notip: true, points: [{ x: 3, y: 0.1 }, { x: 25, y: 0.1 }] });
+    S.push({ name: `${A.allcores}, balanced`, color: gcol("minnorm"), line: false, dots: false, points: [{ x: 16, y: am, label: "all non-root cores at rank 16, balanced gauge" }] });
+    S.push({ name: `${A.allcores}, trained`, color: gcol("trained"), line: false, dots: false, points: [{ x: 16, y: at, label: "all non-root cores at rank 16, trained gauge" }] });
+    legend($("tc-leg"), S.slice(0, C.length).map(s => [s.color, s.name + (g === "trained" ? " (trained gauge)" : "")]).concat([[css("--ink-3"), A.legendNote, false]]));
+    $("tc-leg").lastElementChild.querySelector("i").style.display = "none";
     const r = chart($("tc-plot"), { series: S, xlabel: "Tucker rank kept on every leg (of 32)", ylabel: "test accuracy", height: 340, xdomain: [3, 25], ydomain: [0, 1.04], xtickvalues: [4, 8, 12, 16, 20, 24], xfmt: "d", top: 16 });
-    dlabel(r, 3.2, full, `${ANNOT.TRUNC.full} ${fmt(full, 3)}`, css("--ink-2"), { dx: 0, dy: -6 });
+    [[am, "minnorm"], [at, "trained"]].forEach(([v, gg]) => r.svg.append("circle").attr("cx", r.x(16)).attr("cy", r.y(v)).attr("r", 9).attr("fill", "none").attr("stroke", gcol(gg)).attr("stroke-width", 3));
+    dlabel(r, 24.9, full, `${A.full} ${pc(full)}`, css("--ink-2"), { dx: 0, dy: -6, anchor: "end" });
+    dlabel(r, 24.9, 0.1, A.chance, css("--ink-3"), { dx: 0, dy: 15, anchor: "end" });
+    const wide = r.W >= NARROW;
     annotate(r, $("tc-plot"), [
-      { x: 16, y: am, tx: 19.6, ty: 0.62, anchor: "middle", text: ANNOT.TRUNC.half },
-      { x: 16, y: at, tx: 20.4, ty: 0.3, anchor: "middle", text: ANNOT.TRUNC.chance },
+      { x: 16, y: am, dx: 16, dy: 26, anchor: "start", dot: false, text: tpl(A.allMn, { v: pc(am) }), kdx: 14, kdy: 0 },
+      { x: 16, y: at, dx: 16, dy: -2, anchor: "start", leader: false, dot: false, text: tpl(A.allTr, { v: pc(at) }), kdx: 14, kdy: 0 },
+      { x: 15.6, y: d3.min(C, c => c.trunc_rank["16"].acc), tx: 6, ty: 0.93, anchor: "middle", text: A.one, kdx: -14, kdy: -10 },
     ]);
+    if (wide) r.svg.selectAll("text.ann").filter(function () { return this.textContent.startsWith("all cores"); }).attr("font-weight", 600).attr("font-size", 13);
   });
-  seg($("tc-g"), [["minnorm", "Min-norm"], ["trained", "Trained"]], g, v => { g = v; draw(); });
+  seg($("tc-g"), [["minnorm", "Balanced"], ["trained", "Trained"]], g, v => { g = v; draw(); });
 })();
 
 // ================================================================ §5 / §6 hooks for data still to come

@@ -1,0 +1,35 @@
+{
+ "summary": "Tree balance, leaf maps, classes, seeds, and dead directions",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>A tensor-network tree connects data inputs to a root output. Tensors in the trained gauge (the tensors as training left them) end up far from numerical balance.[^1] This balance is restored in the balanced gauge (the same function rewritten with the change of basis that minimises the total squared weights). This minimum-norm representation exposes dead capacity in image models. Other properties are gauge-free (measured through the outputs).</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Tree balance and dead capacity",
+   "html": "<p>The leaf bond is the most unbalanced. The Adam optimiser breaks the conserved charge on every bond.[^2] In text trees, cores nearest the most recent bytes carry the most norm. A leaf map is the tensor mapping inputs to the first network bond. Image leaf states span only 18 of their 32 channels. Consequently, about a quarter of the first-level core's squared norm acts on directions the data can never produce. The balanced gauge strips this dead capacity away.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Class separation and text pair encoding",
+   "html": "<p>The image root is not block-diagonal by class. In log-loss trees, root class subspaces overlap above chance.[^3] This means classes share directions in the root core. Squared-loss and Fashion-MNIST trees overlap at or below chance. Class separation rises with height in every model.[^4] In text trees, height-1 nodes encode their pair largely additively.[^5] The node's output is mostly a sum of a first-byte part and a second-byte part. These top components do not track the dataset's bigram PMI.[^6]</p>"
+  }
+ ],
+ "captions": {
+  "tree": "<b>Trees end training unbalanced with broken conserved charges.</b> Look for extreme values on leaf bonds and non-zero charge drift. Each core is coloured by a measure like the bond log10 trace ratio (the log10 of the child-to-parent Gramian traces). Clicking a node shows its Tucker spectra.",
+  "tpairs": "<b>Top text components do not track bigram pointwise mutual information.</b> Look for top centred components plotted next to the data's bigram PMI for the same positions. A height-1 node's state is shown as a function of its byte pair. The components do not track bigram PMI (|r| ≤ 0.10).",
+  "img": "<b>Image lower levels contain leaf-map singular vectors and pair templates.</b> Look for real test patches with the highest and lowest projection on a node's top Tucker directions. Plots leaf-map singular vectors as 4x4 pixel templates alongside level-1 pair templates (left ⊗ right patch).",
+  "classes": "<b>Class separation of node states rises steadily with tree height.</b> Look for increasing Fisher ratios at higher nodes. Plots the overlap of the classes' top row spaces at the root core alongside per-class Tucker effective rank (the entropy of the singular values). Also shows gauge-free class separation by height.",
+  "tseeds": "<b>Seeds yield close spectra and overlapping leaf subspaces.</b> Look for high overlap of leaf-template subspaces versus a random baseline. Shows the distance between per-level Tucker spectra across three MNIST seeds. These spectra are close, with a normalised distance of 0.02 to 0.04.",
+  "dead": "<b>First-level cores carry squared norm on inputs the data never produces.</b> Look for the norm carried by directions of the first-level cores that no input can reach. Shows the leaf states that span only part of the bond. Plots the fraction of squared norm these dead directions carry."
+ },
+ "footnotes": [
+  "Trained squared norm is 14.5 to 29.7 times the minimum-norm equivalent, compared to 1.7 to 4.6 times at initialisation.",
+  "The conserved charge is the bond imbalance, or the difference of the two tensors' Gramians at a bond, that gradient flow would keep constant.",
+  "Root overlap is 0.31 against a random baseline of 0.125.",
+  "Measured via the Fisher ratio (between-class over within-class variance of node states).",
+  "The first and second bytes explain 49 to 86 percent of the variance in the top components, driven mostly by the second byte.",
+  "The correlation magnitude between top components and bigram PMI (pointwise mutual information of byte pairs) is less than or equal to 0.10."
+ ]
+}

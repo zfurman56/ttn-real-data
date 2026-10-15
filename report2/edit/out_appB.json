@@ -1,0 +1,53 @@
+{
+ "summary": "Byte operators, behaviour, families, dimensions, and seeds",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>What do the parts of a trained tensor network compute? Each byte acts on the hidden state as a transfer matrix M<sub>x</sub> (the 64x64 matrix a byte applies to the state). These matrices dictate how the network updates based on χ (state size). We can study the model's memory by observing how fast predictions forget a changed input byte. This measure is gauge-free (measured through the outputs). The text and figures below explore the operator eigenvalues, linguistic families, and state dimensions.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Operator spectra and memory",
+   "html": "<p>The eigenvalues of the transfer matrices are gauge-free. Under repeated application, a state lines up with the leading eigenvector at a rate set by the gap |λ<sub>2</sub>/λ<sub>1</sub>|. Boundary bytes like spaces have real leading eigenvalues and clear gaps. For 19 of the 45 most frequent bytes (mostly letters), the leading eigenvalue is a complex pair, so repetition rotates the state instead of settling it. The matrices are not normal, so their eigenvalues do not fully control short-term shrinkage. The spectral radius (the largest absolute eigenvalue) correlates better with measured memory erasure in text (Spearman 0.56 at χ=64) than the gap does (0.38).</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Empirical memory erasure",
+   "html": "<p>We can change one letter of a context and follow how long the difference in predictions survives. We measure this using centred logits (logits with their mean subtracted). Each further letter has a high shrink factor (how much of an earlier change's effect survives one more byte, where 1 means nothing forgotten), leaving 0.97 per byte. A space roughly halves the difference (0.53). Sentence ends and newlines also halve it (roughly 0.50). Four bytes after the change, 74% of the difference is left if only letters followed.[^1] This drops to 39% across spaces and 17% across newlines.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Linguistic families and order",
+   "html": "<p>Bytes cluster by their effect on predictions into linguistic families: vowels, a consonant group, and a boundary group that includes sentence-initial capitals. Transfer-matrix similarity tracks this in both the trained gauge (the tensors as training left them, correlation 0.79) and the balanced gauge (the same function rewritten with the change of basis that minimises the total squared weights, a minimum-norm representation, 0.80). The model's sensitivity to byte order matches the data's trigram statistics (correlation 0.62). We measure this sensitivity using the Jensen–Shannon (JS) divergence (a measure of difference between two probability distributions) between predictions after swapping two adjacent bytes. The algebraic commutator of two byte matrices barely predicts this order sensitivity.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Dimensions and hidden blocks",
+   "html": "<p>A Hankel matrix (a prefix-by-next-byte matrix) of centred log-probabilities reveals the effective output dimensions. The model needs 19 components for 90% of the energy, and the data needs 18.[^2] The hidden states are high-dimensional, with three principal components explaining only 19% of the variance in the trained gauge. The outputs are low-dimensional, capturing 56% of the variance in three components. Rotating the core tensor into its Tucker basis (orthogonal singular vectors for each leg) finds no hidden blocks. Zeroing the entries outside 2, 4, or 8 blocks wrecks the model just as badly as random partitions in either gauge.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Singular directions and seeds",
+   "html": "<p>The Tucker singular vectors of the core's input leg score every byte. One trained direction separates vowels from boundaries (class separation ratio η<sup>2</sup> 0.60), above what a random direction in the same embedding gives (0.38). In the balanced gauge, the best direction reaches 0.74. The whole embedding is organised by byte class, so individual vectors are only modestly special. The top readout direction separates lowercase letters from UTF-8 continuation bytes. Three random initialization seeds agree on gauge-free quantities, and their balanced-gauge spectra match within 0.5–2.7%. They share about 6 of their top 10 input-leg directions above a random-subspace null, but they do not agree on individual state vectors.</p>"
+  }
+ ],
+ "captions": {
+  "eig": "This plots the eigenvalues of the selected byte's transfer matrix divided by its spectral radius to show that boundary bytes have clear spectral gaps. Look for real leading eigenvalues on boundaries and complex pairs on letters.",
+  "stepfactor": "This plots the per-byte memory shrink factor against the spectral gap of its transfer matrix to show that the spectral radius modestly predicts memory erasure. Look for the moderate correlation where the theoretical gap matches empirical memory decay.",
+  "fixed": "This displays predicted probabilities after repeatedly feeding the same byte to show how repeated bytes settle or rotate the state. Look for states settling to fixed points or rotating when the leading eigenvalue is a complex pair.",
+  "blocks": "This shows validation loss after zeroing entries outside Tucker blocks of the core to demonstrate that the tensor has no hidden blocks. Look for forced blocks wrecking the model as badly as random masking.",
+  "families": "This plots the similarity between bytes grouped by their prediction effects, transfer matrices, or embeddings to show that bytes cluster into distinct linguistic families. Look for block clusters separating vowels, consonants, and boundaries.",
+  "commutator": "This shows the Jensen–Shannon (JS) divergence comparing predictions after swapping adjacent bytes to reveal that matrix commutators barely predict order sensitivity. Look for order sensitivity matching empirical trigram statistics better than the matrix commutator.",
+  "hankel": "This plots the singular values of the prefix-by-next-byte matrix of centred log-probabilities to show that the model matches empirical data dimensions. Look for the model closely tracking the effective dimension of the smoothed text data.",
+  "atlas": "This projection of hidden states onto their leading principal components shows that hidden states are high-dimensional. Look for the wide, high-dimensional spread of the internal state vectors.",
+  "perbyte": "This details the bits spent on each target byte and its share of the total loss to show that different bytes contribute unevenly. Look for the individual bit cost and loss contribution of each character.",
+  "ds": "This plots the gauge-dependent per-step change of the log logit scale against the prediction's entropy.",
+  "leg": "This shows byte scores on one input-leg Tucker direction to demonstrate that input-leg vectors separate vowels from boundaries. Look for the separation of vowels from spaces and capitals beyond the random baseline.",
+  "bdirs": "This plots the next-byte weights along the top right singular vector of the readout matrix to show how readout directions distinguish character types. Look for the sharp distinction between lowercase letters and UTF-8 continuation bytes.",
+  "seeds": "This displays eigenvalue distributions and subspace alignments across three training runs to show that independent seeds agree on gauge-free spectra. Look for strong agreement on spectra and top directions despite differing specific state vectors."
+ },
+ "footnotes": [
+  "These groups are formed by what actually followed in real text, making this an observation rather than a controlled intervention.",
+  "This represents an effective dimension, not a minimal realisation rank."
+ ]
+}

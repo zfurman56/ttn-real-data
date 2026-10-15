@@ -1,0 +1,36 @@
+{
+ "summary": "Gauge and balance norms, conserved charges, Adam vs SGD",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>How do training dynamics shape a tensor network's internal representation? We track this through the imbalance charge D. This charge is the difference between a child tensor's outgoing Gramian matrix and its parent's incoming Gramian matrix. A Gramian matrix is the parameter tensor contracted with itself over all legs except the bond. Gradient flow (gradient descent with an infinitesimal step size) conserves D exactly. Training ends at one point of the gauge orbit, set by the training dynamics. Discrete stochastic gradient descent (SGD) drifts from this conservation by a small, exactly predictable amount. Adam's drift is 13 to 40 times larger. The first figure below plots these dynamics. We analyzed seven models, including language-modeling chains and image-classification trees. The chains were retrained from an unbalanced copy initialization or a small balanced initialization. Under SGD from the small balanced initialization, the network outputs switch on one after another between steps 3,500 and 8,100.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Balancing the gauge removes unnecessary parameter norm",
+   "html": "<p>Every bond of a tensor network can be re-expressed by an invertible matrix on one side and its inverse on the other. This transformation forms a gauge orbit. It leaves the network's predictions unchanged. The trained gauge is the tensors as training left them. The balanced gauge is the same function rewritten with the change of basis that minimizes the total squared weights. At this balanced gauge, the imbalance charge D is zero everywhere. A trained chain model grows its squared parameter norm from 190 to about 10,700. Re-expressing this identical function in the balanced gauge drops the norm to 767. Balancing removes 93 percent of the accumulated squared norm. Training pushes scale out of the embedding layer and into the core tensors. All tested models show this behavior.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Adam breaks the balance while SGD drift is exactly predictable",
+   "html": "<p>Discrete SGD does not conserve the imbalance charge exactly. The drift equals the η<sup>2</sup> term of each step, where η is the learning rate. Integrating this term over measured gradients predicts the final Frobenius norm (the square root of the sum of squared matrix elements) of the drift to within 2.5 percent.[^1] Adam lacks this mathematical structure. Adam drives networks away from the balanced gauge regardless of its starting state. Its trained-to-balanced squared norm ratio climbs to roughly 14 on chains. SGD maintains a ratio near 1.2 from a balanced start. However, a small absolute charge under SGD does not guarantee a balanced bond. Relative to the final bond Gramians, SGD ends with a state-bond imbalance ratio of 0.38. This relative imbalance is not smaller than Adam's 0.32.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "SGD exhibits ordered learning stages and transient rank collapse",
+   "html": "<p>We measure learning stages through gauge-free network outputs. Gauge-free quantities are measured through the outputs and cannot depend on the gauge. Hankel singular values are the singular values of a model's prefix-by-next-byte prediction matrix. Under SGD from a balanced initialization, these Hankel singular values switch on one after another. This forms an ordered ramp between steps 3,500 and 8,100 rather than separated plateaus. Individual byte losses also fall in staggered waves. Frequent target bytes halve their loss by step 3,200. Rare bytes wait until step 15,350. Adam compresses this sequence into a rapid burst between steps 150 and 1,300. Both optimizers exhibit a transient low-rank phase when starting from the unbalanced copy initialization. The internal core tensors also lose effective Tucker rank during early training. The Tucker rank measures the effective rank across each matrix unfolding of a specific tensor. Training ultimately recovers this rank and spreads the core over almost all of its modes.</p>"
+  }
+ ],
+ "captions": {
+  "stages": "<b>Output Modes Switch on One After Another Under SGD.</b> Look for the sequential rise of singular values on the left and Adam's large charge drift on the right. The left chart plots Hankel singular values along SGD training. The right chart compares the Frobenius norm of the charge drift between optimizers.",
+  "norms": "<b>Balancing the Gauge Removes Most Accumulated Parameter Norm.</b> Look for the large drop in squared parameter norm when transforming the trained model to its balanced gauge. This chart compares the parameter norms of the initialization, the trained model, and the balanced gauge across individual tensors.",
+  "imbal": "<b>Training Expands the Imbalance Charge Eigenvalues.</b> Look for the wide spread of eigenvalues in the trained model compared to the initialization. The plot displays the spectra of the imbalance charge before training, after training, and at the zero-charge balanced gauge.",
+  "emratio": "<b>Adam Drives Networks Away From the Balanced Gauge.</b> Look for Adam's steep climb away from balance compared to the stable trajectory of SGD. The graph tracks the ratio of the model's trained squared norm to its balanced-gauge equivalent. The table compares these ratios at a matched validation loss.",
+  "emcharge": "<b>The Small Charge Drift Under SGD is Exactly Predictable.</b> Look for the large absolute drift in Adam compared to the tiny deviation of SGD. The chart plots the divergence of the imbalance charge from its starting value per bond. The table verifies that the drift of SGD matches its theoretical second-order term.",
+  "emstaged": "<b>Gauge-Free Metrics Reveal Staggered Learning Phases.</b> Look for the sequential drops in per-byte loss and the delayed rise of target singular values. This interactive view tracks Hankel singular values, individual target-byte losses, and transfer matrix eigenvalues across training checkpoints.",
+  "emtucker": "<b>Tensor Cores Undergo a Transient Rank Collapse.</b> Look for the initial drop in effective rank followed by a recovery to near-full rank. The plot traces the effective Tucker ranks of tensor cores across training. It includes the core spectrum and tree core norms per level."
+ },
+ "footnotes": [
+  "This precision pins down the size of the discrete-time correction; it is not a claim that the continuous-time charge is exactly conserved to 2.5 percent."
+ ]
+}

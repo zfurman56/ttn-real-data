@@ -154,7 +154,7 @@ tr.grp td { background: var(--sunk); font-weight: 600; color: var(--ink-2); }
 .toks .p { color: var(--s3); } .toks .m { color: var(--s8); }
 .live-out { font-family: var(--font-mono); font-size: 0.95rem; line-height: 2.1; white-space: pre-wrap; word-break: break-all; background: var(--sunk); border-radius: 7px; padding: 0.6rem 0.75rem; min-height: 4rem; }
 .live-out span { padding: 3px 1px; border-radius: 2px; cursor: default; }
-.live-out span.early { opacity: 0.55; }
+.live-out span.early { opacity: 0.8; }
 .live-in { width: 100%; min-height: 3.6rem; font-family: var(--font-mono); font-size: 0.95rem; padding: 0.6rem; border: 1px solid var(--rule); border-radius: 7px; background: var(--bg); color: var(--ink); resize: vertical; }
 .ramp { display: inline-block; width: 120px; height: 10px; border-radius: 3px; vertical-align: middle; }
 .pending-sec { border: 1px dashed var(--rule); border-radius: 10px; padding: 1.2rem; color: var(--ink-3); font-family: var(--font-ui); font-size: var(--step--1); margin-top: 1.25rem; }
@@ -195,11 +195,11 @@ figure.fig.wide { width: min(1440px, calc(100vw - 32px)); position: relative; le
 figure.fig .cap { font-family: var(--font-ui); font-size: var(--step--1); color: var(--ink-3); margin-top: 0.7rem; max-width: 110ch; line-height: 1.5; }
 figure.fig .cap p { margin: 0.3rem 0; }
 details.explore { margin-top: 0.7rem; border-top: 1px dashed var(--rule); padding-top: 0.35rem; }
-details.explore > summary { cursor: pointer; font-family: var(--font-ui); font-size: 12px; color: var(--ink-3); list-style: none; display: inline-flex; gap: 0.35rem; align-items: center; padding: 0.15rem 0; }
+details.explore > summary { cursor: pointer; font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: var(--accent); list-style: none; display: inline-flex; gap: 0.35rem; align-items: center; padding: 0.15rem 0; }
 details.explore > summary::-webkit-details-marker { display: none; }
 details.explore > summary::before { content: "+"; font-family: var(--font-mono); display: inline-block; width: 1em; text-align: center; color: var(--accent); }
 details.explore[open] > summary::before { content: "−"; }
-details.explore > summary:hover { color: var(--accent); }
+details.explore > summary:hover { color: var(--ink); }
 details.explore .controls { margin: 0.5rem 0 0.3rem; }
 details.explore .bench { background: var(--bg); }
 .akey { margin: 0.4rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.2rem; font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); }
@@ -210,26 +210,33 @@ svg text.ann.sub { fill: var(--ink-2); font-size: 11px; }
 svg text.dlab { font-size: 11.5px; font-family: var(--font-ui); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; font-weight: 600; }
 
 /* ladder */
-.ladder { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) 8.5rem; column-gap: 14px; align-items: center; }
-.ladder .hd { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding-bottom: 0.35rem; border-bottom: 1px solid var(--rule); align-self: end; }
+.ladder { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 8.5rem; column-gap: 14px; align-items: center; }
+.ladder .hd { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); padding-bottom: 0.35rem; border-bottom: 1px solid var(--rule); align-self: end; }
 .ladder .hd.mid { display: grid; grid-template-columns: 1fr 13px 1fr; }
 .ladder .hd.mid span:first-child { text-align: right; }
 .ladder .lab, .ladder .crops, .ladder .pur { padding: 5px 0; }
 .ladder .grp { border-top: 1px solid var(--rule); }
 .ladder .hd + .lab, .ladder .hd + .hd + .lab { border-top: 0; }
-.ladder .lab { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 8px; align-items: center; min-width: 0; }
-.ladder .lab .ico { grid-row: span 2; }
+.ladder .lab { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 8px; align-items: start; align-self: stretch; padding-top: 8px !important; min-width: 0; }
+.ladder .lab .ico { grid-row: span 1; }
 .ladder .lab .h { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); white-space: nowrap; }
 .ladder .lab .h b { color: var(--ink); font-weight: 600; }
 .ladder .lab .a { font-family: var(--font-display); font-size: 14px; font-weight: 500; color: var(--ink); line-height: 1.2; }
 .ladder .lab .a.none { font-family: var(--font-ui); font-size: 11.5px; color: var(--ink-3); font-weight: 400; }
-.ladder .crops { display: grid; grid-template-columns: 1fr 13px 1fr; align-items: start; min-width: 0; }
+.ladder .crops { min-width: 0; }
+.ladder .rdesc { font-family: var(--font-display); font-size: 14.5px; font-weight: 500; color: var(--ink); line-height: 1.2; margin: 2px 0 4px; cursor: default; }
+.ladder .rdesc.none { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); font-weight: 400; }
+.ladder .pair { display: grid; grid-template-columns: 1fr 13px 1fr; align-items: start; min-width: 0; }
+.ladder .pair.stack { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ladder .pair.stack .half.top { justify-content: flex-start; }
+.ladder .pair.stack .div { display: none; }
+.ladder .pair.stack .half::before, .ladder .pair.stack .half::before { content: attr(data-l); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-2); writing-mode: vertical-rl; transform: rotate(180deg); margin-right: 3px; }
 .ladder .half { display: flex; flex-wrap: nowrap; gap: 3px; min-width: 0; }
 .ladder .half.top { justify-content: flex-end; }
 .ladder .div { width: 1px; background: var(--ink-3); opacity: 0.6; justify-self: center; align-self: stretch; }
 .ladder figure { margin: 0; display: grid; justify-items: center; gap: 1px; }
 .ladder figure canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 2px; background: #000; }
-.ladder figure figcaption { font-family: var(--font-mono); font-size: 9.5px; line-height: 1; color: var(--ink-3); }
+.ladder figure figcaption { font-family: var(--font-mono); font-size: 11px; line-height: 1.05; color: var(--ink); font-weight: 500; }
 .ladder figure.mean figcaption { font-family: var(--font-ui); font-size: 10px; }
 .ladder .pur { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); padding-left: 6px; border-left: 1px solid var(--rule); }
 .ladder .pur .bar { position: relative; height: 10px; background: var(--sunk); border-radius: 3px; }
@@ -243,7 +250,8 @@ svg text.dlab { font-size: 11.5px; font-family: var(--font-ui); paint-order: str
   .ladder { grid-template-columns: minmax(0, 1fr); }
   .ladder .hd, .ladder .pur, .ladder .foot { display: none; }
   .ladder .lab { padding-top: 10px; }
-  .ladder .crops { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 2px; }
+  .ladder .pair { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 2px; }
+  .ladder .lab:empty { display: none; }
   .ladder .half.top { justify-content: flex-start; }
   .ladder .half::before { content: attr(data-l); font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); writing-mode: vertical-rl; transform: rotate(180deg); margin-right: 2px; }
   .ladder .div { display: none; }
@@ -273,6 +281,8 @@ svg text.dlab { font-size: 11.5px; font-family: var(--font-ui); paint-order: str
 .dcard .ctx2 em { font-style: normal; color: var(--accent); font-weight: 600; }
 .dcard .ctx2 i { font-style: normal; color: var(--ink-3); }
 .delbar svg { display: block; width: 100%; }
+.dcard .cost { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); }
+.dcard .cost b { color: var(--ink); }
 .dcard .sel-hint { font-family: var(--font-ui); font-size: 11px; color: var(--ink-3); }
 .dcard[aria-pressed="true"] .sel-hint { color: var(--accent); font-weight: 600; }
 .feats { margin-top: 1rem; }
@@ -294,62 +304,53 @@ details.app > .col { margin-bottom: 0.5rem; }
 .emstack { display: grid; gap: 2px; }
 .emp .ph3 { font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; color: var(--ink); margin: 0.2rem 0 -0.1rem; }
 .emp .ph3 span { font-weight: 400; color: var(--ink-3); }
+/* ---- Gemini-edited prose: collapsible details and footnotes ---- */
+details.more { max-width: 68ch; margin: 0.55rem 0 0.9rem; border-left: 2px solid var(--rule); padding: 0.1rem 0 0.1rem 0.8rem; }
+details.more > summary { cursor: pointer; font-family: var(--font-ui); font-size: 13.5px; color: var(--accent); list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: "+"; display: inline-block; width: 1.1em; font-weight: 700; }
+details.more[open] > summary::before { content: "−"; }
+details.more[open] { border-left-color: var(--accent); }
+details.more > div { font-size: 0.95em; color: var(--ink-2); margin-top: 0.35rem; }
+details.more > div p { margin: 0.4rem 0; }
+sup.fn { position: relative; font-family: var(--font-ui); font-size: 0.68em; line-height: 0; }
+sup.fn > a { color: var(--accent); text-decoration: none; padding: 0 0.1em; font-weight: 600; }
+sup.fn .fn-pop { display: none; position: absolute; left: 50%; bottom: 1.6em; transform: translateX(-50%); width: min(22rem, 80vw);
+  background: var(--surface); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px; padding: 0.5rem 0.65rem;
+  font-size: 12.5px; line-height: 1.45; font-weight: 400; box-shadow: 0 6px 18px rgb(0 0 0 / 0.12); z-index: 20; text-align: left; }
+sup.fn:hover .fn-pop, sup.fn:focus-within .fn-pop { display: block; }
+ol.footnotes { max-width: 68ch; margin: 1.2rem 0 0.5rem; padding-left: 1.4rem; font-family: var(--font-ui); font-size: 12.5px; color: var(--ink-3); border-top: 1px solid var(--rule); padding-top: 0.5rem; }
+ol.footnotes li { margin: 0.2rem 0; }
+ol.footnotes li:target { color: var(--ink); background: var(--accent-wash); }
+.feats .cap { margin-top: 0.4rem; }
 </style>
 
 <div class="wrap">
 <header class="top">
   <div class="txt">
-    <div class="eyebrow">Tensor networks · structure report, second version</div>
+    <div class="eyebrow">Tensor networks · structure report</div>
     <h1>Inside trained tensor networks</h1>
-    <div class="deck">What the parts of trained tree and chain tensor networks compute, read off real data: a part hierarchy in image trees, a short memory in a language chain, the order in which it is learned, and when singular values can be trusted.</div>
-    <div class="byline">Same trained models as report 1 (JAX, float32, Adam with warmup and cosine decay, batch 256), plus new training runs with 31 dense checkpoints each for §3. All analyses use held-out validation text and test images.</div>
+    <div class="deck">An interactive report opening up small tensor networks trained on real data to see what their internal parts compute.</div>
+    <div class="byline">Analyses and figures by Claude (Anthropic); page text written and edited by Gemini 3.1 Pro from fact sheets, fact-checked against the data.</div>
   </div>
 </header>
 
-<aside class="gem gem-top"><div class="gem-h">Summary written independently by Gemini 3.1 Pro</div><ol><li><b>Singular values require balance:</b> Truncating every non-root core of the MNIST tree to half rank keeps 96% accuracy in the minimum-norm gauge, but gives chance accuracy in the trained gauge.</li><li><b>Image trees form a part hierarchy:</b> Node responses transition from strokes at height 2 to half-digits at height 5, with top-class purity rising to 0.83.</li><li><b>Chains learn a short memory:</b> The trained chain forgets old context, and spaces halve how much an earlier change moves the predictions. The untrained chain keeps the whole window linearly decodable.</li><li><b>Remember, then forget:</b> Memory appears before the loss moves and overshoots while the loss falls; resets at spaces arrive much later.</li><li><b>Caveats:</b> Linear probes show what is linearly decodable, not what the model uses. Our emergence runs use one seed per optimiser, with different learning rates and steps for SGD.</li></ol></aside>
 
-<div class="col intro"><p>We open up the tensor networks trained in the first report: a <b>shared-core chain</b> (a uniform matrix-product-state
-language model that reads TinyStories one byte at a time, one core A of shape χ×32×χ used at every step) and <b>tree tensor
-networks</b> over 16 bytes or over the 64 4×4 patches of an MNIST / Fashion-MNIST image. We ask what their parts compute, using
-deliberately simple tools: the Tucker singular vectors of each core read on real data (top- and bottom-activating examples), linear
-probes, and deletions with random-direction controls. §1–§3 use the networks as transparent models and could be asked of any
-network; §4 and Appendix A are where the tensor-network structure itself (Tucker ranks, gauge, balance) matters. Four results:</p>
-<ol class="findings">
-<li><b>Image-tree nodes form a part hierarchy</b>: strokes at height 2, digit parts at height 4, half-digits at height 5 (§1).</li>
-<li><b>The language chain is a short memory</b>, about the last 3–5 bytes, that resets at spaces — while the untrained chain keeps its
-whole window decodable (§2).</li>
-<li><b>It learns to remember before it learns to forget</b>: memory of recent bytes is there before the loss
-moves and overshoots; resets at spaces arrive only when 85–98% of the loss drop is done, and the optimiser sets the route (§3).</li>
-<li><b>Singular values pick out the directions that matter only at the balanced point</b>, at least for truncation: truncating every non-root core of the MNIST tree
-to half its Tucker rank keeps 96% accuracy at the minimum-norm gauge and gives chance in the trained gauge (§4).</li>
-</ol>
-<p class="gauge-key">Pills mark the few results that depend on the gauge (the free choice of basis on every bond):
-<b>trained</b> = the tensors exactly as training left them; <b>min-norm</b> = the same function re-expressed at the point of its gauge
-orbit with the least parameter norm (the balanced gauge); <b>gauge-free</b> = measured through the outputs. Everything about balance
-itself is in Appendix A.</p></div>
+<div class="intro"><div class="col"><p>We study a chain tensor network predicting text one byte at a time, and tree networks over image patches or text. We show which real examples most strongly activate each singular direction of a tensor. A singular direction is a singular vector of the tensor reshaped into a matrix along one leg. Linear probes decode hidden information from the network state. We measure the shrink factor for how much of an earlier change's effect survives one more byte.</p><p>The same network can be written in equivalent bases on its internal bonds (its gauge); 'trained gauge' means the tensors exactly as training left them, 'balanced gauge' the equivalent form with the smallest total squared weights, and 'gauge-free' a measurement through the outputs that is the same in any gauge.</p></div>
+<details class="more"><summary>Model architecture and training details</summary><div><p>The language chain applies one 3-index tensor, called a core, at every step. It uses a state size of 64 and reaches 1.24 bits per byte on held-out text. A larger model with a state size of 128 reaches 1.10 bits per byte. The tree networks process 64 four-by-four patches of an MNIST or Fashion-MNIST image, or 16 bytes of text. The image tree achieves 98.7% test accuracy on MNIST. We trained all models in JAX using the Adam optimizer with warmup, cosine decay, and a batch size of 256. We ran four extra chain trainings with 31 checkpoints each to study learning dynamics. Balance details are in the appendix (collapsed at the bottom of the page).</p></div></details>
+<div class="col"><ol class="findings"><li>Image-tree nodes form a part hierarchy. Higher tree nodes respond to larger pieces of digits, and the top ones are class-specific (§1).</li><li>An untrained chain keeps every byte of its window decodable, so the forgetting is learned. After a space, an earlier change moves the predictions about half as much (§2).</li><li>Memory of recent bytes overshoots its final level early. The network learns to forget at spaces only late in training, when 85–98% of the loss drop is done (§3).</li><li>For truncation, singular values pick out the important directions only in the balanced gauge: truncating every non-root MNIST tree core to half its Tucker rank<sup class="fn"><a href="#fn-intro-1" id="fnr-intro-1">1</a><span class="fn-pop" role="note">The Tucker rank is the number of singular directions kept on each leg of a 3-index tensor.</span></sup> keeps 95.6% accuracy (§4).</li></ol></div><ol class="footnotes"><li id="fn-intro-1">The Tucker rank is the number of singular directions kept on each leg of a 3-index tensor. <a href="#fnr-intro-1" aria-label="back">↩</a></li></ol></div>
 <nav class="toc" aria-label="Sections">
   <a href="#s1">§1 A part hierarchy</a><a href="#s2">§2 A short memory</a><a href="#s3">§3 Remember, then forget</a><a href="#s4">§4 Singular values</a><a href="#app">Appendix</a>
 </nav>
 
 <!-- ============================================================ §1 -->
-<h2 id="s1"><span class="sec">§1</span>Image-tree nodes form a part hierarchy</h2>
-<div class="col"><p>Take a node of the MNIST tree and one Tucker singular vector of its output leg (trained gauge). Project the node's
-state on it for every test image, and look at the real image crops (the node's receptive field) that score highest and lowest. Read
-up the tree, the pictures change kind: at height 2 (8×8 pixels) they are <b>strokes</b> — a diagonal, a left- or right-leaning
-line; at height 3 <b>stroke ends and arcs</b>; at height 4 (16×16) <b>digit parts</b> such as the bottom bar of a 2 against a
-vertical stem, or the bowl of a 3/5 against the stem of a 7/9/4; at height 5 (16×32, half the image) <b>half-digits</b>: in the default view one
-direction's top images are all 9s and its bottom ones 3s, 5s and 8s, and at another position one direction puts 50 of its top 50
-images in class 4 and 48 of its bottom 50 in class 9. The share of the most common class among a
-direction's top or bottom 50 images rises from 0.44 at height 1 to 0.83 at height 5, against 0.17 for 50 random images.</p>
-<p>These are the leading singular vectors, not hand-picked ones, and each row shows real test images, not optimised inputs. Three
-caveats: larger receptive fields necessarily show larger pieces of digits, so the pictures are qualitative examples at two sampled
-positions, not a measured hierarchy; purity is not monotone in between (0.61, 0.57, 0.55 at heights 2–4), and at the minimum-norm gauge the same kinds of
-pictures appear but the individual directions differ (height-5 purity 0.69). The Fashion-MNIST tree shows silhouette edges,
-necklines and stripe textures, with flat purity of these directions (0.45–0.55), although whole-state class
-separation still rises with height there too.</p></div>
+<h2 id="s1"><span class="sec">§1</span>Nodes detect larger pieces of digits and become class-specific</h2>
+<div class="col"><p>We ask what internal nodes in a tree tensor network compute. Moving up the tree, nodes respond to increasingly larger features. Lower nodes detect simple strokes, while top nodes distinguish highly class-specific half-digits.</p></div>
+<details class="more"><summary>How to read this section</summary><div><p><b>Model.</b> A binary tree classifies 32-by-32 pixel handwritten digits into 10 classes, minimizing log-loss (a penalty for confident wrong answers).</p><p><b>Heights and receptive fields.</b> The image is cut into 4-by-4 pixel patches. Leaves see one patch. Height-1 nodes sit just above the leaves and see two patches (4-by-8 pixels). This part of the image is their receptive field. Higher nodes see larger pieces up to the root (height 6). Each internal node merges two child states, which are vectors of size 32, using a three-index core tensor.</p><p><b>Projection.</b> To interpret a node, we reshape its core tensor into a matrix by merging the two input indices into columns and making the output index the rows. We compute its leading left singular vectors in the output space. The projection is the dot product of a real test image's state with this vector, yielding a signed score per image.</p><p><b>Gauge.</b> The network can be written in equivalent bases on its internal bonds (its gauge). "Trained gauge" means the tensors exactly as training left them. "Balanced gauge" is the equivalent form with the smallest total squared weights.</p></div></details>
+<div class="col"><p>Visual features change from simple strokes at height 2 to digit parts at height 4.<sup class="fn"><a href="#fn-s1-1" id="fnr-s1-1">1</a><span class="fn-pop" role="note">Larger receptive fields necessarily show larger pieces of digits. The pictures are qualitative examples at two sampled node positions, not a strictly measured hierarchy.</span></sup> Height-5 nodes see half the image and separate specific half-digits, distinguishing 9s from 3s, 5s, and 8s.</p></div>
 <figure class="fig wide" id="fig-ladder">
-  <h3 class="fig-t">Going up the tree, nodes respond to strokes, then digit parts, then half-digits <span id="ld-pill"></span></h3>
-  <div class="look">Look for: the pictures changing kind from height to height — strokes, then parts, then half-digits — and the class labels under each row becoming uniform near the top.</div>
+  <h3 class="fig-t">Singular directions capture strokes at the bottom and half-digits at the top. <span id="ld-pill"></span></h3>
+  <div class="look">Look for diagonal strokes in the height-2 rows and clear half-digits in the height-5 rows.</div>
   <div class="ladder-note" id="ld-note" hidden></div>
   <div id="ld-host"></div>
   <div class="purmini" id="ld-purmini"></div>
@@ -361,16 +362,14 @@ separation still rises with height there too.</p></div>
       <span><span class="lbl">Directions</span><span class="seg" id="ld-n"></span></span>
     </div>
   </details>
-  <figcaption class="cap">MNIST log-loss tree (trained gauge). Each row: one Tucker direction of a node's output leg; the 8 test crops with the highest projection, a divider, the 8 with the lowest; digits under the crops are their classes. The small grid marks the node's receptive field in the 32×32 image. Right: class purity of the top/bottom 50 by height vs 50 random images.</figcaption>
+  <figcaption class="cap">The highest and lowest activating test image crops are shown for singular directions at five tree heights. A bar chart displays the class purity for each height compared to the random baseline.</figcaption>
 </figure>
-<div class="col"><p><b>The text tree does the same with suffixes.</b> In the 16-byte text tree, a height-2 node sees 4 bytes and a height-3
-node 8. Their leading directions are suffix detectors: at the minimum-norm gauge, 94% of the 500 top-scoring 4-byte spans of one
-direction end in “d␣” (“ned ”, “ked ”), where only 19% of spans end in a space at all; one height-3 direction separates spans ending
-in “.” (83% of its top 500, against 2.1% of all spans) from spans ending in a space (95% of its bottom 500). In the trained gauge one
-height-2 direction splits “…d” from “…s” (46% and 48% of its top and bottom 500, against base rates near 4%).</p></div>
+<div class="col"><p>Class purity summarizes this separation. For each direction we take its 50 top-scoring and 50 bottom-scoring test images, find the share belonging to the most common class in each set, and average. Purity starts at 0.44, stays flat across middle heights (0.61, 0.57, 0.55), and jumps to 0.83 at height 5.<sup class="fn"><a href="#fn-s1-2" id="fnr-s1-2">2</a><span class="fn-pop" role="note">Re-expressing the network in its balanced gauge reduces the height-5 purity from 0.83 to 0.69.</span></sup> With 10 equally common classes, 50 random images average 0.17 by chance. A clothing model's purity remains flat.</p></div>
+<details class="more"><summary>Clothing image models detect textures and edges</summary><div><p>In a separate tree trained on Fashion-MNIST clothing images, directions detect silhouette edges, necklines, and stripe textures. The class purity of these directions remains flat between 0.45 and 0.55 across heights. However, a different measure of class separation for the whole node state still rises with height.</p></div></details>
+<div class="col"><p><b>Text networks detect character suffixes.</b> A separate text-predicting tree also detects specific patterns, where leading directions strongly separate real text spans based on their final characters.</p></div>
 <figure class="fig" id="fig-spans">
-  <h3 class="fig-t">Text-tree nodes detect suffixes <span class="pill mn">min-norm gauge</span></h3>
-  <div class="look">Look for: the last one or two bytes of every span in a column — they repeat.</div>
+  <h3 class="fig-t">Text network nodes detect specific character suffixes. <span class="pill mn">balanced gauge</span></h3>
+  <div class="look">Look for the bolded final characters in the highest-scoring text spans.</div>
   <div class="spans" id="sp2-host"></div>
   <details class="explore"><summary>Explore: other nodes, directions, the trained gauge</summary>
     <div class="controls">
@@ -381,53 +380,43 @@ height-2 direction splits “…d” from “…s” (46% and 48% of its top and
     </div>
     <div class="spans" id="sp2-x"></div>
   </details>
-  <figcaption class="cap">Text tree: real 4- and 8-byte spans with the highest projection on one Tucker direction of a height-2 or height-3 node; the final bytes are in bold.</figcaption>
+  <figcaption class="cap">Top and bottom scoring text spans are shown for two singular directions in a text-prediction tree. The percentages indicate how often specific final bytes appear in these sets compared to the base rate.</figcaption>
 </figure>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div><p>By projecting test data onto Tucker directions, we see image trees build a clear spatial hierarchy. Look at the main figure to see real test-image crops with the highest projections changing from strokes at height 2 to half-digits near the root.</p></aside>
+<details class="more"><summary>Text tree nodes detect specific character suffixes</summary><div><p>The text tree processes 16 bytes of text. Height-2 nodes see 4 bytes, and height-3 nodes see 8 bytes. In the balanced gauge, 94 percent of a height-2 direction's top 500 spans end in “d” followed by a space (“d␣”), compared to a 19 percent base rate (overall frequency) for spaces. A height-3 direction separates spans ending in a period (83 percent of its top 500, against a 2.1 percent base rate) from spans ending in a space (95 percent of its bottom 500). In the trained gauge, a height-2 direction separates spans ending in “d” from “s” (46 and 48 percent of its top and bottom spans, against base rates near 4 percent).</p></div></details>
+
+<ol class="footnotes"><li id="fn-s1-1">Larger receptive fields necessarily show larger pieces of digits. The pictures are qualitative examples at two sampled node positions, not a strictly measured hierarchy. <a href="#fnr-s1-1" aria-label="back">↩</a></li><li id="fn-s1-2">Re-expressing the network in its balanced gauge reduces the height-5 purity from 0.83 to 0.69. <a href="#fnr-s1-2" aria-label="back">↩</a></li></ol>
 
 <!-- ============================================================ §2 -->
-<h2 id="s2"><span class="sec">§2</span>The language chain is a short memory that training taught to forget</h2>
-<div class="col"><p>How much does the chain's state still know about the byte it read j steps ago? Fit a linear probe from the state to
-that byte on held-out text and count the bits it recovers (out of about 4.4 bits of byte entropy). For the χ=64 chain: 4.21
-bits about the byte just read, then 2.77, 1.55, 0.89, 0.55 for j = 1…4, and 0.09 at j = 8 — roughly
-a factor 0.6 per byte, and the probe recovers almost nothing beyond about 10 bytes. The χ=128 chain keeps more (3.33 bits at j = 1, 0.16
-at j = 8) with the same shape. The drop tracks how useful old bytes are: a byte j steps back tells you 1.12, 0.65,
-0.31, 0.18 bits about the next byte for j = 0…3 and 0.03 at j = 8.</p>
-<p>The forgetting is learned. In the untrained chain (copy initialisation, close to the identity) every byte since the window started
-stays linearly decodable: 1.19 bits at j = 3, 1.19 at j = 8, and most about the first byte of the window. The trained
-chain falls below it from j = 3 on: training removes what the next byte does not need.</p>
-<p>Two checks on what the probe finds. Inside a word, the earlier letters look well remembered (about a third of their entropy even 8
-letters back), but a control explains it: the last three bytes plus the position in the word predict those letters better than the
-state does, so this is spelling regularity rather than extra memory. And of the simple features we probed, two are decodable beyond what the last three bytes give: how many words
-into the sentence we are (0.59 against 0.48; the untrained chain does better still) and, most clearly, whether we are inside quotation
-marks (balanced accuracy 0.65 for χ=64,
-0.80 for χ=128, against 0.56 from the last three
-bytes).</p></div>
+<h2 id="s2"><span class="sec">§2</span>The chain learns a short, resetting memory</h2>
+<div class="col"><p>The trained model forgets past bytes rapidly, keeping roughly what still helps predict the next byte. It keeps less than an untrained network from three steps back. Word boundaries actively reset this memory. The remaining information organizes into readable directions.</p></div>
+<details class="more"><summary>How to read this section: setup and definitions</summary><div><p>A uniform chain tensor network language model reads text one byte at a time to predict the next. Uniform means it uses the same core tensor (a 64 × 32 × 64 array) at every step to update a state vector of size χ = 64. A linear probe measures recovered information (a byte's entropy minus the probe's cross-entropy) at a lag <i>j</i> (how many steps back the byte was read). Feature probes measure balanced accuracy (the average of true positive and true negative rates). The shrink factor measures how much of an earlier change's effect survives one more byte (1 = nothing forgotten). Principal directions are the principal components of the states. The same network can be written in many equivalent bases on its internal bonds (its gauge). Trained gauge means the tensors exactly as training left them. Balanced gauge is the equivalent form with the smallest total squared weights. Gauge-free is a measurement through the outputs that is the same in any gauge.</p></div></details>
+<div class="col"><p>A linear probe shows that recovered information shrinks by a factor of about 0.6 with each step back.<sup class="fn"><a href="#fn-s2-1" id="fnr-s2-1">1</a><span class="fn-pop" role="note">The untrained chain's curve rises again at large lags because it keeps the first bytes of each 16-byte window best (they were read from a fixed start state).</span></sup> A probe shows what is decodable, not necessarily what the model uses.</p></div>
 <figure class="fig" id="fig-lag">
-  <h3 class="fig-t">The trained chain keeps a few bytes decodable; the untrained one keeps the whole window</h3>
-  <div class="look">Look for: the trained curve (solid) dropping below the untrained one (dashed) after three bytes, and falling about as fast as the dotted line — how much an old byte says about the next one. A linear probe shows what is decodable, not what the model uses.</div>
+  <h3 class="fig-t">The model forgets past bytes rapidly </h3>
+  <div class="look">Look for the trained model dropping below the untrained chain after three steps.</div>
   <div class="legend" id="lag-leg"></div>
   <div id="lag-plot"></div>
-  <details class="explore"><summary>Explore: accuracy instead of bits, min-norm check</summary>
+  <details class="explore"><summary>Explore: accuracy instead of bits, balanced-gauge check</summary>
     <div class="controls">
       <span><span class="lbl">Show</span><span class="seg" id="lag-m"></span></span>
-      <span><span class="lbl">Min-norm states</span><span class="seg" id="lag-mn"></span></span>
+      <span><span class="lbl">Balanced-gauge states</span><span class="seg" id="lag-mn"></span></span>
     </div>
   </details>
-  <figcaption class="cap">Bits about the byte j steps back recovered by a held-out linear softmax probe from the χ=64 chain's state (16-byte windows, states at positions 8–15), for the trained chain, the χ=128 chain and the untrained copy-init chain; dotted: the data's mutual information between that byte and the next byte.</figcaption>
+  <figcaption class="cap">Bits recovered about the byte <i>j</i> steps back versus <i>j</i>. The trained model's memory falls about as fast as the usefulness of old bytes (mutual information).</figcaption>
 </figure>
+<div class="col"><p>Feature probes test what is decodable from the state. Only whether the text is inside quotation marks is clearly decodable beyond the last three bytes.</p></div>
 <div class="feats">
   <div class="scroll"><table id="feats-tab"></table></div>
-  <div class="nullnote"></div>
+  <div class="nullnote" id="feats-leg"></div>
+  <div class="cap">Balanced accuracy of feature probes from the state versus a baseline from the last three bytes.</div>
 </div>
-<div class="col"><p><b>Spaces reset it.</b> The same picture through the outputs, with no probe: change one letter of a real context and
-follow how long the change in the predictions survives (distance between the two prediction vectors, centred log-probabilities). Each further letter shrinks the difference by a factor of only 0.97, a space
-by 0.53, a newline by 0.50. After a letter the earlier change still moves the predictions almost as much; after a space or a line break, about half as much. (The groups are formed by what actually followed in real text, so this is an observation, not an intervention.)</p></div>
+<div class="col"><p>We change one letter in a text and track the gauge-free prediction difference as further bytes are read. This drops by a shrink factor per byte read: 0.97 when that byte is a letter, and 0.53 when it is a space.<sup class="fn"><a href="#fn-s2-2" id="fnr-s2-2">2</a><span class="fn-pop" role="note">We did not insert spaces; we grouped real text windows by whether a space or newline happened to follow the changed letter. This is an observation, not a controlled intervention.</span></sup></p></div>
 <figure class="fig" id="fig-reset">
-  <h3 class="fig-t">After a space or a newline, an earlier change moves the predictions half as much; after a letter, almost as much <span class="pill gf">gauge-free</span></h3>
-  <div class="look">Look for: the gap between the letter line, which barely falls, and the space and newline lines.</div>
+  <h3 class="fig-t">Word boundaries actively reset the memory <span class="pill gf">gauge-free</span></h3>
+  <div class="look">Look for the prediction difference shrinking sharply after a space or newline.</div>
   <div class="legend" id="rs-leg"></div>
   <div id="rs-plot"></div>
+  <div class="nullnote" id="rs-note"></div>
   <details class="explore"><summary>Explore: χ=128, all boundary types, one example pair</summary>
     <div class="controls">
       <span><span class="lbl">Model</span><span class="seg" id="rs-run"></span></span>
@@ -441,20 +430,12 @@ by 0.53, a newline by 0.50. After a letter the earlier change still moves the pr
   <div class="two"><div class="panel" id="ex-plot"></div><div class="panel scroll"><table id="ex-tab"></table></div></div>
 </div>
   </details>
-  <figcaption class="cap">Remaining prediction difference (centred logits) after a one-letter change, by lag and by the strongest boundary crossed since the change; 8,000 real windows. Gauge-free.</figcaption>
+  <figcaption class="cap">The remaining prediction difference after changing one letter, plotted against bytes since the change.</figcaption>
 </figure>
-<div class="col"><p><b>A few directions of the state are readable.</b> The top principal direction of the χ=64 chain's states is one clear
-axis: “just read a space, a word starts next” against “at the end of a word, a space or punctuation comes next”. To test whether the
-model relies on it, we clamp the state's component along this direction to its average value at every step (removing the variation
-along it while keeping the mean state): the loss rises by 1.58 bits per byte, 58 standard deviations above clamping a random direction.
-That shows the model is unusually sensitive to this direction; it does not prove that the label we give it is the whole story. It is the same axis as the leading
-Tucker direction of the core's input-state leg (correlation 0.73–0.96 across bases and gauges). The next two readable directions are
-“a word-initial consonant was just read, a vowel comes next” (0.68 bits) and “sentence boundary, a capital or newline comes next”
-(0.35 bits). Beyond these, Tucker directions of the state matter no more than random ones under deletion; principal directions of the
-states do somewhat better. Type into the box to watch the first axis flip at every space.</p></div>
+<div class="col"><p>We measure the cost of deleting a principal direction's fluctuations by freezing the state's component along it at its average value and measuring how much worse the predictions get.<sup class="fn"><a href="#fn-s2-3" id="fnr-s2-3">3</a><span class="fn-pop" role="note">A high cost of deleting a direction's fluctuations shows the model is sensitive to it. It does not prove the label is the whole story.</span></sup> The top direction tracks whether a space was just read.</p></div>
 <figure class="fig wide" id="fig-cards">
-  <h3 class="fig-t">Three readable directions of the state: word start, consonant onset, sentence boundary <span class="pill tr">trained gauge</span></h3>
-  <div class="look">Look for: the last byte of each context (bold) — a space for the top contexts of the first card, a word ending for its bottom ones.</div>
+  <h3 class="fig-t">The memory organizes into readable directions <span class="pill tr">trained gauge</span></h3>
+  <div class="look">Look for the first direction flipping between spaces and the ends of words.</div>
   <div class="dcards3" id="cd-host"></div>
   <div class="liveb" id="live2">
     <div class="ph2">Live: your text, coloured by the selected direction <span id="lv2-name" style="font-weight:400;color:var(--ink-2)"></span></div>
@@ -464,7 +445,7 @@ states do somewhat better. Type into the box to watch the first axis flip at eve
     <div class="verified" id="lv2-note"></div>
     <div class="cap" style="font-family:var(--font-ui);font-size:var(--step--1);color:var(--ink-3)">Type anything: the chain runs in your browser and colours each byte by its state's projection on the selected direction.</div>
   </div>
-  <details class="explore"><summary>Explore: all eight curated directions, the v1 Tucker direction cards and the deletion controls</summary>
+  <details class="explore"><summary>Explore: all eight tested directions, the core's Tucker-direction cards and the deletion controls</summary>
     <div class="ph" style="font-family:var(--font-ui);font-size:var(--step--1);font-weight:600;margin:0.6rem 0 0.4rem">Five more curated directions (click one to colour the live text)</div>
     <div class="dcards3" id="cd-more"></div>
     <div class="bench" id="dc-ctrl-bench"><div class="controls"><span><span class="lbl">Gauge</span><span class="seg" id="dc-cgauge"></span></span></div><div id="dc-ctrl-host"></div></div>
@@ -473,35 +454,29 @@ states do somewhat better. Type into the box to watch the first axis flip at eve
     <span><span class="lbl">Gauge</span><span class="seg" id="dc-gauge"></span></span>
     <span><span class="lbl">Mode</span><span class="seg" id="dc-mode"></span></span>
   </div>
-  <div class="ph">Tucker direction cards (first version): state projections onto the top Tucker vectors of A <span id="dc-pill"></span></div>
+  <div class="ph">Tucker-direction cards: state projections onto the top Tucker vectors of A <span id="dc-pill"></span></div>
   <div class="dcards" id="dc-grid"></div>
   <div class="cap">First-version cards: the top in-state and out-state Tucker directions of the core A, with real contexts, the next bytes they raise and lower, and the cost of deleting them (whole direction or its fluctuations only, z against 20 random directions). Beyond the top two, these directions matter no more than random ones.</div>
 </div>
   </details>
-  <figcaption class="cap">Three of the four most deletion-sensitive directions we tested in the χ=64 chain's state (ranked by the cost of clamping their fluctuations, against 20 random directions; the third, “t read → h next”, is under Explore): real contexts with the highest and lowest projection (last byte bold → next byte), the next bytes they raise and lower, and the deletion cost against the random band.</figcaption>
+  <figcaption class="cap">The principal directions of the state, ranked by the cost of deleting their fluctuations. This cost (bits per byte lost when frozen) is shown as standard deviations above freezing a random direction, with a grey band representing 20 random directions.</figcaption>
 </figure>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div><p>The trained chain keeps only recent bytes linearly decodable, whereas boundary bytes halve how much an earlier change moves the predictions. In the probe figure, look for the trained memory curve dropping below the untrained one after three bytes.</p></aside>
+<details class="more"><summary>Exact recovered bits and gauge check</summary><div><p>The model achieves 1.24 bits per byte on held-out text. We analyze states at positions 8 through 15 to avoid atypical early states. The probe recovers 4.21 bits about the byte just read, 1.55 bits after three steps, and about 0 bits beyond ten steps. The data's mutual information drops similarly. The untrained copy-initialized chain (starting near the identity map) keeps 1.19 bits at eight steps back. Probe results differ by at most 0.02 bits between the trained gauge and the balanced gauge.</p></div></details>
+<details class="more"><summary>Spelling regularity mimics longer memory</summary><div><p>Inside a word, earlier letters appear well remembered. However, a control probe given only the last three bytes and the position in the word predicts those earlier letters better than the full state does. The model relies on spelling regularity rather than extra memory.</p></div></details>
+<details class="more"><summary>Exact balanced accuracies for feature probes</summary><div><p>The trained model reaches a balanced accuracy of 0.65 on quotation marks, compared to 0.56 from the three-byte baseline. The untrained chain scores 0.58 on this feature. Position in a word is readable (0.83) but not beyond the last three bytes (0.94).</p></div></details>
+<details class="more"><summary>Exact memory retention after word boundaries</summary><div><p>Four bytes after a changed letter, 74% of the prediction difference remains if only letters followed. Only 39% remains after a space, and 17% after a newline.</p></div></details>
+<details class="more"><summary>Other readable directions and tensor properties</summary><div><p>The top direction accounts for 10% of the state variance. It correlates strongly with the leading Tucker direction (the leading singular vector of the core's incoming-state leg). The second direction tracks whether a word-initial consonant was just read. The fourth tracks sentence boundaries.</p></div></details>
+
+<ol class="footnotes"><li id="fn-s2-1">The untrained chain's curve rises again at large lags because it keeps the first bytes of each 16-byte window best (they were read from a fixed start state). <a href="#fnr-s2-1" aria-label="back">↩</a></li><li id="fn-s2-2">We did not insert spaces; we grouped real text windows by whether a space or newline happened to follow the changed letter. This is an observation, not a controlled intervention. <a href="#fnr-s2-2" aria-label="back">↩</a></li><li id="fn-s2-3">A high cost of deleting a direction's fluctuations shows the model is sensitive to it. It does not prove the label is the whole story. <a href="#fnr-s2-3" aria-label="back">↩</a></li></ol>
 
 <!-- ============================================================ §3 -->
-<h2 id="s3"><span class="sec">§3</span>How it is learned: remember first, forget at boundaries later</h2>
-<div class="col"><p>We retrained the χ=64 chain four times with 31 checkpoints each: Adam or plain SGD, each from the copy initialisation used
-above and from a small, exactly balanced one. All four end at 1.24–1.30 bits/byte. Along the way we tracked the quantities from §2.
-The order is the same in every run. <b>Memory comes first</b>, even before the loss moves: at Adam's first checkpoint from the small
-start (step 50), the validation loss (measured at positions 8–15) is still exactly at its initial 6.19 bits/byte, yet the state already holds 4.2 bits about the
-byte just read and 4.0 about the one before. The memory then <b>overshoots</b>: information about the previous byte peaks at
-3.4–4.2 bits before settling at 2.8–3.3, and word position is readable at 0.87–0.97 accuracy before falling back to 0.80–0.85.
-<b>Forgetting at spaces comes last</b>: the reset at spaces reaches half its final strength only once 85–90% (Adam) or 98% (SGD) of the total
-loss drop is done (resets at newlines, measured on far fewer events, appear earlier in the small-start runs), and the excess memory drains away over the same span. (The order among the memory features themselves — the byte
-just read, the one before, word position — is not resolved: they appear within one checkpoint interval.)</p>
-<p><b>In these runs the optimiser, not the initialisation, sets the route.</b> At the same loss the two Adam runs already reset at spaces
-and the two SGD runs barely do: at 1.5 bits/byte, a space shrinks the prediction difference by a factor 0.57–0.63 under Adam and 0.80–0.90 under
-SGD, which gets to the same loss by holding more of the recent bytes. The reset appears at about 1.85 bits/byte under Adam and only at
-1.34–1.40 under SGD. One seed per run, and the SGD runs also use larger learning rates (0.03–0.1 against 0.003) and 4× the steps.</p>
-<p>The gradient-flow quantities measured on the same runs — staging of the output modes and the drift of the conserved bond
-charge — are in Appendix A.</p></div>
+<h2 id="s3"><span class="sec">§3</span>Networks learn to remember before forgetting</h2>
+<div class="col"><p>Does a network learn to remember past data and forget irrelevant data at the same time? We find that it learns to remember first, and forgets much later. The memory overshoots: it peaks above its final level, then settles. Forgetting emerges only after the loss drop is mostly complete.</p></div>
+<details class="more"><summary>How to read this section</summary><div><p>We trained a chain tensor network language model on bytes of children's stories. The same tensor is applied at every byte to update a hidden state of size 64, and a linear readout predicts the next byte. A linear probe<sup class="fn"><a href="#fn-s3-1" id="fnr-s3-1">1</a><span class="fn-pop" role="note">A linear probe is a linear model trained to extract features from the state in the trained gauge.</span></sup> measures memory by recovering bits about past bytes from the state. The validation loss is measured in bits per byte. A plateau is the initial stretch of training where this loss does not move. We measure forgetting through the prediction difference: how far the next-byte prediction moves after an earlier one-letter change. The shrink factor measures how much of this difference survives one more byte, where 1 means nothing is forgotten. A reset at spaces occurs when a space's shrink factor drops well below a letter's. We tracked these quantities across four runs using Adam or stochastic gradient descent (SGD). Each run started from either a copy initialisation (which remembers everything) or a small random balanced initialisation (which remembers nothing). The network can be written in many equivalent bases on its internal bonds (its gauge); "trained gauge" means the tensors exactly as training left them, "balanced gauge" the equivalent form with the smallest total squared weights (minimum-norm), and "gauge-free" a measurement through the outputs that is the same in any gauge.</p></div></details>
+<div class="col"><p>The figure below plots this sequence across the four runs. Memory peaks before the network learns to reset at spaces.</p></div>
 <figure class="fig" id="fig-emerge">
-  <h3 class="fig-t">Memory comes first and overshoots; the reset at spaces comes much later</h3>
-  <div class="look">Look for: the memory line jumping up as the loss escapes its plateau and peaking before it settles, while the space's shrink factor drops away from the letter's only near the end (SGD from the small start, shown first).</div>
+  <h3 class="fig-t">Networks learn to remember recent bytes before forgetting at spaces </h3>
+  <div class="look">Look for the memory jumping up and peaking, and the space shrink factor separating from the letter's only near the end.</div>
   <div class="controls" style="margin-bottom:0.3rem"><span><span class="lbl">Run</span><span class="seg" id="em2-run"></span></span></div>
   <div class="emstack">
     <div class="emp"><div class="ph3" id="em2-ta"></div><div id="em2-a"></div></div>
@@ -513,36 +488,30 @@ charge — are in Appendix A.</p></div>
   <details class="explore"><summary>Explore: word-position probe</summary>
     <div class="controls"><span><span class="lbl">Word-position panel</span><span class="seg" id="em2-extra"></span></span></div>
   </details>
-  <figcaption class="cap">χ=64 chain retrained with 31 log-spaced checkpoints. Top: validation loss. Middle: bits about the previous byte (and three bytes back) recovered by a linear probe from the state. Bottom: how much of a one-letter change survives one further letter or space (1 = nothing forgotten). The vertical line marks where the space's reset reaches half its final strength.</figcaption>
+  <figcaption class="cap">Training progress over log-scaled steps shows memory capacity peaking while the loss remains high. Spaces drop below letters to erase prediction differences only near the end, and plateau checkpoints are omitted from the bottom panel.</figcaption>
 </figure>
+<details class="more"><summary>Exact timings of the memory overshoot and forgetting</summary><div><p>The order is identical across all four runs. Under Adam with a small start, the validation loss at positions 8 to 15 stays at its initial 6.19 bits per byte at step 50. Yet, the state already holds 4.2 bits about the byte just read and 4.0 bits about the one before. Under SGD with a small start, memory jumps up as the loss escapes its initial plateau around step 2,800. Information about the byte one step back peaks at 3.4 to 4.2 bits before settling at 2.8 to 3.3 bits. Word position is readable at 0.87 to 0.97 accuracy before falling back to 0.80 to 0.85. The reset at spaces reaches half its final strength only once 85–90% (Adam) and 98–99% (SGD) of the loss drop is done. This happens at step 43,600 of 160,000 for the small-start SGD run, and steps 830 to 1,100 of 40,000 for Adam. The excess memory drains away over this same broad span.</p></div></details>
+<details class="more"><summary>Finer details on memory features and spaces</summary><div><p>The exact order among the memory features themselves is not resolved. Memory of the byte just read, the one before it, and word position all appear within one checkpoint interval. Resets at newlines are measured on far fewer events and appear earlier in the small-start runs. In mid-training under SGD, the space's shrink factor is briefly above the letter's, meaning a space briefly erases less than a letter does. In the final models, reading a letter shrinks the prediction difference by a factor of 0.97. A space shrinks it by 0.53. All four runs end at 1.24 to 1.30 bits per byte.</p></div></details>
+<div class="col"><p>The optimiser<sup class="fn"><a href="#fn-s3-2" id="fnr-s3-2">2</a><span class="fn-pop" role="note">All four runs use a single seed. The SGD runs differ in learning rate and number of steps, so "optimiser" here means the whole training recipe.</span></sup> determines the exact route the network takes. The figure below compares the runs at identical loss values, while gradient-flow quantities are in the appendix (collapsed at the bottom of the page).</p></div>
 <figure class="fig" id="fig-matched">
-  <h3 class="fig-t">At the same loss, the Adam runs already reset at spaces; the SGD runs barely do</h3>
-  <div class="look">Look for: the solid (Adam) lines dropping well before the dashed (SGD) lines at the same loss. One seed per run; the SGD runs also use larger learning rates and 4× the steps.</div>
+  <h3 class="fig-t">The optimiser determines when the reset at spaces emerges </h3>
+  <div class="look">Look for the circles marking each run's reset half-way point.</div>
   <div class="legend" id="mt-leg"></div>
   <div id="mt-plot"></div>
-  <figcaption class="cap">How strongly a space shrinks prediction differences, against the loss reached so far (training runs left to right). Four runs: Adam or SGD, from the copy initialisation or a small balanced one.</figcaption>
+  <figcaption class="cap">Plotting the space shrink factor against the decreasing validation loss reveals the optimiser's influence. The Adam runs develop the reset at a much higher loss than the SGD runs.</figcaption>
 </figure>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div><p>Memory of recent bytes appears before the loss moves and overshoots while the loss falls, whereas resets at spaces develop much later. Look for the memory line jumping up as the loss drops, and notice the Adam runs develop space resets earlier than the SGD runs.</p></aside>
+<details class="more"><summary>How Adam and SGD differ at the same loss</summary><div><p>At a loss of 1.5 bits per byte, a space shrinks the prediction difference by a factor of 0.57 to 0.63 in the two Adam runs. It shrinks by 0.80 to 0.90 in the two SGD runs. The SGD runs reach that loss by holding more of the recent bytes. The reset appears at about 1.85 bits per byte under Adam, but only at 1.34 to 1.40 bits per byte under SGD. The initialisation makes little difference.</p></div></details>
+
+<ol class="footnotes"><li id="fn-s3-1">A linear probe is a linear model trained to extract features from the state in the trained gauge. <a href="#fnr-s3-1" aria-label="back">↩</a></li><li id="fn-s3-2">All four runs use a single seed. The SGD runs differ in learning rate and number of steps, so "optimiser" here means the whole training recipe. <a href="#fnr-s3-2" aria-label="back">↩</a></li></ol>
 
 <!-- ============================================================ §4 -->
-<h2 id="s4"><span class="sec">§4</span>What singular values do and don't tell you</h2>
-<div class="col"><p>Are the large Tucker singular values the important directions? Truncate one core of the MNIST tree to its top r
-Tucker directions on every leg and measure test accuracy. At the minimum-norm gauge, rank 16 of 32 suffices for every core (0.98
-accuracy against 0.987 for the full model), and truncating all non-root cores to rank 16 at once still gives 0.956. In the gauge
-training left the network in, the same all-core truncation gives 0.105, which is chance; on their own, the core at height 2 needs rank 20
-and the one at height 1 more than 24. Part of the reason is visible directly: image leaf states span only 18 of their 32 channels, and in the trained gauge about a
-quarter of the first-level core's squared norm acts on directions no input can reach. Balancing removes that part, and the singular
-values then rank directions by what the data uses.</p>
-<p><b>The chain has no low-rank or block structure to find.</b> Its core's Tucker spectra are nearly flat: the effective rank
-(exp of the spectral entropy) is 58 of 64 on the incoming state leg, 26 of 32 on the input leg and 60 of 64
-on the outgoing state leg, and zeroing the entries between groups of Tucker modes wrecks it no less
-than random groups do.</p>
-<p><b>Correction.</b> The first version of this page reported a two-block structure in the MNIST tree. It was this truncation in
-disguise: the two “blocks” were the top 16 and bottom 16 Tucker directions of each core; the bottom one carries 0.01–3% of the energy
-and alone gives chance accuracy.</p></div>
+<h2 id="s4"><span class="sec">§4</span>Balanced gauges align singular values with data directions</h2>
+<div class="col"><p>Can we compress a trained tensor network by keeping only the largest singular values of its cores? Yes, but only if we first change the basis to balance the weights. Truncation destroys accuracy in the trained gauge. It preserves accuracy in the balanced gauge.</p></div>
+<details class="more"><summary>How to read this section</summary><div><p>An MNIST digit classifier feeds 64 image patches into a binary tree of 3-index cores. Every internal bond has dimension 32. Height 1 refers to the cores just above the leaves. The root is the top node, which outputs the class scores. Reshaping a core into a matrix with one leg as rows and the other two merged as columns yields one set of Tucker singular values per leg. Projecting a leg onto its top <i>r</i> singular vectors truncates it to Tucker rank <i>r</i>. The same network can be written in many equivalent bases on its internal bonds (its gauge). 'trained gauge' means the tensors exactly as training left them. 'balanced gauge' means the equivalent form with the smallest total squared weights. 'gauge-free' means a measurement through the outputs that is the same in any gauge.</p></div></details>
+<div class="col"><p>Truncating every core except the root to rank 16 keeps 95.6% test accuracy in the balanced gauge, but drops to a 10.5% chance accuracy in the trained gauge.<sup class="fn"><a href="#fn-s4-1" id="fnr-s4-1">1</a><span class="fn-pop" role="note">This truncation is evaluated on this specific tree model using accuracy only. The log-loss of the all-core truncation needs the readout (the root's final linear map to class scores) refitted.</span></sup></p></div>
 <figure class="fig" id="fig-trunc">
-  <h3 class="fig-t">Truncating to half the Tucker rank works in the balanced gauge, not in the trained one <span class="pill mn">min-norm</span><span class="pill tr">trained</span></h3>
-  <div class="look">Look for: every line reaching 98.1–98.7% by rank 16 (full model 98.7%) — and the two markers at rank 16: all cores truncated at once, 95.6% in the balanced gauge vs chance in the trained gauge.</div>
+  <h3 class="fig-t">Balanced gauges align singular values with useful directions <span class="pill mn">balanced gauge</span><span class="pill tr">trained gauge</span></h3>
+  <div class="look">Look for the large accuracy gap at rank 16 between the two gauges.</div>
   <div class="legend" id="tc-leg"></div>
   <div id="tc-plot"></div>
   <details class="explore"><summary>Explore: one-core truncation in the trained gauge; the chain's flat Tucker spectra</summary>
@@ -553,27 +522,30 @@ and alone gives chance accuracy.</p></div>
     <span><span class="lbl">Mode</span><span class="seg" id="sp-mode"></span></span>
     <span><span class="lbl">Scale</span><span class="seg" id="sp-scale"></span></span>
   </div>
-  <div class="ph">Singular values of one unfolding <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
+  <div class="ph">Singular values of one unfolding <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span><span class="pill s0">step 0</span></div>
   <div class="legend" id="sp-leg"></div>
   <div id="sp-plot"></div>
   <div class="scroll"><table id="sp-eff"></table></div>
   <div class="cap">Tucker singular values of one unfolding of the core (or of the embedding / centred readout). Effective rank = exp(entropy) of the normalised squared spectrum.</div>
 </div>
   </details>
-  <figcaption class="cap">MNIST log-loss tree: test accuracy after truncating one core to Tucker rank r on every leg (minimum-norm gauge), one line per height; markers: all non-root cores truncated to rank 16 at once, minimum-norm vs trained gauge. Accuracy only; the log-loss of the all-core truncation needs the readout refitted.</figcaption>
+  <figcaption class="cap">Test accuracy is plotted against retained Tucker rank for single-core truncations in the balanced gauge. Large markers highlight the rank-16 all-core truncations in both gauges.</figcaption>
 </figure>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take</div><p>Tucker singular values only rank useful directions if the network is balanced. In the truncation figure, look for the markers at rank 16: truncating all non-root cores at once maintains 95.6% accuracy in the minimum-norm gauge, but plummets to chance in the trained gauge.</p></aside>
+<div class="col"><p>A likely reason: the leaf vectors use only 18 of their 32 dimensions. In the trained gauge, about a quarter of the squared weight in the cores at height 1 acts on unreachable directions. These directions inflate the leading singular values. The balanced gauge removes that weight. Singular values then track what the data uses, at least for truncation in this tree.<sup class="fn"><a href="#fn-s4-2" id="fnr-s4-2">2</a><span class="fn-pop" role="note">An earlier version of this page reported a two-block structure in this MNIST tree. That structure was this exact truncation in disguise. The two blocks were the top 16 and bottom 16 Tucker directions of each core. The bottom 16 directions carry 0.01% to 3% of the energy and yield chance accuracy on their own.</span></sup></p></div>
+<details class="more"><summary>Exact test accuracies vary by core height</summary><div><p>The full model achieves 98.7% test accuracy. Truncating any single core to rank 16 in the balanced gauge keeps 98.1% to 98.7% accuracy. Rank 12 is insufficient at heights 2 and 3. Accuracy drops to 64% and 72% at those heights for rank 12. In the trained gauge, a single core at height 2 needs rank 20 to maintain 95.4% accuracy. The trained core at height 1 needs a rank higher than 24. Accuracy for that core drops to 82% at rank 24.</p></div></details>
+<details class="more"><summary>The chain language model lacks low-rank structure</summary><div><p>A separate chain language model shows nearly flat Tucker spectra. We measure effective rank as the exponential of spectral entropy. The core has an effective rank of 58 out of 64 on the incoming-state leg. It has an effective rank of 26 out of 32 on the byte leg. It has an effective rank of 60 out of 64 on the outgoing-state leg. Zeroing the entries between groups of Tucker modes hurts this model no less than zeroing random groups.</p></div></details>
+
+<ol class="footnotes"><li id="fn-s4-1">This truncation is evaluated on this specific tree model using accuracy only. The log-loss of the all-core truncation needs the readout (the root's final linear map to class scores) refitted. <a href="#fnr-s4-1" aria-label="back">↩</a></li><li id="fn-s4-2">An earlier version of this page reported a two-block structure in this MNIST tree. That structure was this exact truncation in disguise. The two blocks were the top 16 and bottom 16 Tucker directions of each core. The bottom 16 directions carry 0.01% to 3% of the energy and yield chance accuracy on their own. <a href="#fnr-s4-2" aria-label="back">↩</a></li></ol>
 
 <!-- ============================================================ appendix -->
 <h2 id="app"><span class="sec">App.</span>Appendix</h2>
-<div class="col"><p>Everything else we measured, for readers who want to check or dig further. Each part is collapsed; the figures are the interactive ones from the first version of this page, with retracted claims removed.</p></div>
 
-<details class="app" id="app-a"><summary>A. Gauge and balance<span>norms, conserved charges, Adam vs SGD over training</span></summary>
-<div class="col"><p><b>For the gradient-flow reader: §3's runs.</b> Under SGD from the small balanced start, the singular values of the model's
-prefix × next-byte matrix (gauge-free) switch on one after another between steps 3,500 and 8,100 — an ordered ramp rather than separated
-plateaus. SGD's drift of the conserved bond charge is exactly its second-order η² term (the drift's size predicted to within 2.5%), while
-Adam's drift is 13–40× larger on the chain's bonds. Relative to the bond Gramians, though, the final SGD state-bond imbalance (0.38) is
-not smaller than Adam's (0.32): SGD's charge stays small in absolute terms, not relative ones.</p></div>
+
+<details class="app" id="app-a"><summary>A. Gauge and balance norms, conserved charges, Adam vs SGD</summary>
+<div class="col"><p>How do training dynamics shape a tensor network's internal representation? We track this through the imbalance charge D. This charge is the difference between a child tensor's outgoing Gramian matrix and its parent's incoming Gramian matrix. A Gramian matrix is the parameter tensor contracted with itself over all legs except the bond. Gradient flow (gradient descent with an infinitesimal step size) conserves D exactly. Training ends at one point of the gauge orbit, set by the training dynamics. Discrete stochastic gradient descent (SGD) drifts from this conservation by a small, exactly predictable amount. Adam's drift is 13 to 40 times larger. The first figure below plots these dynamics. We analyzed seven models, including language-modeling chains and image-classification trees. The chains were retrained from an unbalanced copy initialization or a small balanced initialization. Under SGD from the small balanced initialization, the network outputs switch on one after another between steps 3,500 and 8,100.</p></div>
+<details class="more"><summary>Balancing the gauge removes unnecessary parameter norm</summary><div><p>Every bond of a tensor network can be re-expressed by an invertible matrix on one side and its inverse on the other. This transformation forms a gauge orbit. It leaves the network's predictions unchanged. The trained gauge is the tensors as training left them. The balanced gauge is the same function rewritten with the change of basis that minimizes the total squared weights. At this balanced gauge, the imbalance charge D is zero everywhere. A trained chain model grows its squared parameter norm from 190 to about 10,700. Re-expressing this identical function in the balanced gauge drops the norm to 767. Balancing removes 93 percent of the accumulated squared norm. Training pushes scale out of the embedding layer and into the core tensors. All tested models show this behavior.</p></div></details>
+<details class="more"><summary>Adam breaks the balance while SGD drift is exactly predictable</summary><div><p>Discrete SGD does not conserve the imbalance charge exactly. The drift equals the η<sup>2</sup> term of each step, where η is the learning rate. Integrating this term over measured gradients predicts the final Frobenius norm (the square root of the sum of squared matrix elements) of the drift to within 2.5 percent.<sup class="fn"><a href="#fn-appA-1" id="fnr-appA-1">1</a><span class="fn-pop" role="note">This precision pins down the size of the discrete-time correction; it is not a claim that the continuous-time charge is exactly conserved to 2.5 percent.</span></sup> Adam lacks this mathematical structure. Adam drives networks away from the balanced gauge regardless of its starting state. Its trained-to-balanced squared norm ratio climbs to roughly 14 on chains. SGD maintains a ratio near 1.2 from a balanced start. However, a small absolute charge under SGD does not guarantee a balanced bond. Relative to the final bond Gramians, SGD ends with a state-bond imbalance ratio of 0.38. This relative imbalance is not smaller than Adam's 0.32.</p></div></details>
+<details class="more"><summary>SGD exhibits ordered learning stages and transient rank collapse</summary><div><p>We measure learning stages through gauge-free network outputs. Gauge-free quantities are measured through the outputs and cannot depend on the gauge. Hankel singular values are the singular values of a model's prefix-by-next-byte prediction matrix. Under SGD from a balanced initialization, these Hankel singular values switch on one after another. This forms an ordered ramp between steps 3,500 and 8,100 rather than separated plateaus. Individual byte losses also fall in staggered waves. Frequent target bytes halve their loss by step 3,200. Rare bytes wait until step 15,350. Adam compresses this sequence into a rapid burst between steps 150 and 1,300. Both optimizers exhibit a transient low-rank phase when starting from the unbalanced copy initialization. The internal core tensors also lose effective Tucker rank during early training. The Tucker rank measures the effective rank across each matrix unfolding of a specific tensor. Training ultimately recovers this rank and spreads the core over almost all of its modes.</p></div></details><ol class="footnotes"><li id="fn-appA-1">This precision pins down the size of the discrete-time correction; it is not a claim that the continuous-time charge is exactly conserved to 2.5 percent. <a href="#fnr-appA-1" aria-label="back">↩</a></li></ol>
 <figure class="fig" id="fig-stages">
   <h3 class="fig-t">Under SGD, output modes switch on one after another, and the drift of the conserved charge is exactly the η² term</h3>
   <div class="look">Look for: under SGD, singular values switching on one after another; on the right, the SGD drift sitting on its η² prediction.</div>
@@ -581,91 +553,27 @@ not smaller than Adam's (0.32): SGD's charge stays small in absolute terms, not 
     <div class="panel"><div class="ph">(a) Hankel singular values, SGD from small balanced init <span class="pill gf">gauge-free</span></div><div id="st-hk"></div></div>
     <div class="panel"><div class="ph">(b) Drift of the conserved charge, state bond <span class="pill tr">trained-gauge trajectory</span></div><div class="legend" id="st-cleg"></div><div id="st-ch"></div></div>
   </div>
-  <figcaption class="cap">Left: Hankel singular values (prefix × next-byte matrix of centred log-probabilities) along SGD training. Right: Frobenius norm of the drift of the conserved bond charge, Adam vs SGD, with the SGD drift predicted from the η² term.</figcaption>
+  <figcaption class="cap"><b>Output Modes Switch on One After Another Under SGD.</b> Look for the sequential rise of singular values on the left and Adam's large charge drift on the right. The left chart plots Hankel singular values along SGD training. The right chart compares the Frobenius norm of the charge drift between optimizers.</figcaption>
 </figure>
-<div class="col"><p><b>Gauge and balance.</b> Every bond of a tensor network can be re-expressed by an invertible matrix: the
-tensor on one side absorbs S, the other S<sup>−1</sup>, and the function is unchanged. Training picks one point on this <i>gauge
-orbit</i>. Which point is not arbitrary: at every bond, take the Gramian of the child tensor's outgoing leg minus the Gramian of the
-parent's incoming leg. Call this difference the <b>imbalance charge D</b>. Gradient flow conserves D exactly, so the trained gauge is a
-fingerprint of the training trajectory. (For the shared chain, the Gramians aggregate every position's use of the one core, plus the
-start vector and the readout.)</p>
-<p>We read the tensors <b>as trained</b> first. As a reference we use the <b>balanced, minimum-norm</b> point of the same orbit, where D = 0
-at every bond. Quantities that cannot depend on the gauge, such as eigenvalues of per-byte transfer matrices or effects measured through the
-outputs, serve as <b>gauge-free</b> cross-checks. For text models with leaves [1, e(x)] the gauge group also contains translations of the
-embedding, absorbed by the constant channel; we include them in the minimisation. They come with a stationarity condition but no conserved
-charge.</p><p><b>Much more norm than the function needs.</b> The χ=64 chain starts with squared parameter norm
-190 and ends at 10,740 (readout centred over bytes, which removes the softmax-invariant
-shift; 10,862 without centring). Re-expressing the same function at
-its minimum-norm gauge brings it down to 766: balancing removes
-93% of the squared norm while every prediction stays identical. Training grew the
-squared norm 56-fold, nearly all of it in the core A (10,160), while the
-embedding <i>shrank</i> from 73 to 20: scale moved from the input vectors into the core. At the
-balanced point the two sides of each bond carry matching norm (embedding 319 against the core's input leg, start
-vector equal to readout). Every model shows this, with trained/min-norm ratios of 4–23× for the chains and 15–30× for the trees.</p><p><b>The conserved charge is not conserved.</b> At the copy initialisation the state-bond charge has norm
-30.6; after Adam training it is 916, with eigenvalues from about +214 to −515. On
-the input leg it goes from 9.1 to 2,121. Under gradient flow both would stay at their
-initial values (gradient clipping only rescales time). Plain SGD drifts too, but by a small, exactly predictable amount (below).</p>
-<p><b>The trained cores' Tucker spectra (singular values of each unfolding) are nearly flat.</b> For the χ=64 chain the effective ranks of
-the three unfoldings are 58.4 / 26.0 / 60.0
-of 64 / 32 / 64, up from 35.6 / 9.1 / 61.3 at
-initialisation: training spreads the core over almost all of its modes. The internal cores of the text and image trees are also near full
-Tucker rank (image cores lose a little rank relative to initialisation, 31.6 → 24–30 of 32). In the min-norm gauge the chain's spectra keep their
-shape, except that one in-state direction stands out. The gauge can change the picture a lot elsewhere: the balanced text tree's root core
-looks low-rank as trained (left/right effective rank 6.0 / 12.9) but is near full rank (28.5 / 29.6) at the balanced point (Appendix C).</p><p><b>Two optimisers, seven training runs.</b> We retrained the χ=64 chain and a χ=16 MNIST tree with 31 checkpoints each:
-with Adam from the copy initialisation (exactly as in report 1); with plain SGD from a small, perfectly balanced initialisation (the
-setting of gradient-flow theory); and, as controls, with Adam from that same balanced initialisation and (chain only) with SGD from the
-copy initialisation. All reach similar quality (chain 1.24–1.30 bits/byte; tree 97.5–98.8% test accuracy); SGD needs about 4× the steps. These are separate
-solutions, not gauge copies of one function, so we compare how each sits relative to its own balanced point.</p>
-<p><b>Adam drives networks away from balance; SGD does not.</b> On the chain, Adam's trained/min-norm norm² ratio climbs from 1.01 to 13.7
-when it starts balanced, almost exactly as from the copy initialisation (1.27 → 14.0). SGD ends at 1.22 from the balanced start and moves
-<i>toward</i> balance from the unbalanced copy start (1.27 → 1.03). At matched loss (1.3 bits/byte) the ratios are 13.2–13.6 for Adam and
-1.03–1.21 for SGD. On the tree, Adam from the balanced start reaches 2.05, against 1.02 for SGD and 6.6 for Adam from the copy start, so
-there part of the imbalance is inherited from the initialisation. Near-minimal total norm does not mean every bond is balanced: relative to
-the bond Gramians, the SGD chain ends with imbalance 0.38 (state bond) and 0.50 (input leg), against Adam's 0.32 and 1.00. The difference
-between the optimisers sits in the input leg and in the absolute size of the charge.</p>
-<p><b>The conserved charge, measured.</b> Gradient flow conserves the charge D at every bond exactly. Discrete SGD does not quite: from
-~10<sup>−4</sup> it drifts to 1–10% of the bond Gramians' trace. The drift is entirely the second-order step-size term: one SGD step changes D
-by exactly η² times the corresponding quadratic form of the gradient (verified to 10<sup>−12</sup> in float64), and integrating that term over
-the measured gradients predicts the Frobenius norm of the final drift to within 2.5% (1.6% for SGD from the copy start), with the drift matrices
-pointing the same way (cosine 0.98–1.0). This pins down the size of the discrete-time correction; it is not a claim that D is conserved to 2.5%. Adam's update has no such structure. Comparing runs from the same balanced start,
-its absolute drift is 13–40× SGD's on the chain bonds (state bond: 908 against 68) and 6–86× on the tree bonds; from the copy start it is about
-the same on the chain (907 from a start of 30.5).</p>
-<p><b>Staged learning appears under SGD.</b> Measured through the outputs (gauge-free), the SGD chain's Hankel singular values switch on in
-order. The first reaches half its final value at step 4,200, the next three at 5,400, modes 5–8 at 7,050 and 9–12 at 9,150. These are
-consecutive checkpoints, so the staging is resolved only to the checkpoint grid. Frequent target bytes (space, e, a, t) halve their loss by step
-3,200; comma, v and newline take until 15,350. The plateau also staggers by context position: the loss summed over all positions starts falling
-at ~2,500 steps while the prediction at the 16th position is still exactly uniform, because that output is a degree-16 product of small cores.
-Under Adam the sequence is compressed into 150–1,300 steps and only loosely ordered. Started from the copy initialisation, both optimisers first
-<i>collapse</i> the output rank (Adam 52 → 11 by step 100; SGD 52 → 14) before growing it back to 52–57. The chain runs also pass through a
-transient low-rank phase in the core itself. The effective rank of A's left leg dips from 63.2 to 14.8 under Adam from the balanced start,
-from 63.2 to 37.1 under SGD and from 35.6 to 31.8 under Adam from the copy start, then recovers to 55–59; SGD from the copy start dips to
-24.0 and stays low (32.6 at the end).</p>
-<p><b>Balancing brings the cores closer.</b> In the trained gauge the Adam and SGD chains' cores look unrelated (top singular value of the
-left leg 23.1 against 5.9). In each one's min-norm gauge these leading values nearly coincide (6.86 against 6.80), and the spectra overlap
-closely. The SGD tree's squared core norms halve per level toward the root in its own trained gauge (norms 6.9, 5.0, 3.6, 2.5, 1.7, shrinking by
-√2 per level), while Adam's are flat at 12–14. The halving profile is forced by near-balance (it is a trace identity of the balanced point), so it confirms the balance
-rather than adding to it. To escape its initial saddle the tree needs an initialisation scale of 0.8, so SGD is not deep in the
-small-initialisation regime there: the core spectra barely move, and its staging shows only as three waves of per-class accuracy (steps 2,000,
-2,500 and 3,150).</p>
-</div>
+
 <div class="bench">
   <div class="two">
     <div class="panel">
       <div class="ph">Shared-core chain (uniform MPS language model)</div>
-      <svg id="diagram" viewBox="0 0 520 250" role="img" aria-label="Diagram: byte embedding, leaf vector, shared core A applied to 16 bytes, readout B" style="width:100%"></svg>
+      <svg id="diagram" viewBox="0 0 520 266" role="img" aria-label="Diagram: byte embedding, leaf vector, shared core A applied to 16 bytes, readout B" style="width:100%"></svg>
     </div>
     <div class="panel">
-      <div class="ph">Where the parameter norm sits <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
+      <div class="ph">Where the parameter norm sits <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span><span class="pill s0">step 0</span></div>
       <div class="controls"><span class="seg" id="n-model"></span><span class="seg" id="n-mode"></span></div>
       <div id="n-bars"></div>
       <div class="nums" id="n-nums"></div>
     </div>
   </div>
-  <div class="cap">Squared parameter norm by tensor: trained model, the same function at its minimum-norm gauge, and the initialisation.</div>
+  <div class="cap"><b>Balancing the Gauge Removes Most Accumulated Parameter Norm.</b> Look for the large drop in squared parameter norm when transforming the trained model to its balanced gauge. This chart compares the parameter norms of the initialization, the trained model, and the balanced gauge across individual tensors.</div>
 </div>
 <div class="bench" id="charge">
   <div class="controls"><span><span class="lbl">Model</span><span class="seg" id="im-model"></span></span></div>
-  <div class="ph">Imbalance charge D: step 0 (copy init) vs trained <span class="pill tr">trained</span><span class="pill s0">step 0</span><span class="pill mn">min-norm (D = 0)</span></div>
+  <div class="ph">Imbalance charge D: step 0 (copy init) vs trained <span class="pill tr">trained gauge</span><span class="pill s0">step 0</span><span class="pill mn">balanced gauge (D = 0)</span></div>
   <div class="legend" id="im-leg"></div>
   <div class="two">
     <div class="panel"><div class="ph">State bond: D = G<sub>out</sub> + h₀h₀ᵀ − G<sub>in</sub> − B<sub>c</sub>B<sub>c</sub>ᵀ</div><div id="im-state"></div></div>
@@ -673,38 +581,19 @@ small-initialisation regime there: the core spectra barely move, and its staging
   </div>
   <div class="nums" id="im-nums"></div>
   <div class="nums" id="im-extra"></div>
-  <div class="cap">Eigenvalues of the imbalance charge D, which gradient flow conserves exactly: at initialisation, after training, and at the balanced point (where it vanishes by construction; shown as a check).</div>
+  <div class="cap"><b>Training Expands the Imbalance Charge Eigenvalues.</b> Look for the wide spread of eigenvalues in the trained model compared to the initialization. The plot displays the spectra of the imbalance charge before training, after training, and at the zero-charge balanced gauge.</div>
 </div>
-<template id="cap-emratio">Trained/min-norm norm² ratio along training for every run (1 = perfectly balanced). Table: the same quantities at matched validation loss.</template><template id="cap-emcharge">Drift of the imbalance charge D from its initial value, per bond. Adam solid, SGD dashed. Table: the SGD drift predicted from the η² step-size term vs measured.</template><template id="cap-emstaged">Gauge-free views of learning: Hankel singular values of the model's predictions, per-target-byte loss, and the eigenvalues of one byte's transfer matrix at the slider's checkpoint.</template><template id="cap-emtucker">Effective Tucker ranks of each core along training, the spectrum at the slider's checkpoint, per-class accuracy, and the tree's core norms per level against the balanced profile (halving of norm² per level).</template>
+<template id="cap-emratio"><b>Adam Drives Networks Away From the Balanced Gauge.</b> Look for Adam's steep climb away from balance compared to the stable trajectory of SGD. The graph tracks the ratio of the model's trained squared norm to its balanced-gauge equivalent. The table compares these ratios at a matched validation loss.</template><template id="cap-emcharge"><b>The Small Charge Drift Under SGD is Exactly Predictable.</b> Look for the large absolute drift in Adam compared to the tiny deviation of SGD. The chart plots the divergence of the imbalance charge from its starting value per bond. The table verifies that the drift of SGD matches its theoretical second-order term.</template><template id="cap-emstaged"><b>Gauge-Free Metrics Reveal Staggered Learning Phases.</b> Look for the sequential drops in per-byte loss and the delayed rise of target singular values. This interactive view tracks Hankel singular values, individual target-byte losses, and transfer matrix eigenvalues across training checkpoints.</template><template id="cap-emtucker"><b>Tensor Cores Undergo a Transient Rank Collapse.</b> Look for the initial drop in effective rank followed by a recovery to near-full rank. The plot traces the effective Tucker ranks of tensor cores across training. It includes the core spectrum and tree core norms per level.</template>
 <div id="sec-emergence"></div>
 </details>
 
-<details class="app" id="app-b"><summary>B. More on the chain<span>byte operators, behaviour, families, Hankel, atlas, directions, seeds</span></summary>
-<div class="col"><p><b>Bytes as operators.</b> Each byte acts on the state as a matrix M<sub>x</sub>, whose eigenvalues are gauge-free. Under
-repeated application, a generic state lines up with the leading eigenvector at a rate set by the gap |λ₂/λ₁|. Boundary bytes (newline,
-sentence ends, space) have a real leading eigenvalue and the clearest gaps (|λ₂/λ₁| ≈ 0.6 for newline). For 19 of the 45 most frequent bytes,
-mostly letters, the leading eigenvalue is a complex pair, so repetition rotates the state instead of settling it. Over a few steps the
-eigenvalues alone do not fix how much a byte contracts (the matrices are not normal), and the link to measured memory erasure in text (§2) is
-modest: Spearman 0.38 for the gap and 0.56 for the spectral radius at χ=64 (0.15 and 0.50 at χ=128).</p>
-<p><b>No hidden blocks in the chain.</b> Rotating the core into its Tucker basis and looking for groups of modes that only talk to each other
-finds nothing: zeroing the entries between 2, 4 or 8 blocks wrecks the model, no better than random partitions of the same sizes, in either
-gauge. Three seeds agree on gauge-free and balanced-gauge quantities (min-norm spectra within 0.5–2.7%; about 6 of the top 10 input-leg
-directions shared above a random-subspace null), but not on individual state vectors.</p><p><b>Memory through the outputs.</b> Change one letter of a context and follow how long the difference in predictions
-(centred-logit distance) survives. Each further letter barely shrinks it (factor 0.97 per byte); a space roughly halves it (0.53), and so do
-sentence ends and newlines (≈ 0.50). Four bytes after the change, 74% of the difference is left if only letters followed, 39% after a space
-and 17% after a newline. These groups are formed by what actually followed in real text, so this is an observation, not an intervention.</p>
-<p><b>Order and families.</b> Bytes cluster by their effect on predictions into linguistic families: vowels, a consonant group, and a
-boundary group that includes sentence-initial capitals. Transfer-matrix similarity tracks this as trained (correlation 0.79) as well as
-balanced (0.80). The algebraic commutator of two byte matrices barely predicts whether their order matters (correlation 0.09–0.19). The model's
-order sensitivity does match the data's trigram statistics, beyond the bigram effect (correlation 0.62).</p>
-<p><b>Dimensions.</b> For the prefix × next-byte matrix of centred log-probabilities (a sampled, centred Hankel matrix), the model needs 19
-components for 90% of the energy and the data 18. This is an effective dimension, not a minimal realisation rank. The states are high-dimensional
-(three principal components explain 19% of their variance in the trained gauge, 24% balanced), while the outputs are low-dimensional
-(56% in three components).</p><p><b>Input-leg and readout directions.</b> The Tucker singular vectors of the core's input leg give every byte a score.
-One trained direction separates vowels from spaces, newlines and capitals (class η² 0.60), above what a random direction in the same
-embedding gives (95th percentile 0.38); at the minimum-norm gauge the best direction reaches 0.74 (random 0.47). The embedding as a
-whole is organised by byte class — even random directions in it score a median η² of 0.15 — so individual input-leg vectors are only
-modestly special. The readout's top direction separates lowercase letters from UTF-8 continuation bytes.</p></div>
+<details class="app" id="app-b"><summary>B. Byte operators, behaviour, families, dimensions, and seeds</summary>
+<div class="col"><p>What do the parts of a trained tensor network compute? Each byte acts on the hidden state as a transfer matrix M<sub>x</sub> (the 64x64 matrix a byte applies to the state). These matrices dictate how the network updates based on χ (state size). We can study the model's memory by observing how fast predictions forget a changed input byte. This measure is gauge-free (measured through the outputs). The text and figures below explore the operator eigenvalues, linguistic families, and state dimensions.</p></div>
+<details class="more"><summary>Operator spectra and memory</summary><div><p>The eigenvalues of the transfer matrices are gauge-free. Under repeated application, a state lines up with the leading eigenvector at a rate set by the gap |λ<sub>2</sub>/λ<sub>1</sub>|. Boundary bytes like spaces have real leading eigenvalues and clear gaps. For 19 of the 45 most frequent bytes (mostly letters), the leading eigenvalue is a complex pair, so repetition rotates the state instead of settling it. The matrices are not normal, so their eigenvalues do not fully control short-term shrinkage. The spectral radius (the largest absolute eigenvalue) correlates better with measured memory erasure in text (Spearman 0.56 at χ=64) than the gap does (0.38).</p></div></details>
+<details class="more"><summary>Empirical memory erasure</summary><div><p>We can change one letter of a context and follow how long the difference in predictions survives. We measure this using centred logits (logits with their mean subtracted). Each further letter has a high shrink factor (how much of an earlier change's effect survives one more byte, where 1 means nothing forgotten), leaving 0.97 per byte. A space roughly halves the difference (0.53). Sentence ends and newlines also halve it (roughly 0.50). Four bytes after the change, 74% of the difference is left if only letters followed.<sup class="fn"><a href="#fn-appB-1" id="fnr-appB-1">1</a><span class="fn-pop" role="note">These groups are formed by what actually followed in real text, making this an observation rather than a controlled intervention.</span></sup> This drops to 39% across spaces and 17% across newlines.</p></div></details>
+<details class="more"><summary>Linguistic families and order</summary><div><p>Bytes cluster by their effect on predictions into linguistic families: vowels, a consonant group, and a boundary group that includes sentence-initial capitals. Transfer-matrix similarity tracks this in both the trained gauge (the tensors as training left them, correlation 0.79) and the balanced gauge (the same function rewritten with the change of basis that minimises the total squared weights, a minimum-norm representation, 0.80). The model's sensitivity to byte order matches the data's trigram statistics (correlation 0.62). We measure this sensitivity using the Jensen–Shannon (JS) divergence (a measure of difference between two probability distributions) between predictions after swapping two adjacent bytes. The algebraic commutator of two byte matrices barely predicts this order sensitivity.</p></div></details>
+<details class="more"><summary>Dimensions and hidden blocks</summary><div><p>A Hankel matrix (a prefix-by-next-byte matrix) of centred log-probabilities reveals the effective output dimensions. The model needs 19 components for 90% of the energy, and the data needs 18.<sup class="fn"><a href="#fn-appB-2" id="fnr-appB-2">2</a><span class="fn-pop" role="note">This represents an effective dimension, not a minimal realisation rank.</span></sup> The hidden states are high-dimensional, with three principal components explaining only 19% of the variance in the trained gauge. The outputs are low-dimensional, capturing 56% of the variance in three components. Rotating the core tensor into its Tucker basis (orthogonal singular vectors for each leg) finds no hidden blocks. Zeroing the entries outside 2, 4, or 8 blocks wrecks the model just as badly as random partitions in either gauge.</p></div></details>
+<details class="more"><summary>Singular directions and seeds</summary><div><p>The Tucker singular vectors of the core's input leg score every byte. One trained direction separates vowels from boundaries (class separation ratio η<sup>2</sup> 0.60), above what a random direction in the same embedding gives (0.38). In the balanced gauge, the best direction reaches 0.74. The whole embedding is organised by byte class, so individual vectors are only modestly special. The top readout direction separates lowercase letters from UTF-8 continuation bytes. Three random initialization seeds agree on gauge-free quantities, and their balanced-gauge spectra match within 0.5–2.7%. They share about 6 of their top 10 input-leg directions above a random-subspace null, but they do not agree on individual state vectors.</p></div></details><ol class="footnotes"><li id="fn-appB-1">These groups are formed by what actually followed in real text, making this an observation rather than a controlled intervention. <a href="#fnr-appB-1" aria-label="back">↩</a></li><li id="fn-appB-2">This represents an effective dimension, not a minimal realisation rank. <a href="#fnr-appB-2" aria-label="back">↩</a></li></ol>
 <div class="bench">
   <div class="controls">
     <span><span class="lbl">Byte</span><select id="eg-byte"></select></span>
@@ -715,7 +604,7 @@ modestly special. The readout's top direction separates lowercase letters from U
     <div class="panel"><div class="ph">|λ₂/λ₁| per byte (conjugate pair counted once) <span class="pill gf">gauge-free</span></div>
       <div class="legend" id="eg-leg"></div><div class="scroll"><div id="eg-bars" style="min-width:460px"></div></div></div>
   </div>
-  <div class="cap">Eigenvalues of the selected byte's transfer matrix M_x, divided by its spectral radius. Gauge-free.</div>
+  <div class="cap">This plots the eigenvalues of the selected byte's transfer matrix divided by its spectral radius to show that boundary bytes have clear spectral gaps. Look for real leading eigenvalues on boundaries and complex pairs on letters.</div>
 </div>
 <div class="bench" id="sf-bench">
   <div class="controls"><span><span class="lbl">Model</span><span class="seg" id="sf-run"></span></span><span><span class="lbl">x-axis</span><span class="seg" id="sf-x"></span></span><span><span class="lbl">y-axis</span><span class="seg" id="sf-y"></span></span></div>
@@ -723,12 +612,12 @@ modestly special. The readout's top direction separates lowercase letters from U
   <div class="legend" id="sf-leg"></div>
   <div id="sf-plot"></div>
   <div class="nums" id="sf-nums"></div>
-  <div class="cap">Per byte: how strongly it shrinks prediction differences in real text, against the gap |λ₂/λ₁| of its transfer matrix.</div>
+  <div class="cap">This plots the per-byte memory shrink factor against the spectral gap of its transfer matrix to show that the spectral radius modestly predicts memory erasure. Look for the moderate correlation where the theoretical gap matches empirical memory decay.</div>
 </div>
 <div class="bench">
   <div class="ph">Repeating one byte: where the state goes <span class="pill gf">gauge-free</span></div>
   <div class="tabwrap"><table id="fp-tab"></table></div>
-  <div class="cap">Readout after feeding one byte 30 times (far outside the 16-byte training window; the softmax often saturates).</div>
+  <div class="cap">This displays predicted probabilities after repeatedly feeding the same byte to show how repeated bytes settle or rotate the state. Look for states settling to fixed points or rotating when the leading eigenvalue is a complex pair.</div>
 </div>
 <div class="bench">
   <div class="controls">
@@ -740,7 +629,7 @@ modestly special. The readout's top direction separates lowercase letters from U
     <div class="panel"><div id="bk-plot"></div></div>
     <div class="panel"><div class="scroll"><table id="bk-tab"></table></div></div>
   </div>
-  <div class="cap">Held-out loss after zeroing all entries between K Tucker blocks of the core, compared with random partitions of the same sizes.</div>
+  <div class="cap">This shows validation loss after zeroing entries outside Tucker blocks of the core to demonstrate that the tensor has no hidden blocks. Look for forced blocks wrecking the model as badly as random masking.</div>
 </div>
 <div class="bench">
   <div class="controls"><span><span class="lbl">Matrix</span><span class="seg" id="fm-mat"></span></span></div>
@@ -749,7 +638,7 @@ modestly special. The readout's top direction separates lowercase letters from U
     <div class="panel"><div class="scroll"><div id="fm-heat" class="heat"></div></div></div>
     <div class="panel"><div class="ph">Correlation with the behavioural matrix (upper triangle)</div><div id="fm-corr"></div><div class="nums" id="fm-clusters" style="display:grid;gap:0.2rem"></div></div>
   </div>
-  <div class="cap">Similarity between bytes by their effect on predictions (behaviour), by transfer matrix, or by embedding; clustered.</div>
+  <div class="cap">This plots the similarity between bytes grouped by their prediction effects, transfer matrices, or embeddings to show that bytes cluster into distinct linguistic families. Look for block clusters separating vowels, consonants, and boundaries.</div>
 </div>
 <div class="bench">
   <div class="controls"><span><span class="lbl">Matrix</span><span class="seg" id="cm-mat"></span></span></div>
@@ -758,7 +647,7 @@ modestly special. The readout's top direction separates lowercase letters from U
     <div class="panel"><div class="scroll"><div id="cm-heat" class="heat"></div></div></div>
     <div class="panel"><div class="ph">Correlation with model lag-0 JS (upper triangle)</div><div id="cm-corr"></div></div>
   </div>
-  <div class="cap">Jensen–Shannon divergence between predictions after ab and after ba, for frequent byte pairs; model vs data.</div>
+  <div class="cap">This shows the Jensen–Shannon (JS) divergence comparing predictions after swapping adjacent bytes to reveal that matrix commutators barely predict order sensitivity. Look for order sensitivity matching empirical trigram statistics better than the matrix commutator.</div>
 </div>
 <div class="bench">
   <div class="controls">
@@ -770,7 +659,7 @@ modestly special. The readout's top direction separates lowercase letters from U
   <div class="legend" id="hk-leg"></div>
   <div id="hk-plot"></div>
   <div class="scroll"><table id="hk-tab"></table></div>
-  <div class="cap">Singular values of the prefix × next-byte matrix of centred log-probabilities, model vs smoothed data counts.</div>
+  <div class="cap">This plots the singular values of the prefix-by-next-byte matrix of centred log-probabilities to show that the model matches empirical data dimensions. Look for the model closely tracking the effective dimension of the smoothed text data.</div>
 </div>
 <div class="bench">
   <div class="controls">
@@ -782,7 +671,7 @@ modestly special. The readout's top direction separates lowercase letters from U
   <div class="legend" id="at-leg"></div>
   <div class="plotwrap" id="at-plot"></div>
   <div class="verified" id="at-note"></div>
-  <div class="cap">4,000 real states projected on their top principal components (choose the basis); hover for the context.</div>
+  <div class="cap">This projection of hidden states onto their leading principal components shows that hidden states are high-dimensional. Look for the wide, high-dimensional spread of the internal state vectors.</div>
 </div>
   <div class="bench">
     <div class="controls">
@@ -792,7 +681,7 @@ modestly special. The readout's top direction separates lowercase letters from U
     <div class="ph">Val loss by target byte <span class="pill gf">gauge-free</span></div>
     <div class="legend" id="pb-leg"></div>
     <div class="scroll"><div id="pb-plot" style="min-width:460px"></div></div>
-    <div class="cap">Bits spent on each target byte and its share of the total loss.</div>
+    <div class="cap">This details the bits spent on each target byte and its share of the total loss to show that different bytes contribute unevenly. Look for the individual bit cost and loss contribution of each character.</div>
   </div>
   <div class="bench">
     <div class="controls"><span><span class="lbl">Gauge</span><span class="seg" id="ds-g"></span></span></div>
@@ -800,7 +689,7 @@ modestly special. The readout's top direction separates lowercase letters from U
     <div class="legend" id="ds-leg"></div>
     <div class="plotwrap" id="ds-plot"></div>
     <div class="nums" id="ds-nums"></div>
-    <div class="cap">Per-step change of the log logit scale against the prediction's entropy (gauge-dependent; minor).</div>
+    <div class="cap">This plots the gauge-dependent per-step change of the log logit scale against the prediction's entropy.</div>
   </div>
 <div class="bench">
   <div class="controls">
@@ -812,7 +701,7 @@ modestly special. The readout's top direction separates lowercase letters from U
   <div class="scroll"><div id="ls-plot" style="min-width:620px"></div></div>
   <div class="ph" style="margin-top:0.6rem;font-family:var(--font-ui);font-size:var(--step--1);font-weight:600">Class η² of each input-leg direction (dashed: 95th percentile for single random directions)</div><div id="ls-eta" style="max-width:560px"></div>
   <div class="nums" id="ls-nums"></div>
-  <div class="cap">Score of every byte on one input-leg Tucker direction (centred). Colours mark byte classes; the dashed level is the 95th percentile of class η² for random directions in the same embedding.</div>
+  <div class="cap">This shows byte scores on one input-leg Tucker direction to demonstrate that input-leg vectors separate vowels from boundaries. Look for the separation of vowels from spaces and capitals beyond the random baseline.</div>
 </div>
 <div class="bench">
   <div class="controls">
@@ -822,9 +711,9 @@ modestly special. The readout's top direction separates lowercase letters from U
   <div class="ph">(b) Next-byte weights of one right singular vector of the centred readout B<sub>c</sub> <span id="bd-pill"></span></div>
   <div class="scroll"><div id="bd-plot" style="min-width:620px"></div></div>
   <div class="nums" id="bd-nums"></div>
-  <div class="cap">Right singular vectors of the readout B (rows centred over bytes, which removes softmax-invariant shifts): next-byte patterns.</div>
+  <div class="cap">This plots the next-byte weights along the top right singular vector of the readout matrix to show how readout directions distinguish character types. Look for the sharp distinction between lowercase letters and UTF-8 continuation bytes.</div>
 </div>
-<p class="nullnote" style="margin-top:1rem">The v1 Tucker direction cards and the deletion controls are under “Explore” in the direction-card figure of §2.</p>
+<p class="nullnote" style="margin-top:1rem">The core's Tucker-direction cards and the deletion controls are under “Explore” in the direction-card figure of §2.</p>
 <div class="bench">
   <div class="controls">
     <span><span class="lbl">Byte</span><span class="seg" id="sd-byte"></span></span>
@@ -832,52 +721,28 @@ modestly special. The readout's top direction separates lowercase letters from U
   </div>
   <div class="two">
     <div class="panel"><div class="ph">Three seeds (χ=128): eigenvalues of M<sub>x</sub> ÷ ρ <span class="pill gf">gauge-free</span></div><div class="legend" id="sd-leg"></div><div id="sd-cloud" style="max-width:420px"></div></div>
-    <div class="panel"><div class="ph">Principal cosines between input-leg byte-score subspaces <span class="pill mn">min-norm</span></div><div class="legend" id="sd-leg2"></div><div id="sd-cos"></div></div>
+    <div class="panel"><div class="ph">Principal cosines between input-leg byte-score subspaces <span class="pill mn">balanced gauge</span></div><div class="legend" id="sd-leg2"></div><div id="sd-cos"></div></div>
   </div>
   <div class="scroll"><table id="sd-tab"></table></div>
-  <div class="cap">Three seeds of the χ=128 chain: eigenvalue clouds, and principal cosines between their input-leg subspaces with a random null.</div>
+  <div class="cap">This displays eigenvalue distributions and subspace alignments across three training runs to show that independent seeds agree on gauge-free spectra. Look for strong agreement on spectra and top directions despite differing specific state vectors.</div>
 </div>
 </details>
 
-<details class="app" id="app-c"><summary>C. More on the trees<span>tree browser, image leaf maps, class structure, seeds, dead directions</span></summary>
-<div class="col"><p><b>Trees: balance and reachability.</b> Every tree ends far from balance (trained/min-norm norm² 14.5–29.7×, against
-1.7–4.6× at initialisation), the leaf bond is the most unbalanced, and Adam breaks the conserved charge on every bond. In text trees, the
-cores nearest the most recent bytes carry the most norm. Image leaf states span only 18 of their 32 channels, so about a quarter of the
-first-level core's squared norm acts on inputs the data can never produce; the balanced gauge strips that part away.</p>
-<p><b>Classes and pairs.</b> The image root is not block-diagonal by class. In the log-loss tree, class subspaces of the root overlap above
-chance (0.31 against 0.125); in the squared-loss and Fashion trees they overlap at or below chance. Class separation of node states rises
-with height in every model. In the text tree, height-1 (byte-pair) nodes encode their pair largely additively (49–86% of the variance of
-their top components is first byte + second byte, mostly the second), and their top components do not track the data's bigram PMI
-(|r| ≤ 0.10).</p></div>
-<template id="cap-tree">Each core coloured by the chosen measure; click a node for its Tucker spectra (trained, min-norm, initialisation). Bond measures: log of the child-to-parent Gramian trace ratio (0 = balanced) and the drift of the conserved charge.</template><template id="cap-tpairs">Text trees: a height-1 node's state as a function of its byte pair (top centred components) next to the data's bigram PMI for the same positions.</template><template id="cap-img">Image trees: leaf-map singular vectors as 4×4 pixel templates, level-1 pair templates (left ⊗ right patch), and real test patches with the highest and lowest projection on a node's top Tucker directions.</template><template id="cap-classes">Root core per class: overlap of the classes' top row spaces (random ≈ 0.125) and per-class effective rank; class separation (Fisher ratio, gauge-free) of node states by height.</template><template id="cap-tseeds">Three MNIST seeds: distance between per-level Tucker spectra, and overlap of leaf-template subspaces vs a random baseline.</template><template id="cap-dead">Directions of the first-level cores that no input can reach (leaf states span only part of the bond), and the norm they carry.</template>
+<details class="app" id="app-c"><summary>C. Tree balance, leaf maps, classes, seeds, and dead directions</summary>
+<div class="col"><p>A tensor-network tree connects data inputs to a root output. Tensors in the trained gauge (the tensors as training left them) end up far from numerical balance.<sup class="fn"><a href="#fn-appC-1" id="fnr-appC-1">1</a><span class="fn-pop" role="note">Trained squared norm is 14.5 to 29.7 times the minimum-norm equivalent, compared to 1.7 to 4.6 times at initialisation.</span></sup> This balance is restored in the balanced gauge (the same function rewritten with the change of basis that minimises the total squared weights). This minimum-norm representation exposes dead capacity in image models. Other properties are gauge-free (measured through the outputs).</p></div>
+<details class="more"><summary>Tree balance and dead capacity</summary><div><p>The leaf bond is the most unbalanced. The Adam optimiser breaks the conserved charge on every bond.<sup class="fn"><a href="#fn-appC-2" id="fnr-appC-2">2</a><span class="fn-pop" role="note">The conserved charge is the bond imbalance, or the difference of the two tensors' Gramians at a bond, that gradient flow would keep constant.</span></sup> In text trees, cores nearest the most recent bytes carry the most norm. A leaf map is the tensor mapping inputs to the first network bond. Image leaf states span only 18 of their 32 channels. Consequently, about a quarter of the first-level core's squared norm acts on directions the data can never produce. The balanced gauge strips this dead capacity away.</p></div></details>
+<details class="more"><summary>Class separation and text pair encoding</summary><div><p>The image root is not block-diagonal by class. In log-loss trees, root class subspaces overlap above chance.<sup class="fn"><a href="#fn-appC-3" id="fnr-appC-3">3</a><span class="fn-pop" role="note">Root overlap is 0.31 against a random baseline of 0.125.</span></sup> This means classes share directions in the root core. Squared-loss and Fashion-MNIST trees overlap at or below chance. Class separation rises with height in every model.<sup class="fn"><a href="#fn-appC-4" id="fnr-appC-4">4</a><span class="fn-pop" role="note">Measured via the Fisher ratio (between-class over within-class variance of node states).</span></sup> In text trees, height-1 nodes encode their pair largely additively.<sup class="fn"><a href="#fn-appC-5" id="fnr-appC-5">5</a><span class="fn-pop" role="note">The first and second bytes explain 49 to 86 percent of the variance in the top components, driven mostly by the second byte.</span></sup> The node's output is mostly a sum of a first-byte part and a second-byte part. These top components do not track the dataset's bigram PMI.<sup class="fn"><a href="#fn-appC-6" id="fnr-appC-6">6</a><span class="fn-pop" role="note">The correlation magnitude between top components and bigram PMI (pointwise mutual information of byte pairs) is less than or equal to 0.10.</span></sup></p></div></details><ol class="footnotes"><li id="fn-appC-1">Trained squared norm is 14.5 to 29.7 times the minimum-norm equivalent, compared to 1.7 to 4.6 times at initialisation. <a href="#fnr-appC-1" aria-label="back">↩</a></li><li id="fn-appC-2">The conserved charge is the bond imbalance, or the difference of the two tensors' Gramians at a bond, that gradient flow would keep constant. <a href="#fnr-appC-2" aria-label="back">↩</a></li><li id="fn-appC-3">Root overlap is 0.31 against a random baseline of 0.125. <a href="#fnr-appC-3" aria-label="back">↩</a></li><li id="fn-appC-4">Measured via the Fisher ratio (between-class over within-class variance of node states). <a href="#fnr-appC-4" aria-label="back">↩</a></li><li id="fn-appC-5">The first and second bytes explain 49 to 86 percent of the variance in the top components, driven mostly by the second byte. <a href="#fnr-appC-5" aria-label="back">↩</a></li><li id="fn-appC-6">The correlation magnitude between top components and bigram PMI (pointwise mutual information of byte pairs) is less than or equal to 0.10. <a href="#fnr-appC-6" aria-label="back">↩</a></li></ol>
+<template id="cap-tree"><b>Trees end training unbalanced with broken conserved charges.</b> Look for extreme values on leaf bonds and non-zero charge drift. Each core is coloured by a measure like the bond log10 trace ratio (the log10 of the child-to-parent Gramian traces). Clicking a node shows its Tucker spectra.</template><template id="cap-tpairs"><b>Top text components do not track bigram pointwise mutual information.</b> Look for top centred components plotted next to the data's bigram PMI for the same positions. A height-1 node's state is shown as a function of its byte pair. The components do not track bigram PMI (|r| ≤ 0.10).</template><template id="cap-img"><b>Image lower levels contain leaf-map singular vectors and pair templates.</b> Look for real test patches with the highest and lowest projection on a node's top Tucker directions. Plots leaf-map singular vectors as 4x4 pixel templates alongside level-1 pair templates (left ⊗ right patch).</template><template id="cap-classes"><b>Class separation of node states rises steadily with tree height.</b> Look for increasing Fisher ratios at higher nodes. Plots the overlap of the classes' top row spaces at the root core alongside per-class Tucker effective rank (the entropy of the singular values). Also shows gauge-free class separation by height.</template><template id="cap-tseeds"><b>Seeds yield close spectra and overlapping leaf subspaces.</b> Look for high overlap of leaf-template subspaces versus a random baseline. Shows the distance between per-level Tucker spectra across three MNIST seeds. These spectra are close, with a normalised distance of 0.02 to 0.04.</template><template id="cap-dead"><b>First-level cores carry squared norm on inputs the data never produces.</b> Look for the norm carried by directions of the first-level cores that no input can reach. Shows the leaf states that span only part of the bond. Plots the fraction of squared norm these dead directions carry.</template>
 <div id="sec-trees"></div>
 </details>
 
-<details class="app" id="app-d"><summary>D. What changed since the first version, and limitations</summary>
-<h3>What changed</h3>
-<div class="col"><ul>
-<li><b>Reorganised</b> around what the networks compute; the balance analysis moved to Appendix A.</li>
-<li><b>Retracted:</b> the “two-block structure” of the MNIST log-loss tree. The blocks were the top and bottom halves of each core's
-Tucker spectrum; the random-block control mixed strong and weak directions, which made the split look special (§4).</li>
-<li><b>Weakened:</b> “several input-leg singular vectors sort bytes into classes” — one direction clearly beats a random-direction
-null; the class structure belongs to the embedding as a whole (Appendix B). “Byte-pair nodes align with bigram statistics” — their
-components do not track PMI (Appendix C).</li>
-<li><b>New:</b> feature pictures by height (§1), probes of the chain's memory (§2), the order in which features emerge (§3), truncation
-by Tucker rank in both gauges (§4).</li>
-</ul></div>
-<h3>Limitations</h3>
-<div class="col"><ul>
-<li><b>Small models, one architecture family.</b> Chains up to χ = 256, trees at χ = 32.</li>
-<li><b>Probes decode; they do not show use.</b> A linear probe finding information in the state does not mean the model uses it, and a
-probe failing does not mean it is absent (nonlinear codes). Deleting directions in a recurrence compounds; we report fluctuation-only
-deletions against random-direction nulls.</li>
-<li><b>Curated examples.</b> Feature pictures show the leading Tucker directions at fixed node positions; other nodes and directions are
-in the explorer. Class purity summarises them without hand-picking.</li>
-<li><b>Observational behaviour.</b> The memory-survival split by boundary type conditions on what followed in real text.</li>
-<li><b>Seeds.</b> Three seeds for the χ=128 chain and the MNIST tree; the emergence runs are one seed each.</li>
-</ul></div>
+<details class="app" id="app-d"><summary>D. Limitations and scope of the findings</summary>
+<div class="col"><p>This part lists the limitations of our results. All findings come from small tensor-network models using a single architecture family. We analyze chains up to a maximum bond dimension (χ) of 256. We analyze tree structures up to χ = 32. Our methods rely on linear probes and observational measurements. These approaches have strict limits in scale, causality, and scope.</p></div>
+<details class="more"><summary>Training seeds and model scale</summary><div><p>We evaluated three random seeds for the χ = 128 chain and the MNIST tree. The emergence runs use one random seed each. These emergence runs are the four retraining runs with saved checkpoints.</p></div></details>
+<details class="more"><summary>Limits of probing and deletions</summary><div><p>Probes only decode information from the model state. They do not show that the network actually uses that information. A linear probe finding information does not mean the model relies on it. A linear probe failing does not mean the information is absent.<sup class="fn"><a href="#fn-appD-1" id="fnr-appD-1">1</a><span class="fn-pop" role="note">The network might store information using nonlinear codes.</span></sup> Freezing a direction at every step affects all later steps, so its cost can exceed its direct effect. We report fluctuation-only deletions against random-direction null models.</p></div></details>
+<details class="more"><summary>Data curation and observational behavior</summary><div><p>We show curated examples in the feature pictures. These pictures are visualizations of individual network components. They show the leading Tucker directions at fixed node positions. Tucker directions are the singular vectors of the core reshaped into a matrix along one leg. You can view other nodes and directions in the explorer. The explorer is our interactive web tool. We use a class purity metric to summarize features without hand-picking. Class purity measures how cleanly a feature separates target labels. Our measurements reflect observational behavior. The memory-survival split by boundary type conditions on what followed in real text.</p></div></details>
+<details class="more"><summary>Gauge dependence of results</summary><div><p>A few results depend on the specific mathematical representation of the tensors. We label these gauge-dependent results. The singular-vector pictures and the truncation results are gauge-dependent. Everything measured through the final network outputs is gauge-free.</p></div></details><ol class="footnotes"><li id="fn-appD-1">The network might store information using nonlinear codes. <a href="#fnr-appD-1" aria-label="back">↩</a></li></ol>
 </details>
-<aside class="gem"><div class="gem-h">Gemini 3.1 Pro's take on the appendix</div><p>The appendix details our exact measurements of gauge, balance norms, conserved charges, and optimiser drift. Open it if you want to dig into the gradient-flow theory checks, Hankel spectra, or tree balance mechanics.</p></aside>
 </div>
 
 <div class="tip" id="tip" hidden></div>
@@ -1088,7 +953,7 @@ in the explorer. Class purity summarises them without hand-picking.</li>
 // ================================================================ pure core (also loaded by report2/check_live.js under node)
 // Projection of normalised trained-gauge states h (Float64Array chi) on an exported direction.
 //   trained gauge: h . w
-//   min-norm gauge: the min-norm state is normalise(h S), so h_mn . u = (h . w) / ||h S|| with w = S u (export_dirs.py)
+//   balanced gauge: the balanced state is normalise(h S), so h_mn . u = (h . w) / ||h S|| with w = S u (export_dirs.py)
 const CORE = {
   project(states, w, gauge, S) {
     const chi = w.length;
@@ -1131,11 +996,11 @@ function seg(el, items, cur, onpick) {
     b.onclick = () => { [...el.children].forEach(c => c.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); onpick(v); }; el.appendChild(b); });
 }
 function legend(el, items) { if (el) el.innerHTML = items.map(([c, l, dot]) => `<span><i class="sw${dot ? " dot" : ""}" style="background:${c}"></i>${l}</span>`).join(""); }
-const GLAB = { trained: "trained gauge", minnorm: "min-norm gauge", step0: "step 0 (init)", gaugefree: "gauge-free" };
+const GLAB = { trained: "trained gauge", minnorm: "balanced gauge", step0: "step 0 (init)", gaugefree: "gauge-free" };
 const GCLS = { trained: "tr", minnorm: "mn", step0: "s0", gaugefree: "gf" };
 const pill = g => `<span class="pill ${GCLS[g]}">${GLAB[g]}</span>`;
 const gcol = g => css({ trained: "--g-tr", minnorm: "--g-mn", step0: "--ref", gaugefree: "--g-gf" }[g]);
-const GSEG = [["trained", "Trained"], ["minnorm", "Min-norm"]];
+const GSEG = [["trained", "Trained"], ["minnorm", "Balanced"]];
 
 // redraw registry: theme flips and width changes re-render every view
 const VIEWS = [];
@@ -1167,10 +1032,12 @@ function chart(host, opt) {
   if (!opt.xlog && opt.xfmt) xa.tickFormat(d3.format(opt.xfmt));
   if (opt.xtickvalues) xa.tickFormat(d3.format(opt.xfmt || "~g"));
   if (!opt.ylog && !opt.ysymlog && opt.yfmt) ya.tickFormat(d3.format(opt.yfmt));
+  if (opt.ytickvalues) ya.tickValues(opt.ytickvalues);
   svg.append("g").attr("class", "gridline").attr("transform", `translate(${m.l},0)`).call(ya.tickSize(-(W - m.l - m.r)).tickFormat("")).select(".domain").remove();
   ya.tickSize(6); if (opt.ysymlog) ya.tickFormat(d3.format("~s")); else if (opt.yfmt && !opt.ylog) ya.tickFormat(d3.format(opt.yfmt)); else ya.tickFormat(null);
   if (opt.ylog) { const lf = y.tickFormat(opt.yticks || 5, opt.yfmt || "~g");
     ya = d3.axisLeft(y).ticks(opt.yticks || 5).tickFormat(v => { const t = lf(v); return t && (v < 1e-3 || v >= 1e5) ? d3.format(".0e")(v) : t; }); }
+  if (opt.ytickvalues) ya = d3.axisLeft(y).tickValues(opt.ytickvalues).tickFormat(d3.format("~g"));
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(xa);
   svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(ya);
   svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 6).attr("text-anchor", "middle").attr("font-size", 12).text(opt.xlabel || "");
@@ -1323,8 +1190,9 @@ view(function diagram() {
   svg.append("rect").attr("x", 462).attr("y", yA - 16).attr("width", 40).attr("height", 32).attr("rx", 7).attr("fill", css("--hot-wash")).attr("stroke", hot).attr("stroke-width", 1.6);
   T(482, yA + 5, "B", { s: 15, c: ink });
   L(482, yA - 16, 482, 52, hot); T(482, 44, "next byte", { s: 11 }); T(482, 30, "softmax(73)", { s: 11, m: true, c: ink3 });
-  T(260, 224, "leaf(x) = [1, e(x)] ∈ ℝ³², e(x) = emb[x] (73 bytes × 31); one core A (χ × 32 × χ) for all 16 steps", { s: 11, c: ink3 });
-  T(260, 244, "state normalised after every step; log-norms carried as the logit scale", { s: 11, c: ink3 });
+  T(260, 222, "leaf(x) = [1, e(x)] ∈ ℝ³², e(x) = emb[x] (73 bytes × 31)", { s: 11, c: ink3 });
+  T(260, 238, "one core A (χ × 32 × χ) shared by all 16 steps", { s: 11, c: ink3 });
+  T(260, 254, "state normalised after every step; log-norms carried as the logit scale", { s: 11, c: ink3 });
   T(240, 22, "h ← normalise(h · Σⱼ leafⱼ(x) A[:, j, :])", { s: 12, m: true, c: ink });
 });
 
@@ -1341,7 +1209,7 @@ const RUNS6 = [["txt_mps_chi32_lr0.003_ce", "χ=32"], [MAIN, "χ=64"], [R128, "�
     const svg = d3.select(host).append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("width", "100%");
     svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5, mode === "abs" ? "~s" : ".0%"));
     gs.forEach(g => { let acc = 0; const t = tot(g);
-      svg.append("text").attr("x", m.l - 6).attr("y", y(g) + y.bandwidth() / 2 + 4).attr("text-anchor", "end").attr("font-size", 12).attr("fill", gcol(g) || css("--ink-2")).text({ trained: "trained", minnorm: "min-norm", step0: "step 0" }[g]);
+      svg.append("text").attr("x", m.l - 6).attr("y", y(g) + y.bandwidth() / 2 + 4).attr("text-anchor", "end").attr("font-size", 12).attr("fill", gcol(g) || css("--ink-2")).text({ trained: "trained", minnorm: "balanced", step0: "step 0" }[g]);
       comps.forEach(([k, l, c]) => { const v = mode === "abs" ? N[g][k] : N[g][k] / t;
         svg.append("rect").attr("x", x(acc)).attr("y", y(g)).attr("width", Math.max(0, x(acc + v) - x(acc))).attr("height", y.bandwidth()).attr("fill", css(c))
           .on("pointermove", ev => showTip(ev, `<div class="l">${GLAB[g]} · ${run}</div><div class="v">‖${k === "B" ? "B_c" : k}‖² = ${fmtG(N[g][k])}</div><div class="l">${(100 * N[g][k] / t).toFixed(1)}% of ${fmtG(t)}</div>`)).on("pointerleave", hideTip);
@@ -1350,8 +1218,8 @@ const RUNS6 = [["txt_mps_chi32_lr0.003_ce", "χ=32"], [MAIN, "χ=64"], [R128, "�
     });
     svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 2).attr("text-anchor", "middle").attr("font-size", 11).text(mode === "abs" ? "squared parameter norm" : "share of squared norm");
     const info = MODELS[run].minnorm_info || {};
-    $("n-nums").innerHTML = `<span>trained / min-norm norm² <b>${fmt(N.trained.total / N.minnorm.total, 1)}×</b></span><span>trained ‖A‖² share <b>${(100 * N.trained.A / N.trained.total).toFixed(0)}%</b></span>` +
-      `<span>min-norm function check <b>${fmtG(MODELS[run].gauge_check_minnorm)}</b> (rel. centred-logit error)</span><span>with uncentred B: trained norm² <b>${fmtG(info.norm_trained_uncentredB)}</b></span>`;
+    $("n-nums").innerHTML = `<span>trained / balanced norm² <b>${fmt(N.trained.total / N.minnorm.total, 1)}×</b></span><span>trained ‖A‖² share <b>${(100 * N.trained.A / N.trained.total).toFixed(0)}%</b></span>` +
+      `<span>balanced function check <b>${fmtG(MODELS[run].gauge_check_minnorm)}</b> (rel. centred-logit error)</span><span>with uncentred B: trained norm² <b>${fmtG(info.norm_trained_uncentredB)}</b></span>`;
   });
   const lg = document.createElement("div"); lg.className = "legend"; $("n-bars").before(lg); legend(lg, comps.map(([k, l, c]) => [css(c), l, true]));
   seg($("n-model"), RUNS6, run, v => { run = v; draw(); });
@@ -1527,7 +1395,7 @@ const atlasHooks = [];
   const sel = $("lv-dir"); if (!sel) return;
   const D = LIVE.dirs || {};
   const opts = [];
-  for (const g of ["trained", "minnorm"]) for (const m of ["in", "out"]) for (const d of ((D[g] || {})[m] || [])) opts.push([`${g}|${m}|${d.k}`, `${g === "trained" ? "trained" : "min-norm"} · ${MODE_LAB[m]} #${d.k} (σ ${fmt(d.sv, 2)})`]);
+  for (const g of ["trained", "minnorm"]) for (const m of ["in", "out"]) for (const d of ((D[g] || {})[m] || [])) opts.push([`${g}|${m}|${d.k}`, `${g === "trained" ? "trained" : "balanced"} · ${MODE_LAB[m]} #${d.k} (σ ${fmt(d.sv, 2)})`]);
   sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
   sel.onchange = () => { const [g, m, k] = sel.value.split("|"); setLive(g, m, +k); };
   const S = LIVE.S;
@@ -1701,7 +1569,7 @@ const BASIS_SEG = [["hosvd", "HOSVD (separate in/out)"], ["shared", "Shared stat
           { name: "random subspaces: 95th pct", color: css("--ink-3"), dash: "1 3", dots: false, points: nc.p95.map((v, j) => ({ x: j + 1, y: v, label: `null p95, cosine ${j + 1}` })) }];
         return [{ name: "random-subspace mean", color: css("--ink-3"), dash: "4 4", dots: false, points: [{ x: 1, y: nc }, { x: +k, y: nc }] }]; })),
       xlabel: "principal cosine index", ylabel: "cosine", ydomain: [0, 1.04], height: 280, xfmt: "d", xdomain: [0.7, +k + 0.3], xtickvalues: d3.range(1, +k + 1) });
-    $("sd-tab").innerHTML = `<tr><th>seed pair</th><th>Spearman |λ₂/λ₁|</th><th>Pearson</th><th>mean |λ|-profile corr</th><th>fixed-point top-1 agree</th><th>min-norm spectra Δ (in/leg/out/emb/B)</th><th>trained B Δ</th></tr>` +
+    $("sd-tab").innerHTML = `<tr><th>seed pair</th><th>Spearman |λ₂/λ₁|</th><th>Pearson</th><th>mean |λ|-profile corr</th><th>fixed-point top-1 agree</th><th>balanced spectra Δ (in/leg/out/emb/B)</th><th>trained B Δ</th></tr>` +
       SD.pairs.map(p => `<tr><td class="mono">${p.pair.map(r => (r.match(/_s(\d)$/) || [0, "0"])[1]).join(" vs ")}</td><td>${fmt(p.lam2_lam1_spearman, 2)}</td><td>${fmt(p.lam2_lam1_pearson, 2)}</td><td>${fmt(d3.mean(p.eig_mag_profile_corr), 3)}</td><td>${(100 * p.fixed_point_top1_agree).toFixed(0)}%</td>` +
         `<td>${["in", "leg", "out", "emb", "B"].map(q => (100 * p.minnorm_spectra_rel_diff[q]).toFixed(1) + "%").join(" / ")}</td><td>${(100 * p.trained_spectra_rel_diff.B).toFixed(1)}%</td></tr>`).join("");
   });
@@ -1716,7 +1584,7 @@ const BASIS_SEG = [["hosvd", "HOSVD (separate in/out)"], ["shared", "Shared stat
   const draw = view(function () {
     const R = MEM[run], lags = R.lags;
     const S = MEM.categories.map(c => ({ name: c, color: clsColB(c), r: 3, points: lags.map((l, i) => ({ x: l, y: R.by_cat[c] && R.by_cat[c][met] ? R.by_cat[c][met][i] : null, label: `n = ${R.by_cat[c] ? R.by_cat[c].n[i] : 0}` })).filter(p => p.y != null) }))
-      .concat([{ name: "all pairs", color: css("--ink"), width: 2.6, r: 3, points: lags.map((l, i) => ({ x: l, y: R.overall[met][i], label: `n = ${R.overall.n[i]}` })) }]);
+      .concat([{ name: ANNOT.RESET.all, color: css("--ink"), width: 2.6, r: 3, points: lags.map((l, i) => ({ x: l, y: R.overall[met][i], label: `n = ${R.overall.n[i]}` })) }]);
     legend($("mm-leg"), S.map(s => [s.color, s.name]));
     const lab = { ratio_geo: "remaining L2 (geo-mean ratio)", ratio_med: "remaining L2 (median ratio)", js: "JS divergence (bits)", frac_js_gt_0p01: "fraction with JS > 0.01" }[met];
     chart($("mm-plot"), { series: S, ylog: met !== "frac_js_gt_0p01", xlabel: "lag: bytes since the changed letter", ylabel: lab, height: 320, xfmt: "d" });
@@ -1744,8 +1612,8 @@ function corrBars(host, rows) {
 }
 (function families() {
   const F = CB.families; if (!F || !$("fm-heat")) return;
-  const MATS = [["behaviour", "Behaviour χ=64", "gaugefree"], ["behaviour_chi128", "Behaviour χ=128", "gaugefree"], ["M_trained", "M_x trained", "trained"], ["M_min_norm", "M_x min-norm", "minnorm"],
-    ["emb_trained", "emb trained", "trained"], ["emb_min_norm", "emb min-norm", "minnorm"], ["Mc_trained", "M_x centred, trained", "trained"], ["Mc_min_norm", "M_x centred, min-norm", "minnorm"]];
+  const MATS = [["behaviour", "Behaviour χ=64", "gaugefree"], ["behaviour_chi128", "Behaviour χ=128", "gaugefree"], ["M_trained", "M_x trained", "trained"], ["M_min_norm", "M_x balanced", "minnorm"],
+    ["emb_trained", "emb trained", "trained"], ["emb_min_norm", "emb balanced", "minnorm"], ["Mc_trained", "M_x centred, trained", "trained"], ["Mc_min_norm", "M_x centred, balanced", "minnorm"]];
   let cur = "behaviour";
   const draw = view(function () {
     const m = MATS.find(x => x[0] === cur), o = F.order, labs = o.map(i => disp(F.labels[i]));
@@ -1755,7 +1623,7 @@ function corrBars(host, rows) {
     heatmap($("fm-heat"), { M, color: divCol(1), rowLabels: labs, colLabels: labs, rowBreaks: breaks(cl), colBreaks: breaks(cl), maxw: 560,
       tip: (a, b, v) => `<div class="v">${esc(labs[a])} · ${esc(labs[b])}: ${fmt(v, 3)}</div><div class="l">${m[1]} cosine · clusters ${cl[a]} / ${cl[b]}</div>` });
     const C = F.corr_with_behaviour;
-    corrBars($("fm-corr"), MATS.slice(1).map(x => [x[1], (C[x[0]] || {}).pearson, x[2]]).concat([["emb centred, trained", (C.embc_trained || {}).pearson, "trained"], ["emb centred, min-norm", (C.embc_min_norm || {}).pearson, "minnorm"]]));
+    corrBars($("fm-corr"), MATS.slice(1).map(x => [x[1], (C[x[0]] || {}).pearson, x[2]]).concat([["emb centred, trained", (C.embc_trained || {}).pearson, "trained"], ["emb centred, balanced", (C.embc_min_norm || {}).pearson, "minnorm"]]));
     $("fm-clusters").innerHTML = "<span class='lbl'>behavioural clusters (8)</span>" + Object.entries(F.cluster_members).map(([c, mem]) => `<span><b>${c}</b> <span class="mono">${mem.map(x => esc(disp(x))).join(" ")}</span></span>`).join("");
   });
   seg($("fm-mat"), MATS.map(x => [x[0], x[1]]), cur, v => { cur = v; draw(); });
@@ -1763,7 +1631,7 @@ function corrBars(host, rows) {
 (function commutator() {
   const Cm = CB.commutator; if (!Cm || !$("cm-heat")) return;
   const MATS = [["js_lag0", "Model χ=64", "gaugefree"], ["js_lag1", "χ=64, +1 byte", "gaugefree"], ["js_lag0_chi128", "Model χ=128", "gaugefree"], ["js_lag1_chi128", "χ=128, +1 byte", "gaugefree"],
-    ["emp_trigram_js", "Data (trigram)", "gaugefree"], ["emp_bigram_js", "Data (bigram ref.)", "gaugefree"], ["alg_trained", "‖[M_a,M_b]‖ trained", "trained"], ["alg_min", "‖[M_a,M_b]‖ min-norm", "minnorm"]];
+    ["emp_trigram_js", "Data (trigram)", "gaugefree"], ["emp_bigram_js", "Data (bigram ref.)", "gaugefree"], ["alg_trained", "‖[M_a,M_b]‖ trained", "trained"], ["alg_min", "‖[M_a,M_b]‖ balanced", "minnorm"]];
   let cur = "js_lag0";
   const draw = view(function () {
     const m = MATS.find(x => x[0] === cur), o = Cm.order, labs = o.map(i => disp(Cm.labels[i]));
@@ -1773,7 +1641,7 @@ function corrBars(host, rows) {
       tip: (a, b, v) => `<div class="v">a = ${esc(labs[a])}, b = ${esc(labs[b])}: ${fmtG(v)}</div><div class="l">${m[1]}${cur.startsWith("alg") ? "" : " (bits)"}</div>` });
     const C = Cm.corr_with_js_lag0;
     corrBars($("cm-corr"), MATS.slice(1).map(x => [x[1], (C[x[0]] || {}).pearson, x[2]]).concat([
-      ["lag-1 JS vs ‖[M_a,M_b]‖ trained", Cm.corr_js_lag1_vs_alg.trained.pearson, "trained"], ["lag-1 JS vs ‖[M_a,M_b]‖ min-norm", Cm.corr_js_lag1_vs_alg.min_norm.pearson, "minnorm"],
+      ["lag-1 JS vs ‖[M_a,M_b]‖ trained", Cm.corr_js_lag1_vs_alg.trained.pearson, "trained"], ["lag-1 JS vs ‖[M_a,M_b]‖ balanced", Cm.corr_js_lag1_vs_alg.min_norm.pearson, "minnorm"],
       ["beyond-bigram: model vs data", Cm.corr_js_lag0_minus_bigram_vs_trigram_minus_bigram.pearson, "gaugefree"]]));
   });
   seg($("cm-mat"), MATS.map(x => [x[0], x[1]]), cur, v => { cur = v; draw(); });
@@ -1838,7 +1706,7 @@ function corrBars(host, rows) {
     $("at-note").textContent = note;
   });
   atlasHooks.push(draw);
-  seg($("at-basis"), [["trained", "Trained"], ["minnorm", "Min-norm"], ["logit", "Centred logits"]], basis, v => { basis = v; draw(); });
+  seg($("at-basis"), [["trained", "Trained"], ["minnorm", "Balanced"], ["logit", "Centred logits"]], basis, v => { basis = v; draw(); });
   seg($("at-pc"), [["0,1", "PC1–PC2"], ["0,2", "PC1–PC3"], ["1,2", "PC2–PC3"]], "0,1", v => { ax = v.split(",").map(Number); draw(); });
 })();
 (function dsEntropy() {
@@ -1873,7 +1741,7 @@ function renderTrees(T, el) {
   const capT = id => { const t = document.getElementById(id); return t ? t.innerHTML : ""; };
   const RUNS = [["txt_chi32_lr0.003_ce", "Text, balanced"], ["txt_chain_chi32_lr0.003_ce", "Text, chain"], ["img_mnist_sh_chi32_lr0.003_ce", "MNIST log-loss"],
     ["img_mnist_sh_chi32_lr0.003", "MNIST sq. loss"], ["img_fashion_sh_chi32_lr0.003", "Fashion sq. loss"]].filter(r => T.models[r[0]]);
-  const G3 = [["trained", "Trained"], ["minnorm", "Min-norm"], ["step0", "Step 0"]];
+  const G3 = [["trained", "Trained"], ["minnorm", "Balanced"], ["step0", "Step 0"]];
   const ST = { run: RUNS.find(r => r[0] === "img_mnist_sh_chi32_lr0.003_ce") ? "img_mnist_sh_chi32_lr0.003_ce" : RUNS[0][0], gauge: "trained", node: null };
   const isTxt = () => ST.run.startsWith("txt");
   const FASHION = ["T-shirt", "Trouser", "Pullover", "Dress", "Coat", "Sandal", "Shirt", "Sneaker", "Bag", "Boot"];
@@ -1888,7 +1756,7 @@ function renderTrees(T, el) {
     <div class="ph">(a) The tree, coloured per core or bond <span id="tr-pill"></span></div>
     <div class="legend" id="tr-leg"></div>
     <div class="scroll"><svg id="tr-svg" viewBox="0 0 1100 300" style="min-width:640px;width:100%"></svg></div>
-    <div class="ph" style="margin-top:0.6rem">Tucker spectra of the selected core <span id="tr-node"></span> <span class="pill tr">trained</span><span class="pill mn">min-norm</span><span class="pill s0">step 0</span></div>
+    <div class="ph" style="margin-top:0.6rem">Tucker spectra of the selected core <span id="tr-node"></span> <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span><span class="pill s0">step 0</span></div>
     <div class="three" id="tr-spec"></div>
     <div class="cap">${capT("cap-tree")}</div></div>
   <div class="bench" id="tp-bench"><div class="controls"><span><span class="lbl">Height-1 node</span><span class="seg" id="tp-node"></span></span></div>
@@ -1923,8 +1791,8 @@ function renderTrees(T, el) {
   function summary() {
     const gs = TU("trained") && M().tucker.gauge_summary || {}, mt = M().metric || {};
     const met = isTxt() ? `val ${fmt((mt.trained || {}).bpb, 3)} bits/byte` : `test acc ${fmt((mt.trained || {}).acc, 4)}`;
-    $("tr-sum").innerHTML = `<span>norm² trained <b>${fmtG(gs.norm2_trained)}</b> · min-norm <b>${fmtG(gs.norm2_minnorm)}</b> · ratio <b>${fmt(gs.ratio, 1)}×</b></span>` +
-      `<span>step 0 norm² ${fmtG(gs.norm2_step0)}, already ${fmt(gs.ratio_step0, 2)}× its own min-norm</span><span>${met}</span><span>min-norm function check ${fmtG(gs.func_maxrel)}</span>`;
+    $("tr-sum").innerHTML = `<span>norm² trained <b>${fmtG(gs.norm2_trained)}</b> · balanced <b>${fmtG(gs.norm2_minnorm)}</b> · ratio <b>${fmt(gs.ratio, 1)}×</b></span>` +
+      `<span>step 0 norm² ${fmtG(gs.norm2_step0)}, already ${fmt(gs.ratio_step0, 2)}× its own balanced point</span><span>${met}</span><span>balanced function check ${fmtG(gs.func_maxrel)}</span>`;
     $("tp-bench").style.display = isTxt() ? "" : "none";
     ["im-bench", "cl-bench", "dl-bench"].forEach(id => $(id).style.display = isTxt() ? "none" : "");
     $("sd2-bench").style.display = ST.run === "img_mnist_sh_chi32_lr0.003_ce" ? "" : "none";
@@ -2072,7 +1940,7 @@ function renderTrees(T, el) {
     chart($("cs-plot"), { series: S, ylog: true, xlabel: "node height (0 = leaves)", ylabel: "class separation (mean over nodes)", height: 250, xfmt: "d", xtickvalues: d3.range(0, 7) });
   }
   subs.push(drawClasses);
-  seg($("cl-g"), [["trained", "Trained"], ["minnorm", "Min-norm"], ["step0", "Step 0"], ["gauge_free", "Gauge-free (data metric)"]], clg, v => { clg = v; drawClasses(); });
+  seg($("cl-g"), [["trained", "Trained"], ["minnorm", "Balanced"], ["step0", "Step 0"], ["gauge_free", "Gauge-free (data metric)"]], clg, v => { clg = v; drawClasses(); });
 
   // ---------- (f) seeds
   let sg = "minnorm";
@@ -2092,11 +1960,11 @@ function renderTrees(T, el) {
     const TT = SU.templates, lim = d3.max(Object.values(TT).flat(2), Math.abs) || 1;
     $("sd2-tiles").innerHTML = Object.entries(TT).map(([r, ts]) => `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0;font-family:var(--font-ui);font-size:12px;color:var(--ink-2)"><span style="width:4.5rem">${(r.match(/_s(\d)_/) || [0, "0"])[1] === "0" ? "seed 0" : "seed " + r.match(/_s(\d)_/)[1]}</span>${ts.map(t => tileSVG(t, 4, 4, lim, 8)).join("")}</div>`).join("");
     const X = SD.cross_model_leaf_map_minnorm || {};
-    $("sd2-tab").innerHTML = `<tr><th>leaf-map subspace overlap, different loss / data (min-norm)</th><th>k=2</th><th>k=4</th><th>k=8</th></tr>` +
+    $("sd2-tab").innerHTML = `<tr><th>leaf-map subspace overlap, different loss / data (balanced)</th><th>k=2</th><th>k=4</th><th>k=8</th></tr>` +
       Object.entries(X).map(([k, v]) => `<tr><td class="mono">${esc(k.replace(/img_|_sh_chi32_lr0\.003/g, "").replace("|", " vs "))}</td><td>${fmt(v[2], 2)}</td><td>${fmt(v[4], 2)}</td><td>${fmt(v[8], 2)}</td></tr>`).join("");
   }
   subs.push(drawSeeds);
-  seg($("sd2-g"), [["trained", "Trained"], ["minnorm", "Min-norm"]], sg, v => { sg = v; drawSeeds(); });
+  seg($("sd2-g"), [["trained", "Trained"], ["minnorm", "Balanced"]], sg, v => { sg = v; drawSeeds(); });
 
   // ---------- (g) dead leaf directions
   function drawDead() {
@@ -2134,7 +2002,7 @@ function renderEmergence(E, el) {
   el.innerHTML = `
   <div class="bench" style="margin-top:1.25rem"><div class="controls"><span><span class="lbl">Checkpoint</span><input id="em-k" type="range" min="0" max="${K - 1}" step="1" value="${K - 1}" style="width:min(320px,60vw)"></span><span class="nums" id="em-kl" style="margin:0"></span></div>
     <div class="verified">The slider drives the snapshot views below (eigenvalues, spectra, tree norms). Runs share checkpoint indices (30 log-spaced + step 0); SGD runs are 4× longer.</div></div>
-  <div class="bench"><div class="ph">(a) Distance from balance during training: norm² trained / min-norm <span class="pill tr">trained</span><span class="pill mn">min-norm</span></div>
+  <div class="bench"><div class="ph">(a) Distance from balance during training: norm² trained / balanced <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span></div>
     <div class="legend" id="em-rleg"></div><div id="em-ratio"></div>
     <div class="controls" style="margin-top:0.6rem"><span><span class="lbl">Matched loss</span><span class="seg" id="em-mfam"></span></span></div>
     <div class="scroll"><table id="em-mtab"></table></div><div class="cap">${capT("cap-emratio")}</div></div>
@@ -2152,11 +2020,11 @@ function renderEmergence(E, el) {
     <div class="three" id="em-eig"></div>
     <div class="cap">${capT("cap-emstaged")}</div></div>
   <div class="bench"><div class="controls"><span><span class="lbl">Model</span><span class="seg" id="em-tr"></span></span><span><span class="lbl">Core / leg</span><select id="em-tm"></select></span></div>
-    <div class="ph">(d) Tucker spectra over training <span class="pill tr">trained</span><span class="pill mn">min-norm</span></div>
+    <div class="ph">(d) Tucker spectra over training <span class="pill tr">trained gauge</span><span class="pill mn">balanced gauge</span></div>
     <div class="two"><div class="panel"><div class="ph">Effective rank vs step (trained gauge)</div><div id="em-er"></div></div>
       <div class="panel"><div class="ph">Spectrum at the slider checkpoint</div><div class="legend" id="em-spleg"></div><div id="em-sp"></div></div></div>
     <div class="two" style="margin-top:0.6rem"><div class="panel"><div class="ph">Per-class test accuracy, MNIST tree <span class="pill gf">gauge-free</span></div><div class="controls"><span class="seg" id="em-car"></span></div><div class="legend" id="em-caleg"></div><div id="em-ca"></div></div>
-      <div class="panel"><div class="ph">Tree core norm² per level at the slider checkpoint <span class="pill tr">trained</span></div><div class="legend" id="em-tnleg"></div><div id="em-tn"></div></div></div>
+      <div class="panel"><div class="ph">Tree core norm² per level at the slider checkpoint <span class="pill tr">trained gauge</span></div><div class="legend" id="em-tnleg"></div><div id="em-tn"></div></div></div>
     <div class="cap">${capT("cap-emtucker")}</div></div>`;
 
   // ---------- slider
@@ -2168,15 +2036,18 @@ function renderEmergence(E, el) {
   subs.push(function ratio() {
     const S = RUNS.map(([r]) => ser(r, E[r].norm_ratio, { lab: `ratio at ` }));
     legend($("em-rleg"), S.map(s => [s.color, `${s.name} (${dashName(s.dash)})`]).concat([[css("--ink-3"), "filled dots = chain, hollow = MNIST tree", true]]));
-    chart($("em-ratio"), { series: S, xlog: true, ylog: true, xlabel: "training step (log)", ylabel: "norm² trained / min-norm", height: 300, yfmt: "~g" });
+    chart($("em-ratio"), { series: S, xlog: true, ylog: true, xlabel: "training step (log)", ylabel: "norm² trained / balanced", height: 300, yfmt: "~g" });
   });
   let mfam = "chain";
   function mtab() {
     const M = (E.matched || {})[mfam]; if (!M) return;
-    const fq = a => (a || []).map(v => fmt(v, 2)).join(" ");
-    const extra = mfam === "chain" ? ["Hankel rank A / S", r => `${r.adam_hankel_rank} / ${r.sgd_hankel_rank}`] : ["mean class acc A / S", r => `${fmt(d3.mean(r.adam_class_acc), 3)} / ${fmt(d3.mean(r.sgd_class_acc), 3)}`];
-    $("em-mtab").innerHTML = `<tr><th>${M.loss} level</th><th>Adam step</th><th>SGD step</th><th>Adam loss</th><th>SGD loss</th><th>Adam ratio</th><th>SGD ratio</th><th>q_rel Adam (per bond)</th><th>q_rel SGD</th><th>${extra[0]}</th></tr>` +
-      M.rows.map(r => `<tr><td>${fmtG(r.level)}</td><td>${r.adam_step}</td><td>${r.sgd_step}</td><td>${fmt(r.adam_loss, 3)}</td><td>${fmt(r.sgd_loss, 3)}</td><td><b>${fmt(r.adam_norm_ratio, 2)}</b></td><td><b>${fmt(r.sgd_norm_ratio, 2)}</b></td><td class="mono">${fq(r.adam_q_rel)}</td><td class="mono">${fq(r.sgd_q_rel)}</td><td>${extra[1](r)}</td></tr>`).join("");
+    const runs = (M.runs || []).filter(r => E[r]), lab = r => (RUNS.find(x => x[0] === r) || [r, r])[1];
+    const xh = mfam === "chain" ? "Hankel rank" : "mean class acc";
+    const xv = o => mfam === "chain" ? (o.hankel_rank != null ? o.hankel_rank : "–") : (o.class_acc ? fmt(d3.mean(o.class_acc), 3) : "–");
+    $("em-mtab").innerHTML = `<tr><th rowspan="2">${esc(M.loss.replace("_", " "))} level</th>${runs.map(r => `<th colspan="3" style="text-align:center">${esc(lab(r))}</th>`).join("")}</tr>` +
+      `<tr>${runs.map(() => `<th>step</th><th>norm² ratio</th><th>${xh}</th>`).join("")}</tr>` +
+      M.rows.map(row => `<tr><td>${fmtG(row.level)}</td>${runs.map(r => { const o = (row.runs || {})[r];
+        return o ? `<td>${o.step}</td><td><b>${fmt(o.norm_ratio, 2)}</b></td><td>${xv(o)}</td>` : "<td>–</td><td>–</td><td>–</td>"; }).join("")}</tr>`).join("");
   }
   subs.push(mtab);
   seg($("em-mfam"), [["chain", "Chain (val bits/byte)"], ["img", "MNIST tree (val loss)"]], mfam, v => { mfam = v; mtab(); });
@@ -2248,7 +2119,7 @@ function renderEmergence(E, el) {
     let j = -1; ms.forEach((s, i) => { if (s <= E[tr].steps[k]) j = i; });
     const S = [{ name: `trained, step ${E[tr].steps[k]}`, color: gcol("trained"), r: 2.4, points: T[k].map((v, i) => ({ x: i + 1, y: v })) },
       { name: "trained, step 0", color: css("--ref"), dash: "5 4", dots: false, points: T[0].map((v, i) => ({ x: i + 1, y: v })) }];
-    if (TM && j >= 0) S.push({ name: `min-norm, step ${ms[j]}`, color: gcol("minnorm"), r: 2.4, points: TM[j].map((v, i) => ({ x: i + 1, y: v })) });
+    if (TM && j >= 0) S.push({ name: `balanced, step ${ms[j]}`, color: gcol("minnorm"), r: 2.4, points: TM[j].map((v, i) => ({ x: i + 1, y: v })) });
     legend($("em-spleg"), S.map(s => [s.color, s.name]));
     chart($("em-sp"), { series: S, ylog: true, xlabel: "index", ylabel: "singular value", height: 240, xfmt: "d" });
   }
@@ -2282,48 +2153,61 @@ function renderEmergence(E, el) {
 // ================================================================ MAIN BODY (v2): one claim per figure
 // All text drawn ON the main charts lives here, so wording can change without touching code. {placeholders} are filled from data.
 const ANNOT = {
+  PILLS: { tr: "the tensors exactly as training left them", mn: "the same function rewritten with the smallest total squared weights",
+    gf: "measured through the outputs; the same in any gauge", s0: "the network at initialisation, before any training" },
+  FEATS: { legend: "bold = beats the last-three-bytes baseline" },
   LADDER: {
     // row labels for MNIST log-loss tree, patch 36, trained gauge; key = h<height>d<direction>
     rows: { h2d0: "diagonal strokes", h2d1: "strokes leaning left vs right", h3d0: "horizontal bar vs right-hand arc",
       h3d3: "vertical stem vs stroke end", h4d0: "bottom bar of a 2 vs vertical stem", h4d2: "bowl of a 3/5 vs stem of a 7/9/4",
       h5d0: "9 vs 3/5/8", h5d1: "2/7 vs 3" },
-    hiHead: "8 highest projection", loHead: "8 lowest", purHead: "class purity",
-    purFoot: "dashed: 50 random images ({r})", minnormNote: "Min-norm gauge: individual crops are not stored, so each half shows the mean receptive field of the 50 highest / lowest images.",
+    hiHead: "8 test images with the highest score", loHead: "8 with the lowest", purHead: "class purity",
+    purFoot: "dashed: 50 random images ({r})", minnormNote: "Balanced gauge: individual crops are not stored, so each half shows the mean receptive field of the 50 highest / lowest images.",
   },
   SPANS: [
     { gauge: "minnorm", node: 28, dir: 0, side: "top", title: "ends in “d␣”" },
     { gauge: "minnorm", node: 29, dir: 1, side: "top", title: "ends in “.”" },
   ],
-  LAG: { below: "trained falls below the\nuntrained chain here", nothing: "≈ 0 bits recovered", mi: "how much this byte tells you\nabout the next one",
-    names: { chi64: "trained χ=64", chi128: "trained χ=128", step0: "untrained (copy init) χ=64", mi: "data: I(byte j back; next byte)", H: "byte entropy", minnorm: "χ=64, min-norm states" } },
-  RESET: { letter: "×{f} per letter", space: "×{f} per space", newline: "×{f} per newline" },
+  LAG: { untrained: "untrained: the window's first bytes\nstay most decodable", below: "trained falls below the\nuntrained chain here", nothing: "≈ 0 bits recovered", mi: "how much this byte tells you\nabout the next one",
+    names: { chi64: "trained χ=64", chi128: "trained χ=128", step0: "untrained (copy init) χ=64", mi: "data, not the model: what byte j back tells about the next byte", H: "byte entropy", minnorm: "χ=64, balanced states" } },
+  RESET: { letter: "×{f} per letter", space: "×{f} per space", newline: "×{f} per newline", all: "all windows",
+    note: "Each line starts at the first lag at which that kind of boundary can have been crossed since the changed letter." },
   CARDS: {
     ids: ["trained/state PCA/0", "trained/state PCA/1", "trained/state PCA/2"],
     titles: { "trained/state PCA/0": "just read a space vs end of a word", "trained/state PCA/1": "word-initial consonant → vowel next",
       "trained/state PCA/2": "sentence boundary → capital next" },
-    band: "20 random directions", hint: "click to colour the live text ↓", selected: "colouring the live text ↓",
+    band: "range for 20 random directions ({lo}–{hi} bits)", cost: "freezing it costs {b} bits/byte · {z} s.d. above a random direction", hint: "click to colour the live text ↓", selected: "colouring the live text ↓",
   },
   EMERGE: {
     titles: { a: "Loss <span>validation bits per byte</span>", b: "Memory <span>bits the state holds about an earlier byte (linear probe)</span>",
       c: "Forgetting at boundaries <span>per-step shrink of a one-letter change's effect (1 = nothing forgotten)</span>", d: "Word position <span>probe accuracy</span>" },
-    lossHalf: "½ of the loss drop", peak: "peaks at {v} bits, settles at {w}",
-    reset: "space starts erasing memory: step {s},\n{p}% of the loss drop done", lessThan: "here a space erases\nless than a letter",
+    lossHalf: "½ of the loss drop", guide: "space reset half-way", peak: "peaks at {v} bits, settles at {w}",
+    reset: "space starts erasing memory: step {s},\n{p}% of the loss drop done", lessThan: "here a space erases less than a letter",
     lag1: "1 byte back", lag3: "3 bytes back", letter: "after a letter", space: "after a space", one: "1 = nothing forgotten",
     plateauNote: "Shrink factors are not drawn while the loss is still on its initial plateau (the state carries nothing yet).",
     clipNote: "Points outside 0.2–1.3 are clipped to the panel.",
   },
-  MATCHED: { adam: "Adam: reset by {b} bits/byte", sgd: "SGD: reset only by {b} bits/byte", none: "no reset (factor 1)" },
+  MATCHED: { adam: "Adam: reset by {b} bits/byte", sgd: "SGD: reset only by {b} bits/byte", none: "no reset (factor 1)",
+    xlabel: "validation bits/byte (lower = later in training) →", xlabelShort: "val bits/byte (lower = later) →", ylabel: "shrink factor after a space" },
   STAGES: { order: "modes switch on in order", pred: "η² prediction" },
-  TRUNC: { half: "half the rank is enough\n(balanced gauge)", chance: "same truncation in the\ntrained gauge: chance", full: "full model", allcores: "all non-root cores at rank 16" },
+  TRUNC: { one: "one core at a time:\nrank 16 is enough", allMn: "all cores at once, balanced: {v}", allTr: "all cores at once, trained: {v}", chance: "chance (10%)",
+    full: "full model", allcores: "all non-root cores at rank 16", legendLine: "one core truncated, height {h}", legendNote: "height 1 = just above the leaves" },
 };
 
 const IC = DATA.interp_chain || {}, IT = DATA.interp_trees || {}, IE = DATA.interp_emergence || {}, EM = DATA.emergence || {};
 const tpl = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => o[k] != null ? o[k] : m);
 const NARROW = 460;
 
+// gauge pills: hover / tap for a one-line definition
+document.addEventListener("pointerover", ev => { const p = ev.target.closest && ev.target.closest(".pill"); if (!p) return;
+  const k = ["tr", "mn", "gf", "s0"].find(c => p.classList.contains(c)); if (!k || !ANNOT.PILLS[k]) return;
+  showTip(ev, `<div class="v">${esc(p.textContent)}</div><div>${esc(ANNOT.PILLS[k])}</div>`);
+  const out = () => { hideTip(); p.removeEventListener("pointerleave", out); }; p.addEventListener("pointerleave", out); });
+document.addEventListener("click", ev => { const p = ev.target.closest && ev.target.closest(".pill"); if (!p) return;
+  const k = ["tr", "mn", "gf", "s0"].find(c => p.classList.contains(c)); if (k && ANNOT.PILLS[k]) { showTip(ev, `<div class="v">${esc(p.textContent)}</div><div>${esc(ANNOT.PILLS[k])}</div>`); setTimeout(hideTip, 3500); } });
 // "Look for:" lead-ins and gauge pills in the intro key
-document.querySelectorAll(".look").forEach(el => { el.innerHTML = el.innerHTML.replace(/^(\s*(?:<p>)?\s*)Look for:\s*/, '$1<span class="lf">Look for</span>'); });
-document.querySelectorAll(".gauge-key b").forEach(b => { const t = b.textContent.trim(), g = { trained: "trained", "min-norm": "minnorm", "gauge-free": "gaugefree" }[t];
+document.querySelectorAll(".look").forEach(el => { el.innerHTML = el.innerHTML.replace(/^(\s*(?:<p>)?\s*)Look for:?\s*/i, '$1<span class="lf">Look for</span>'); });
+document.querySelectorAll(".gauge-key b").forEach(b => { const t = b.textContent.trim(), g = { trained: "trained", "trained gauge": "trained", balanced: "minnorm", "balanced gauge": "minnorm", "min-norm": "minnorm", "gauge-free": "gaugefree" }[t];
   if (g) b.outerHTML = pill(g); });
 
 // On-chart annotations. items: {x, y} = the mark (data coords) or {px, py}; {tx, ty} = text position (data) or {dx, dy} offset (px);
@@ -2394,20 +2278,21 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
     $("ld-pill").innerHTML = pill(ST.g);
     const note = $("ld-note"); note.hidden = ST.g !== "minnorm"; note.textContent = ANNOT.LADDER.minnormNote;
     const pur = purity(ST.run, ST.g);
-    const cropsW = wide ? W - 184 - 136 - 28 : W - 16;
+    const cropsW = wide ? W - 152 - 136 - 28 : W - 16;
     let html = wide ? `<div class="hd"></div><div class="hd mid"><span>${ANNOT.LADDER.hiHead} ←</span><span></span><span>→ ${ANNOT.LADDER.loHead}</span></div><div class="hd" style="padding-left:6px">${ANNOT.LADDER.purHead}</div>` : "";
     const rows = [];
     L.forEach((nd, hi) => {
       const [h, w] = nd.shape, a = w / h, dirs = ST.all ? d3.range(nd.dirs.length) : (isDefault() ? PICK[nd.height] : [0, 1]);
-      let per = 8, H;
-      if (wide) H = Math.min(44, ((cropsW - 13) / 2 - 7 * 3) / (8 * a));
+      let per = 8, H; const stack = wide && nd.height <= 2;   // small receptive fields: high / low on separate lines, larger crops
+      if (stack) H = Math.min(nd.height === 1 ? 36 : 52, (cropsW - 7 * 3 - 22) / (8 * a));
+      else if (wide) H = Math.min(44, ((cropsW - 13) / 2 - 7 * 3) / (8 * a));
       else { H = Math.min(44, (cropsW - 7 * 3) / (8 * a)); if (H < 22) { per = 4; H = Math.min(44, (cropsW - 3 * 3) / (4 * a)); } }
       dirs.forEach((r, j) => {
         const d = nd.dirs[r], key = `h${nd.height}d${r}`, an = isDefault() ? ANNOT.LADDER.rows[key] : null;
         rows.push({ nd, d, r, j, n: dirs.length, H, per, an, hi });
-        html += `<div class="lab${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}">${j === 0 ? icon(nd.box) : `<span class="ico"></span>`}<span class="h">${j === 0 ? `<b>height ${nd.height}</b> · ${h}×${w} px` : ""}</span>` +
-          `<span class="a${an ? "" : " none"}">${an ? esc(an) : `direction ${r}`}</span></div>` +
-          `<div class="crops${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}"><div class="half top" data-l="high"></div><div class="div"></div><div class="half bot" data-l="low"></div></div>` +
+        html += `<div class="lab${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}">${j === 0 ? icon(nd.box) + `<span class="h"><b>height ${nd.height}</b><br>${h}×${w} px</span>` : ""}</div>` +
+          `<div class="crops${j === 0 ? " grp" : ""}" data-row="${rows.length - 1}"><div class="rdesc${an ? "" : " none"}">${an ? esc(an) : `direction ${r + 1}`}</div>` +
+          `<div class="pair${stack ? " stack" : ""}"><div class="half top" data-l="highest"></div><div class="div"></div><div class="half bot" data-l="lowest"></div></div></div>` +
           (j === 0 && wide ? `<div class="pur grp" style="grid-row:span ${dirs.length}"><div><b>${fmt(pur[hi], 2)}</b></div><div class="bar"><i style="width:${100 * pur[hi]}%"></i><u style="left:${100 * RANDOM_PURITY}%"></u></div></div>` : "");
       });
     });
@@ -2421,9 +2306,9 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
       else [["top", d.mean_top, "mean of top 50"], ["bot", d.mean_bottom, "mean of bottom 50"]].forEach(([k, im, t]) => { const f = document.createElement("figure"); f.className = "mean";
         f.appendChild(crop(im, h, w, Math.min(2 * H, 88))); const c = document.createElement("figcaption"); c.textContent = t; f.appendChild(c); el.querySelector("." + k).appendChild(f); });
     });
-    host.querySelectorAll(".lab").forEach(el => { const R = rows[+el.dataset.row], d = R.d;
+    host.querySelectorAll(".crops .rdesc").forEach(el => { const R = rows[+el.parentElement.dataset.row], d = R.d;
       const hist = hh => d3.range(10).map(c => [c, hh[c]]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => `${esc(lab(c))} ${n}`).join(" · ");
-      el.onpointermove = ev => showTip(ev, `<div class="l">node ${R.nd.node}, height ${R.nd.height}, direction ${R.r} (σ ${fmt(d.s, 2)}, ${(100 * d.var_frac).toFixed(1)}% of state variance)</div><div>top 50: ${hist(d.class_hist_top)}</div><div>bottom 50: ${hist(d.class_hist_bottom)}</div><div class="l">pixels rows ${R.nd.box[0]}–${R.nd.box[1]}, cols ${R.nd.box[2]}–${R.nd.box[3]}</div>`);
+      el.onpointermove = ev => showTip(ev, `<div class="l">node ${R.nd.node}, height ${R.nd.height}, direction ${R.r + 1} (σ ${fmt(d.s, 2)}, ${(100 * d.var_frac).toFixed(1)}% of state variance)</div><div>top 50: ${hist(d.class_hist_top)}</div><div>bottom 50: ${hist(d.class_hist_bottom)}</div><div class="l">pixels rows ${R.nd.box[0]}–${R.nd.box[1]}, cols ${R.nd.box[2]}–${R.nd.box[3]}</div>`);
       el.onpointerleave = hideTip; });
     const pm = $("ld-purmini");
     if (!wide && pm) { const r = chart(pm, { series: [{ name: "class purity", color: css("--accent"), points: pur.map((v, i) => ({ x: i + 1, y: v, label: `height ${i + 1}` })) },
@@ -2475,7 +2360,7 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
     const bits = met === "info_bits";
     const S = [
       bits && { name: N.H, color: css("--ink-3"), dash: "1 4", dots: false, width: 1.2, points: P(LG.entropy_bits), notip: true },
-      { name: N.step0, color: css("--ref"), dash: "7 5", r: 2.5, width: 2, points: P(LG.chi64_step0[met]) },
+      { name: N.step0, color: css("--ink-2"), dash: "7 5", r: 2.5, width: 2.2, points: P(LG.chi64_step0[met]) },
       { name: N.chi128, color: css("--s1"), r: 2.5, width: 1.8, points: P(LG.chi128[met]) },
       mn && { name: N.minnorm, color: gcol("minnorm"), dash: "3 3", r: 2, width: 1.6, points: P(LG.chi64_minnorm[met]) },
       { name: N.chi64, color: css("--accent"), r: 3.4, width: 3.2, points: P(LG.chi64[met]) },
@@ -2489,8 +2374,8 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
     const T = LG.chi64.info_bits;
     annotate(r, $("lag-plot"), [
       { x: 3, y: T[3], tx: 4.2, ty: 2.25, anchor: "start", text: ANNOT.LAG.below },
-      { x: 9, y: T[9], tx: 11.3, ty: 0.55, text: ANNOT.LAG.nothing },
       { x: 4, y: LG.mi_next_byte_bits[4], tx: 5.6, ty: 1.55, anchor: "start", text: ANNOT.LAG.mi, kdx: 10, kdy: 16 },
+      { x: 14, y: LG.chi64_step0.info_bits[14], tx: 12.6, ty: 3.15, anchor: "middle", text: ANNOT.LAG.untrained },
     ]);
   });
   seg($("lag-m"), [["info_bits", "Bits"], ["acc", "Accuracy"]], met, v => { met = v; draw(); });
@@ -2503,8 +2388,9 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
   const order = ["in_quote"].concat(FT.map(f => f.feature).filter(f => f !== "in_quote"));
   el.innerHTML = `<caption style="caption-side:top;text-align:left;font-family:var(--font-ui);font-size:12px;color:var(--ink-3);padding-bottom:0.3rem">Held-out linear-probe balanced accuracy: what the χ=64 state knows beyond the last three bytes</caption>` +
     `<tr><th>feature</th><th>state χ=64</th><th>state χ=128</th><th>last 3 bytes</th><th>untrained chain</th><th>chance</th></tr>` +
+    (($("feats-leg") || {}).textContent = ANNOT.FEATS.legend, "") +
     order.map(k => { const f = FT.find(x => x.feature === k), up = f.chi64.bacc > f.ctrl_last3.bacc + 0.03;
-      return `<tr class="${k === "in_quote" ? "head" : "dim"}"><td>${NM[k] || k}</td><td>${up ? `<span class="up">${fmt(f.chi64.bacc, 2)}</span>` : fmt(f.chi64.bacc, 2)}</td><td>${fmt(f.chi128.bacc, 2)}</td><td>${fmt(f.ctrl_last3.bacc, 2)}</td><td>${fmt(f.chi64_step0.bacc, 2)}</td><td>${fmt(f.bacc_majority, 2)}</td></tr>`; }).join("");
+      return `<tr class="${k === "in_quote" ? "head" : "dim"}"><td>${NM[k] || k}</td><td>${up ? `<span class="up">${fmt(f.chi64.bacc, 2)}</span>` : fmt(f.chi64.bacc, 2)}</td><td>${f.chi128.bacc > f.ctrl_last3.bacc + 0.03 ? `<span class="up">${fmt(f.chi128.bacc, 2)}</span>` : fmt(f.chi128.bacc, 2)}</td><td>${fmt(f.ctrl_last3.bacc, 2)}</td><td>${fmt(f.chi64_step0.bacc, 2)}</td><td>${fmt(f.bacc_majority, 2)}</td></tr>`; }).join("");
 })();
 
 // ---------------------------------------------------------------- §2 RESET
@@ -2515,11 +2401,12 @@ const RANDOM_PURITY = 0.17;  // class purity of 50 random test images (interp_tr
     const R = MEM[run], lags = R.lags, C = cats === "main" ? ["letter", "space", "newline"] : MEM.categories;
     const pts = (o, nn) => lags.map((l, i) => ({ x: l, y: o[met] ? o[met][i] : null, n: nn[i], label: `n = ${nn[i]} pairs` })).filter(p => p.y != null && p.n >= 30 && (met !== "ratio_geo" || p.y > 0));
     const S = C.map(c => ({ name: c === "letter" ? "only letters since the change" : `crossed a ${c}`, cat: c, color: clsColB(c), r: 3, width: 2.2, points: R.by_cat[c] ? pts(R.by_cat[c], R.by_cat[c].n) : [] }))
-      .concat([{ name: "all pairs", color: css("--ink"), width: 1.6, dash: "5 3", r: 2, points: pts(R.overall, R.overall.n) }]);
+      .concat([{ name: ANNOT.RESET.all, color: css("--ink"), width: 1.6, dash: "5 3", r: 2, points: pts(R.overall, R.overall.n) }]);
     legend($("rs-leg"), S.map(s => [s.color, s.name]));
     const lab = { ratio_geo: "remaining prediction difference (L2 ratio)", js: "JS divergence (bits)" }[met];
     const wide = ($("rs-plot").clientWidth || 700) >= NARROW;
-    const r = chart($("rs-plot"), { series: S, ylog: true, xlabel: "lag: bytes since the changed letter", ylabel: lab, height: 330, xfmt: "d", right: wide ? 120 : 16, xdomain: [-0.3, 15.3] });
+    const r = chart($("rs-plot"), { series: S, ylog: true, ytickvalues: [0.1, 0.2, 0.5, 1], xlabel: "lag: bytes since the changed letter", ylabel: lab, height: 330, xfmt: "d", right: wide ? 120 : 16, xdomain: [-0.3, 15.3] });
+    if ($("rs-note")) $("rs-note").textContent = ANNOT.RESET.note;
     if (met !== "ratio_geo" || cats !== "main") { annotate(r, $("rs-plot"), []); return; }
     const SF = R.step_factor_by_class;
     annotate(r, $("rs-plot"), ["letter", "space", "newline"].map(c => { const s = S.find(x => x.cat === c), q = s && s.points[s.points.length - 1];
@@ -2537,7 +2424,7 @@ function liveDir() {
   const d = (((LIVE.dirs || {})[LV2.g] || {})[LV2.mode] || [])[LV2.k]; return d && { ...d, gauge: LV2.g };
 }
 function setLive2(kind, g, mode, k, label) { Object.assign(LV2, { kind, g, mode, k, label }); LV2.listeners.forEach(f => f()); }
-LV.listeners.push(() => setLive2("tucker", LV.gauge, LV.mode, LV.k, `${LV.gauge === "trained" ? "trained" : "min-norm"} ${MODE_LAB[LV.mode]} Tucker #${LV.k}`));
+LV.listeners.push(() => setLive2("tucker", LV.gauge, LV.mode, LV.k, `${LV.gauge === "trained" ? "trained" : "balanced"} ${MODE_LAB[LV.mode]} Tucker #${LV.k}`));
 (function cards2() {
   const DIRS = IC.directions || [], host = $("cd-host"); if (!host || !DIRS.length) return;
   const NULL = g => ((MM.controls || {})[g] || { random: [] }).random.map(x => x.fluct_all_t8).filter(isFinite);
@@ -2552,15 +2439,15 @@ LV.listeners.push(() => setLive2("tucker", LV.gauge, LV.mode, LV.k, `${LV.gauge 
     return `<div class="delbar"><svg viewBox="0 0 ${W} ${H}" aria-label="deletion cost ${fmt(d.fluct_delete_bits, 2)} bits">` +
       `<rect x="${x(lo)}" y="6" width="${Math.max(2, x(hi) - x(lo))}" height="16" fill="${css("--ink-3")}" opacity="0.35" rx="2"/><line x1="${x(med)}" x2="${x(med)}" y1="4" y2="24" stroke="${css("--ink-2")}" stroke-width="1.2"/>` +
       `<rect x="${x(0)}" y="10" width="${Math.max(1, x(d.fluct_delete_bits) - x(0))}" height="8" fill="${gcol(d.gauge)}" rx="2"/>` +
-      `<text x="${x(lo)}" y="38" font-size="10" fill="${css("--ink-3")}">${ANNOT.CARDS.band} (${fmt(lo, 2)}–${fmt(hi, 2)})</text></svg></div>`;
+      `<text x="${x(lo)}" y="38" font-size="10.5" fill="${css("--ink-2")}">${tpl(ANNOT.CARDS.band, { lo: fmt(lo, 2), hi: fmt(hi, 2) })}</text></svg></div>`;
   }
   const card = (d, rank) => `<button class="dcard" data-id="${esc(d.id)}" aria-pressed="${isSel(d)}">
-    <div class="rk"><span>#${rank} · ${esc(d.basis)} ${d.k}${d.gauge === "minnorm" ? " · min-norm" : ""}</span><span>${d.state_var_frac != null ? (100 * d.state_var_frac).toFixed(1) + "% of variance" : ""}</span></div>
+    <div class="rk"><span>${d.basis === "state PCA" ? `principal direction ${d.k + 1}` : `${esc(d.basis)} direction ${d.k + 1}`}${d.gauge === "minnorm" ? " · balanced gauge" : ""}</span><span>${d.state_var_frac != null ? (100 * d.state_var_frac).toFixed(1) + "% of variance" : ""}</span></div>
     <div class="t2">${esc(ANNOT.CARDS.titles[d.id] || d.label)}</div>
     <div class="sub">highest projection: last byte read → next byte</div>${d.top.slice(0, 6).map(ctx).join("")}
     <div class="sub">lowest projection</div>${d.bottom.slice(0, 6).map(ctx).join("")}
     <div class="toks">raises <span class="p">${d.raises.map(t => esc(disp(t[0]))).join(" ")}</span> · lowers <span class="m">${d.lowers.map(t => esc(disp(t[0]))).join(" ")}</span></div>
-    <div class="sub">cost of deleting its fluctuations: <b style="color:var(--ink);font-family:var(--font-ui);font-size:12px;text-transform:none">${fmt(d.fluct_delete_bits, 2)} bits/byte</b> · z ${fmt(d.z, 0)}</div>${delbar(d)}
+    <div class="cost">${tpl(ANNOT.CARDS.cost, { b: `<b>${fmt(d.fluct_delete_bits, 2)}</b>`, z: fmt(d.z, 0) })}</div>${delbar(d)}
     <div class="sel-hint">${isSel(d) ? ANNOT.CARDS.selected : ANNOT.CARDS.hint}</div></button>`;
   const rank = d => DIRS.indexOf(d) + 1;  // order of interp_chain.json directions = ranked by deletion z, duplicates removed
   const main = ANNOT.CARDS.ids.map(id => DIRS.find(d => d.id === id)).filter(Boolean), more = DIRS.filter(d => !ANNOT.CARDS.ids.includes(d.id));
@@ -2607,7 +2494,7 @@ LV.listeners.push(() => setLive2("tucker", LV.gauge, LV.mode, LV.k, `${LV.gauge 
 })();
 
 // ---------------------------------------------------------------- §3 EMERGE
-const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small balanced init)"], ["chain_adam_bal", "Adam (small balanced init)"], ["chain_sgd_copy", "SGD (copy init)"]].filter(r => IE[r[0]]);
+const EM_RUNS = [["chain_adam", "Adam, copy init"], ["chain_sgd", "SGD, small init"], ["chain_adam_bal", "Adam, small init"], ["chain_sgd_copy", "SGD, copy init"]].filter(r => IE[r[0]]);
 (function emerge() {
   if (!EM_RUNS.length || !$("em2-a")) return;
   const TOG = [["chain_adam_bal", "Adam, small init"], ["chain_adam", "Adam, copy init"], ["chain_sgd", "SGD, small init"], ["chain_sgd_copy", "SGD, copy init"]].filter(r => IE[r[0]]);
@@ -2628,6 +2515,7 @@ const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small b
     const ra = chart($("em2-a"), { ...base, series: [{ name: "val bits/byte", color: css("--ink"), width: 2.2, dots: false, points: P(T.bpb_t8).map(p => ({ ...p, label: `step ${p.x}` })) }],
       ylabel: "bits/byte", yticks: 3 });
     vline(ra, lh, { dash: "4 3" }); guide(ra);
+    { const gx = ra.x(rs), endA = gx > ra.W - ra.m.r - 140; ra.svg.append("text").attr("class", "ann sub").attr("x", gx + (endA ? -4 : 4)).attr("y", ra.m.t + 9).attr("text-anchor", endA ? "end" : "start").attr("fill", css("--s2")).text(A.guide); }
     annotate(ra, $("em2-a"), [{ px: ra.x(lh), py: ra.y(at(st, T.bpb_t8, lh)), dx: 8, dy: -10, anchor: "start", text: A.lossHalf }]);
     // (b) memory
     const l1 = P(T.lag_info.map(v => v[1])), l3 = P(T.lag_info.map(v => v[3]));
@@ -2656,7 +2544,7 @@ const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small b
     const pdone = Math.round(100 * Math.max(0, Math.min(1, at(st, lp, rs))));
     annotate(rc, $("em2-c"), [
       { px: rc.x(rs), py: rc.y(clip(at(st, T.step_factor.space, rs))), dx: rc.x(rs) > rc.W * 0.6 ? -10 : 10, dy: rc.x(rs) > rc.W * 0.6 ? rc.y(0.43) - rc.y(clip(at(st, T.step_factor.space, rs))) : -(rc.y(clip(at(st, T.step_factor.space, rs))) - rc.y(1.27)), anchor: rc.x(rs) > rc.W * 0.6 ? "end" : "start", text: tpl(A.reset, { s: d3.format(",.3r")(Math.trunc(rs)), p: pdone }) },
-      mid && { x: mid.x, y: mid.y, dx: rc.x(mid.x) < rc.x(rs) - 120 ? -8 : 8, dy: -18, anchor: rc.x(mid.x) < rc.x(rs) - 120 ? "end" : "start", text: A.lessThan },
+      mid && { x: mid.x, y: mid.y, dx: -14, ty: 1.255, anchor: "end", text: A.lessThan },
       !wide && { x: fs[fs.length - 1].x, y: fs[fs.length - 1].y, kdx: 0, kdy: 12, text: `blue: ${A.letter}; green: ${A.space}; dotted: ${A.one}` },
     ]);
     // (d) optional word position
@@ -2683,13 +2571,13 @@ const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small b
         points: IE[r].steps.map((s, i) => ({ x: T.bpb_t8[i], y: T.step_factor.space[i], label: `step ${s}` })).filter((p, i) => i > 0) }; });
     const ons = S.map(s => ({ ...s, points: [onsetPt(IE[s.run])].filter(Boolean).map(p => ({ ...p, label: "reset half-way" })), line: false, dots: true, r: 5.5, hollow: true, width: 2, name: s.name + " · reset onset", notip: false }));
     legend($("mt-leg"), S.map(s => [s.color + (s.dash ? ";background:repeating-linear-gradient(90deg," + s.color + " 0 7px,transparent 7px 11px)" : ""), s.name]).concat([[css("--ink-3"), "circle: reset half-way", true]]));
-    const r = chart($("mt-plot"), { series: S.concat(ons), xlabel: "validation bits/byte (training proceeds →)", ylabel: "memory kept across a space (step factor)", height: 340, xdomain: [3.3, 1.2], ydomain: [0.35, 1.3], top: 16 });
+    const r = chart($("mt-plot"), { series: S.concat(ons), xlabel: ($("mt-plot").clientWidth || 700) < NARROW ? ANNOT.MATCHED.xlabelShort : ANNOT.MATCHED.xlabel, ylabel: ANNOT.MATCHED.ylabel, height: 340, xdomain: [3.3, 1.2], ydomain: [0.35, 1.3], top: 16, left: 66 });
     r.svg.insert("line", "g[clip-path]").attr("x1", r.m.l).attr("x2", r.W - r.m.r).attr("y1", r.y(1)).attr("y2", r.y(1)).attr("stroke", css("--ink-3")).attr("stroke-dasharray", "2 3");
-    dlabel(r, 3.25, 1, ANNOT.MATCHED.none, css("--ink-3"), { dx: 0, dy: -6 });
+    r.svg.append("text").attr("class", "dlab").attr("x", r.m.l + 6).attr("y", r.y(1) - 6).attr("fill", css("--ink-3")).text(ANNOT.MATCHED.none);
     const oa = onsetPt(IE.chain_adam), os = onsetPt(IE.chain_sgd);
     annotate(r, $("mt-plot"), [
       oa && { x: oa.x, y: oa.y, dx: -10, dy: 52, anchor: "middle", text: tpl(ANNOT.MATCHED.adam, { b: fmt(IE.chain_adam.bpb_t8_at_reset_onset, 2) }) },
-      os && { x: os.x, y: os.y, dx: 0, dy: -44, anchor: "middle", text: tpl(ANNOT.MATCHED.sgd, { b: fmt(IE.chain_sgd.bpb_t8_at_reset_onset, 2) }) },
+      os && { x: os.x, y: os.y, tx: 1.72, ty: 1.2, anchor: "middle", text: tpl(ANNOT.MATCHED.sgd, { b: fmt(IE.chain_sgd.bpb_t8_at_reset_onset, 2) }) },
     ]);
   });
 })();
@@ -2718,23 +2606,32 @@ const EM_RUNS = [["chain_adam", "Adam (copy init)"], ["chain_sgd", "SGD (small b
 (function trunc() {
   const BL = ((IT.blocks || {})["img_mnist_sh_chi32_lr0.003_ce"] || {}).gauges; if (!BL || !$("tc-plot")) return;
   let g = "minnorm";
+  const A = ANNOT.TRUNC, pc = v => (100 * v).toFixed(1) + "%";
   const draw = view(function () {
-    const C = BL[g].cores, full = BL.minnorm.full.acc, HC = ["--s3", "--s4", "--s5", "--s7", "--s8", "--s6"];
-    const S = C.map((c, i) => ({ name: `height ${c.height}`, color: css(HC[i % 6]), width: 2, r: 3,
+    const C = BL[g].cores, full = BL.minnorm.full.acc;
+    const ramp = t => d3.interpolateRgb(d3.interpolateRgb(css("--surface"), css("--s3"))(0.42), d3.interpolateRgb(css("--s3"), css("--ink"))(0.55))(t);   // height 1 light -> 6 dark
+    const S = C.map((c, i) => ({ name: tpl(A.legendLine, { h: c.height }), color: ramp(i / Math.max(1, C.length - 1)), width: 1.6, r: 2.2,
       points: Object.entries(c.trunc_rank).map(([rk, m]) => ({ x: +rk, y: m.acc, label: `core at height ${c.height}, rank ${rk}` })) }));
     const am = BL.minnorm.all_cores_trunc_rank["16"].acc, at = BL.trained.all_cores_trunc_rank["16"].acc;
-    S.push({ name: ANNOT.TRUNC.full, color: css("--ink"), dash: "5 4", dots: false, width: 1.4, notip: true, points: [{ x: 3, y: full }, { x: 25, y: full }] });
-    S.push({ name: `${ANNOT.TRUNC.allcores}, min-norm`, color: gcol("minnorm"), line: false, r: 9, points: [{ x: 16, y: am, label: "all non-root cores at rank 16, min-norm gauge" }] });
-    S.push({ name: `${ANNOT.TRUNC.allcores}, trained`, color: gcol("trained"), line: false, r: 9, points: [{ x: 16, y: at, label: "all non-root cores at rank 16, trained gauge" }] });
-    legend($("tc-leg"), S.slice(0, C.length).map(s => [s.color, `one core, ${s.name}${g === "trained" ? " (trained gauge)" : ""}`]).concat([[gcol("minnorm"), "all cores at once, min-norm", true], [gcol("trained"), "all cores at once, trained", true]]));
+    S.push({ name: A.full, color: css("--ink"), dash: "5 4", dots: false, width: 1.4, notip: true, points: [{ x: 3, y: full }, { x: 25, y: full }] });
+    S.push({ name: A.chance, color: css("--ink-3"), dash: "1 3", dots: false, width: 1.4, notip: true, points: [{ x: 3, y: 0.1 }, { x: 25, y: 0.1 }] });
+    S.push({ name: `${A.allcores}, balanced`, color: gcol("minnorm"), line: false, dots: false, points: [{ x: 16, y: am, label: "all non-root cores at rank 16, balanced gauge" }] });
+    S.push({ name: `${A.allcores}, trained`, color: gcol("trained"), line: false, dots: false, points: [{ x: 16, y: at, label: "all non-root cores at rank 16, trained gauge" }] });
+    legend($("tc-leg"), S.slice(0, C.length).map(s => [s.color, s.name + (g === "trained" ? " (trained gauge)" : "")]).concat([[css("--ink-3"), A.legendNote, false]]));
+    $("tc-leg").lastElementChild.querySelector("i").style.display = "none";
     const r = chart($("tc-plot"), { series: S, xlabel: "Tucker rank kept on every leg (of 32)", ylabel: "test accuracy", height: 340, xdomain: [3, 25], ydomain: [0, 1.04], xtickvalues: [4, 8, 12, 16, 20, 24], xfmt: "d", top: 16 });
-    dlabel(r, 3.2, full, `${ANNOT.TRUNC.full} ${fmt(full, 3)}`, css("--ink-2"), { dx: 0, dy: -6 });
+    [[am, "minnorm"], [at, "trained"]].forEach(([v, gg]) => r.svg.append("circle").attr("cx", r.x(16)).attr("cy", r.y(v)).attr("r", 9).attr("fill", "none").attr("stroke", gcol(gg)).attr("stroke-width", 3));
+    dlabel(r, 24.9, full, `${A.full} ${pc(full)}`, css("--ink-2"), { dx: 0, dy: -6, anchor: "end" });
+    dlabel(r, 24.9, 0.1, A.chance, css("--ink-3"), { dx: 0, dy: 15, anchor: "end" });
+    const wide = r.W >= NARROW;
     annotate(r, $("tc-plot"), [
-      { x: 16, y: am, tx: 19.6, ty: 0.62, anchor: "middle", text: ANNOT.TRUNC.half },
-      { x: 16, y: at, tx: 20.4, ty: 0.3, anchor: "middle", text: ANNOT.TRUNC.chance },
+      { x: 16, y: am, dx: 16, dy: 26, anchor: "start", dot: false, text: tpl(A.allMn, { v: pc(am) }), kdx: 14, kdy: 0 },
+      { x: 16, y: at, dx: 16, dy: -2, anchor: "start", leader: false, dot: false, text: tpl(A.allTr, { v: pc(at) }), kdx: 14, kdy: 0 },
+      { x: 15.6, y: d3.min(C, c => c.trunc_rank["16"].acc), tx: 6, ty: 0.93, anchor: "middle", text: A.one, kdx: -14, kdy: -10 },
     ]);
+    if (wide) r.svg.selectAll("text.ann").filter(function () { return this.textContent.startsWith("all cores"); }).attr("font-weight", 600).attr("font-size", 13);
   });
-  seg($("tc-g"), [["minnorm", "Min-norm"], ["trained", "Trained"]], g, v => { g = v; draw(); });
+  seg($("tc-g"), [["minnorm", "Balanced"], ["trained", "Trained"]], g, v => { g = v; draw(); });
 })();
 
 // ================================================================ §5 / §6 hooks for data still to come

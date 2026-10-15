@@ -1,0 +1,98 @@
+{
+ "heading": "The chain learns a short, resetting memory",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>The trained model forgets past bytes rapidly, keeping roughly what still helps predict the next byte. It keeps less than an untrained network from three steps back. Word boundaries actively reset this memory. The remaining information organizes into readable directions.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section: setup and definitions",
+   "html": "<p>A uniform chain tensor network language model reads text one byte at a time to predict the next. Uniform means it uses the same core tensor (a 64 × 32 × 64 array) at every step to update a state vector of size χ = 64. A linear probe measures recovered information (a byte's entropy minus the probe's cross-entropy) at a lag <i>j</i> (how many steps back the byte was read). Feature probes measure balanced accuracy (the average of true positive and true negative rates). The shrink factor measures how much of an earlier change's effect survives one more byte (1 = nothing forgotten). Principal directions are the principal components of the states. The same network can be written in many equivalent bases on its internal bonds (its gauge). Trained gauge means the tensors exactly as training left them. Balanced gauge is the equivalent form with the smallest total squared weights. Gauge-free is a measurement through the outputs that is the same in any gauge.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<p>A linear probe shows that recovered information shrinks by a factor of about 0.6 with each step back.[^1] A probe shows what is decodable, not necessarily what the model uses.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "lag"
+  },
+  {
+   "type": "text",
+   "html": "<p>Feature probes test what is decodable from the state. Only whether the text is inside quotation marks is clearly decodable beyond the last three bytes.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "feats"
+  },
+  {
+   "type": "text",
+   "html": "<p>We change one letter in a text and track the gauge-free prediction difference as further bytes are read. This drops by a shrink factor per byte read: 0.97 when that byte is a letter, and 0.53 when it is a space.[^2]</p>"
+  },
+  {
+   "type": "figure",
+   "id": "reset"
+  },
+  {
+   "type": "text",
+   "html": "<p>We measure the cost of deleting a principal direction's fluctuations by freezing the state's component along it at its average value and measuring how much worse the predictions get.[^3] The top direction tracks whether a space was just read.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "cards"
+  },
+  {
+   "type": "details",
+   "summary": "Exact recovered bits and gauge check",
+   "html": "<p>The model achieves 1.24 bits per byte on held-out text. We analyze states at positions 8 through 15 to avoid atypical early states. The probe recovers 4.21 bits about the byte just read, 1.55 bits after three steps, and about 0 bits beyond ten steps. The data's mutual information drops similarly. The untrained copy-initialized chain (starting near the identity map) keeps 1.19 bits at eight steps back. Probe results differ by at most 0.02 bits between the trained gauge and the balanced gauge.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Spelling regularity mimics longer memory",
+   "html": "<p>Inside a word, earlier letters appear well remembered. However, a control probe given only the last three bytes and the position in the word predicts those earlier letters better than the full state does. The model relies on spelling regularity rather than extra memory.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Exact balanced accuracies for feature probes",
+   "html": "<p>The trained model reaches a balanced accuracy of 0.65 on quotation marks, compared to 0.56 from the three-byte baseline. The untrained chain scores 0.58 on this feature. Position in a word is readable (0.83) but not beyond the last three bytes (0.94).</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Exact memory retention after word boundaries",
+   "html": "<p>Four bytes after a changed letter, 74% of the prediction difference remains if only letters followed. Only 39% remains after a space, and 17% after a newline.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Other readable directions and tensor properties",
+   "html": "<p>The top direction accounts for 10% of the state variance. It correlates strongly with the leading Tucker direction (the leading singular vector of the core's incoming-state leg). The second direction tracks whether a word-initial consonant was just read. The fourth tracks sentence boundaries.</p>"
+  }
+ ],
+ "figures": {
+  "lag": {
+   "title": "The model forgets past bytes rapidly",
+   "look": "Look for the trained model dropping below the untrained chain after three steps.",
+   "caption": "Bits recovered about the byte <i>j</i> steps back versus <i>j</i>. The trained model's memory falls about as fast as the usefulness of old bytes (mutual information)."
+  },
+  "feats": {
+   "title": "Feature probes reveal what needs longer memory",
+   "look": "Look for the quotation mark feature outperforming the three-byte baseline.",
+   "caption": "Balanced accuracy of feature probes from the state versus a baseline from the last three bytes."
+  },
+  "reset": {
+   "title": "Word boundaries actively reset the memory",
+   "look": "Look for the prediction difference shrinking sharply after a space or newline.",
+   "caption": "The remaining prediction difference after changing one letter, plotted against bytes since the change."
+  },
+  "cards": {
+   "title": "The memory organizes into readable directions",
+   "look": "Look for the first direction flipping between spaces and the ends of words.",
+   "caption": "The principal directions of the state, ranked by the cost of deleting their fluctuations. This cost (bits per byte lost when frozen) is shown as standard deviations above freezing a random direction, with a grey band representing 20 random directions."
+  }
+ },
+ "footnotes": [
+  "The untrained chain's curve rises again at large lags because it keeps the first bytes of each 16-byte window best (they were read from a fixed start state).",
+  "We did not insert spaces; we grouped real text windows by whether a space or newline happened to follow the changed letter. This is an observation, not a controlled intervention.",
+  "A high cost of deleting a direction's fluctuations shows the model is sensitive to it. It does not prove the label is the whole story."
+ ]
+}

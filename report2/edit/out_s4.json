@@ -1,0 +1,47 @@
+{
+ "heading": "Balanced gauges align singular values with data directions",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>Can we compress a trained tensor network by keeping only the largest singular values of its cores? Yes, but only if we first change the basis to balance the weights. Truncation destroys accuracy in the trained gauge. It preserves accuracy in the balanced gauge.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section",
+   "html": "<p>An MNIST digit classifier feeds 64 image patches into a binary tree of 3-index cores. Every internal bond has dimension 32. Height 1 refers to the cores just above the leaves. The root is the top node, which outputs the class scores. Reshaping a core into a matrix with one leg as rows and the other two merged as columns yields one set of Tucker singular values per leg. Projecting a leg onto its top <i>r</i> singular vectors truncates it to Tucker rank <i>r</i>. The same network can be written in many equivalent bases on its internal bonds (its gauge). 'trained gauge' means the tensors exactly as training left them. 'balanced gauge' means the equivalent form with the smallest total squared weights. 'gauge-free' means a measurement through the outputs that is the same in any gauge.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<p>Truncating every core except the root to rank 16 keeps 95.6% test accuracy in the balanced gauge, but drops to a 10.5% chance accuracy in the trained gauge.[^1]</p>"
+  },
+  {
+   "type": "figure",
+   "id": "trunc"
+  },
+  {
+   "type": "text",
+   "html": "<p>A likely reason: the leaf vectors use only 18 of their 32 dimensions. In the trained gauge, about a quarter of the squared weight in the cores at height 1 acts on unreachable directions. These directions inflate the leading singular values. The balanced gauge removes that weight. Singular values then track what the data uses, at least for truncation in this tree.[^2]</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Exact test accuracies vary by core height",
+   "html": "<p>The full model achieves 98.7% test accuracy. Truncating any single core to rank 16 in the balanced gauge keeps 98.1% to 98.7% accuracy. Rank 12 is insufficient at heights 2 and 3. Accuracy drops to 64% and 72% at those heights for rank 12. In the trained gauge, a single core at height 2 needs rank 20 to maintain 95.4% accuracy. The trained core at height 1 needs a rank higher than 24. Accuracy for that core drops to 82% at rank 24.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "The chain language model lacks low-rank structure",
+   "html": "<p>A separate chain language model shows nearly flat Tucker spectra. We measure effective rank as the exponential of spectral entropy. The core has an effective rank of 58 out of 64 on the incoming-state leg. It has an effective rank of 26 out of 32 on the byte leg. It has an effective rank of 60 out of 64 on the outgoing-state leg. Zeroing the entries between groups of Tucker modes hurts this model no less than zeroing random groups.</p>"
+  }
+ ],
+ "figures": {
+  "trunc": {
+   "title": "Balanced gauges align singular values with useful directions",
+   "look": "Look for the large accuracy gap at rank 16 between the two gauges.",
+   "caption": "Test accuracy is plotted against retained Tucker rank for single-core truncations in the balanced gauge. Large markers highlight the rank-16 all-core truncations in both gauges."
+  }
+ },
+ "footnotes": [
+  "This truncation is evaluated on this specific tree model using accuracy only. The log-loss of the all-core truncation needs the readout (the root's final linear map to class scores) refitted.",
+  "An earlier version of this page reported a two-block structure in this MNIST tree. That structure was this exact truncation in disguise. The two blocks were the top 16 and bottom 16 Tucker directions of each core. The bottom 16 directions carry 0.01% to 3% of the energy and yield chance accuracy on their own."
+ ]
+}

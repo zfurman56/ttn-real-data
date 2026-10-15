@@ -77,6 +77,8 @@ live = json.load(open(R2 / "data" / "live.json")) if (R2 / "data" / "live.json")
 live.pop("fixture", None)
 
 html = (R2 / "template.html").read_text()
+import assemble  # noqa: E402  (Gemini-written prose: blocks, details, footnotes)
+html = assemble.apply(html)
 frag = {k: getattr(N, k) for k in dir(N) if k.isupper() and (callable(getattr(N, k)) or isinstance(getattr(N, k), str))}
 for k, v in frag.items():
     val = v(data) if callable(v) else v
