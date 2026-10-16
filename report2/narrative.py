@@ -58,7 +58,7 @@ to half its Tucker rank keeps 96% accuracy at the minimum-norm gauge and gives c
 orbit with the least parameter norm (the balanced gauge); <b>gauge-free</b> = measured through the outputs. Everything about balance
 itself is in Appendix A.</p>"""
 
-RUNINFO = ("Analyses and figures by Claude (Anthropic); page text written and edited by Gemini 3.1 Pro from fact sheets, "
+RUNINFO = ("Analyses and figures by Claude (Anthropic); page text mostly written and edited by Gemini 3.1 Pro from fact sheets, "
            "fact-checked against the data.")
 
 
