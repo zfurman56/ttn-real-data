@@ -37,3 +37,16 @@
 - No references to earlier versions of this page or to other reports/documents.
 - The separate summary box at the very top is written by you independently (a different call); the introduction must not duplicate
   it word for word — keep the intro to what the page is, the models, how to read it, and the list of findings with section links.
+
+## Motivation (new — the author's request; put it at the very start of the intro, briefly, in your own words)
+- The author's own words, from an earlier write-up: "Historically, there's been a big gap between 'models we can treat
+  theoretically' and 'models we can train on real data.' For example, we understand the training dynamics of deep linear networks
+  very well, but training them on real data wouldn't tell you anything more than training on the covariance matrix of the data.
+  Not anymore!"
+- The point: tree tensor networks and matrix product states have training dynamics that theory can handle (e.g. conserved
+  quantities under gradient flow, staged learning), yet — unlike deep linear networks — they are genuinely nonlinear in the input,
+  so they can be trained on real data (text, images) and learn things a covariance matrix does not contain. That makes it worth
+  asking what their trained parts actually compute.
+- Link, in passing, to the companion page that describes how these models were trained and how well they do:
+  <a href="https://claude.ai/artifact/7QfjQvWjYpX1xh3J4cxADt">Tensor networks on real data</a> (training setup, model families,
+  and accuracy against baselines). This is the one allowed reference to another document; keep it to a short clause or sentence.

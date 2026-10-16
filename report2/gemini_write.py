@@ -40,7 +40,7 @@ Writing rules:
 - Every section may be read on its own: re-introduce the model in one short phrase and define each term the first time this
   section uses it (in a phrase or a footnote). Mention the appendix only as "the appendix (collapsed at the bottom of the page)".
 - Never refer to figures by their ids; say "the figure below".
-- Allowed HTML inside strings: <p>, <b>, <i>, <ul>, <ol>, <li>, <sub>, <sup>, <code>. Mark footnote references as [^1], [^2] …
+- Allowed HTML inside strings: <p>, <b>, <i>, <ul>, <ol>, <li>, <sub>, <sup>, <code> (and <a href> only where the facts give a link). Mark footnote references as [^1], [^2] …
   in the text; give the footnote texts in "footnotes" in order.
 """
 
