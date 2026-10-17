@@ -4,6 +4,27 @@ Usage: python train.py '<json cfg>'   (see run_sweeps.py for configs)
 
 Every model is trained with the squared loss 0.5*||f(x) - onehot(y)||^2
 (T3 joint density: ||q||^2 - 2 E_data q), Adam + warmup/cosine, grad-norm clip 1.
+
+Report-3 extensions (all opt-in; a cfg without these keys runs exactly as before, and they are NOT added to DEFAULTS so
+saved cfgs of old-style runs are unchanged):
+  opt="gd"            gradient-flow-like plain gradient descent: constant lr, no warmup, no cosine, no momentum, no clipping
+                      (cfg "clip": c > 0 adds global-norm clipping at c).
+  fixed_windows=N     draw N training windows (text) / images once (seed cfg "fw_seed", default 1000 + seed) and sample
+                      minibatches (with replacement) only from them; batch >= N -> every step uses all N (true full-batch GD).
+                      The chosen positions are saved to results/<name>/fixed_windows.npz.
+  ckpt_every=K        also save checkpoints every K steps (rounded to the 50-step chunk grid), in addition to the log grid of
+                      "ckpts" if that is set; every checkpoint is also an evaluation point.
+  ckpt_dense=[K, T]   extra uniform checkpoints every K steps up to step T (dense coverage of the early escapes).
+  corpus=name         text from data/corpora/<name>.npz (arrays 'train', 'val' [, 'test'] of byte ids in the vocabulary of
+                      data.load_text(), plus optional 'meta' json) instead of TinyStories. Without 'test', test = val.
+  balance_affine=True small_balanced init also uses the affine input-leg gauge (embedding translation), so the translation
+                      charge D_c starts at 0 too (default False = the linear input-leg gauge used in report 2).
+  log_charge=True     (mpslm) record the relative drift of the conserved charges (state bond, input leg) at every eval point,
+                      curve[i]["charge_rel"] = [state, input], ||D(t) - D(0)||_F / (||G_out||_F + ||G_in||_F).
+  init_rank=r         rank-r init on a fixed-Tucker-rank stratum (lowrank_init; cfg "init_rank_mode" aligned / independent),
+                      re-imposed exactly after small_balanced balancing (reproject_lowrank); for the stratum-invariance test.
+  x64=True            train in float64 (CPU single-thread: 2.4x slower at chi=16, batch 256; on the A10 GPU float64
+                      throughput is ~1/32 of float32, so use it only for small CPU tests such as the stratum-invariance runs).
 """
 import json
 import os
@@ -29,26 +50,73 @@ DEFAULTS = dict(task="text", model="ttn", form="cond", chi=16, n=16, topo="balan
 
 
 # --------------------------------------------------------------------------- tasks
+CORPORA = os.path.join(D.ROOT, "corpora")
+
+
+def load_corpus(name):
+    """Intervention corpus data/corpora/<name>.npz: 'train', 'val' (and optionally 'test') byte-id arrays in the vocabulary of
+    data.load_text(), plus optional 'meta' (json string). Returns (arrs, meta) like data.load_text(); meta["corpus"] = its meta."""
+    z = np.load(os.path.join(CORPORA, f"{name}.npz"), allow_pickle=False)
+    with open(os.path.join(D.ROOT, "tinystories", "vocab.json")) as f:
+        meta = json.load(f)
+    V = len(meta["vocab"])
+    arrs = {k: np.asarray(z[k]) for k in ("train", "val")}
+    arrs["test"] = np.asarray(z["test"]) if "test" in z.files else arrs["val"]
+    for k, a in arrs.items():
+        assert a.ndim == 1 and np.issubdtype(a.dtype, np.integer) and a.min() >= 0 and a.max() < V, (name, k, a.dtype)
+        arrs[k] = a.astype(np.uint8) if V <= 256 else a
+    cm = {}
+    if "meta" in z.files:
+        m = z["meta"]
+        m = m.item() if m.ndim == 0 else m
+        m = m.decode() if isinstance(m, bytes) else str(m)
+        cm = json.loads(m)
+    meta = {**meta, "corpus": {"name": name, **cm}}
+    return arrs, meta
+
+
+def fixed_subset(cfg, size):
+    """Indices of the fixed training subset (None if cfg has no fixed_windows)."""
+    N = cfg.get("fixed_windows")
+    if not N:
+        return None
+    rng = np.random.default_rng(cfg.get("fw_seed", 1000 + cfg["seed"]))
+    return np.sort(rng.choice(size, min(int(N), size), replace=False))
+
+
 def text_task(cfg):
-    arrs, meta = D.load_text()
+    arrs, meta = load_corpus(cfg["corpus"]) if cfg.get("corpus") else D.load_text()
     V = len(meta["vocab"])
     n = cfg["n"]
     ctx_len = n + 1 if cfg["form"] == "joint" else n  # joint models the window incl. target
     train = arrs["train"] if cfg["n_train"] is None else arrs["train"][:cfg["n_train"]]
     tr = jnp.asarray(train)
     offs = jnp.arange(-n, 0)
+    fixed = fixed_subset(cfg, train.shape[0] - n)
 
-    def sample(key, B):
-        pos = jax.random.randint(key, (B,), n, tr.shape[0])
-        return tr[pos[:, None] + offs], tr[pos]
+    if fixed is None:
+        def sample(key, B):
+            pos = jax.random.randint(key, (B,), n, tr.shape[0])
+            return tr[pos[:, None] + offs], tr[pos]
+    else:
+        fpos = jnp.asarray(fixed + n)  # target positions of the fixed windows
+
+        def sample(key, B):
+            pos = fpos if B >= fpos.shape[0] else fpos[jax.random.randint(key, (B,), 0, fpos.shape[0])]
+            return tr[pos[:, None] + offs], tr[pos]
 
     def evset(split, count):
-        pos = D.text_eval_positions(arrs[split], n, count, seed=1 if split == "val" else 2)
-        x, y = D.text_windows(arrs[split], pos, n)
+        a = arrs[split]
+        seed = 1 if split == "val" else 2  # (corpus without 'test': a second, different sample of val)
+        pos = D.text_eval_positions(a, n, min(count, len(a) - n), seed=seed)
+        x, y = D.text_windows(a, pos, n)
         return x.astype(np.int32), y.astype(np.int32)
 
     unigram = np.bincount(train, minlength=V) / len(train)
-    return dict(V=V, C=V, sample=sample, evset=evset, unigram=unigram, meta=meta, ctx_len=ctx_len)
+    out = dict(V=V, C=V, sample=sample, evset=evset, unigram=unigram, meta=meta, ctx_len=ctx_len)
+    if fixed is not None:
+        out["fixed_pos"] = fixed + n
+    return out
 
 
 def image_task(cfg):
@@ -56,9 +124,14 @@ def image_task(cfg):
     Xtr, ytr = ds["train"]
     if cfg["n_train"] is not None:
         Xtr, ytr = Xtr[:cfg["n_train"]], ytr[:cfg["n_train"]]
+    fixed = fixed_subset(cfg, Xtr.shape[0])
+    if fixed is not None:
+        Xtr, ytr = Xtr[fixed], ytr[fixed]
     Xd, yd = jnp.asarray(Xtr), jnp.asarray(ytr)
 
     def sample(key, B):
+        if fixed is not None and B >= Xd.shape[0]:
+            return Xd, yd
         i = jax.random.randint(key, (B,), 0, Xd.shape[0])
         return Xd[i], yd[i]
 
@@ -67,7 +140,10 @@ def image_task(cfg):
         return X[:count], y[:count]
 
     unigram = np.bincount(ytr, minlength=10) / len(ytr)
-    return dict(C=10, sample=sample, evset=evset, unigram=unigram)
+    out = dict(C=10, sample=sample, evset=evset, unigram=unigram)
+    if fixed is not None:
+        out["fixed_pos"] = fixed
+    return out
 
 
 def warm_start_joint(p, cfg, tree, key):
@@ -353,25 +429,147 @@ def balance_init(p, cfg, tree):
     if cfg["model"] == "mpslm":
         if out_kind(cfg) == "ce":
             p = {**p, "B": p["B"] - jnp.mean(p["B"], 1, keepdims=True)}
-        p, info = GA.min_norm_chain(p, iters=2000)
+        p, info = GA.min_norm_chain(p, iters=2000, affine=cfg.get("balance_affine", False))
     else:
         p, info = GA.min_norm_tree(p, tree, cfg["const"], iters=2000)
     print(f"[{cfg['name']}] small_balanced init: norm^2 {info['norm_trained']:.4g} -> {info['norm_min']:.4g}", flush=True)
-    return jax.tree_util.tree_map(lambda a: jnp.asarray(a, jnp.float32), p)
+    dt = jnp.float64 if cfg.get("x64") else jnp.float32
+    return jax.tree_util.tree_map(lambda a: jnp.asarray(a, dt), p)
+
+
+def lowrank_init(p, cfg, tree, key):
+    """cfg "init_rank": r -> put the (small) init exactly on a fixed-Tucker-rank stratum before any balancing (stratum-invariance
+    test, report3/jobs.py A0). Chain (mpslm): cfg "init_rank_mode" = "aligned" (in-state leg, out-state leg, h0 and the state
+    index of B all in one random r-dim subspace that contains e_0: bond rank r, a zero-padded block in a rotated basis) or
+    "independent" (in-state leg rank r in subspace U, out-state leg rank r in an independent W; h0 and B untouched).
+    Tree (model ttn, cores not shared): every internal bond rank r, aligned (child output leg and the parent's input leg on that
+    bond projected onto the same random r-dim subspace)."""
+    r = int(cfg["init_rank"])
+    rng = np.random.default_rng(int(jax.random.randint(key, (), 0, 2 ** 30)))
+
+    def proj(chi, first=None):
+        Z = rng.standard_normal((chi, r))
+        if first is not None:
+            Z[:, 0] = first
+        Q, _ = np.linalg.qr(Z)
+        return Q @ Q.T
+
+    if cfg["model"] == "mpslm":
+        A = np.asarray(p["A"], np.float64)
+        chi = A.shape[0]
+        e0 = np.eye(chi)[0]
+        mode = cfg.get("init_rank_mode", "aligned")
+        if mode == "aligned":
+            P = proj(chi, e0)
+            out = {**p, "A": np.einsum("ai,ijk,kb->ajb", P, A, P), "h0": np.asarray(p["h0"]) @ P, "B": P @ np.asarray(p["B"])}
+        elif mode == "independent":
+            Pu, Pw = proj(chi), proj(chi)
+            out = {**p, "A": np.einsum("ai,ijk,kb->ajb", Pu, A, Pw)}
+        else:
+            raise ValueError(mode)
+    elif cfg["model"] == "ttn":
+        assert not cfg["shared"], "init_rank for trees needs untied cores"
+        n = tree.n_leaves
+        cores = [np.array(W, np.float64) for W in p["cores"]]
+        loc = {}  # node id -> (stage, index within stage)
+        for s_, idx in enumerate(tree.stages):
+            for t, j in enumerate(idx):
+                loc[n + j] = (s_, t)
+        for j, (a, b) in enumerate(tree.nodes):
+            ps, pt = loc[n + j]
+            for side, c in enumerate((a, b)):
+                if c < n:
+                    continue  # leaf bonds stay full rank
+                cs, ct = loc[c]
+                P = proj(cores[cs].shape[-1])
+                cores[cs][ct] = cores[cs][ct] @ P
+                cores[ps][pt] = np.einsum("ab,bjc->ajc", P, cores[ps][pt]) if side == 0 else np.einsum("ab,ibc->iac", P, cores[ps][pt])
+        out = {**p, "cores": cores}
+    else:
+        raise ValueError(cfg["model"])
+    dt = jnp.float64 if cfg.get("x64") else jnp.float32
+    return jax.tree_util.tree_map(lambda a: jnp.asarray(a, dt), out)
+
+
+def reproject_lowrank(p, cfg, tree):
+    """After balancing a rank-r init: the min-norm gauge is block-diagonal on (stratum, complement) only up to the L-BFGS
+    tolerance, which misaligns the bond subspaces by ~1e-7 and gives a first-order leak out of the stratum. Re-impose the exact
+    aligned structure with the projector onto the top-r subspace of the balanced tensors (changes them at that ~1e-7 level).
+    The 'independent' chain mode is left as is (its in- and out-state subspaces differ on purpose)."""
+    r = int(cfg["init_rank"])
+
+    def top(M):
+        U = np.linalg.svd(M, full_matrices=False)[0][:, :r]
+        return U @ U.T
+
+    dt = jnp.float64 if cfg.get("x64") else jnp.float32
+    if cfg["model"] == "mpslm":
+        if cfg.get("init_rank_mode", "aligned") != "aligned":
+            return p
+        A = np.asarray(p["A"], np.float64)
+        P = top(A.reshape(A.shape[0], -1))
+        out = {**p, "A": np.einsum("ai,ijk,kb->ajb", P, A, P), "h0": np.asarray(p["h0"], np.float64) @ P,
+               "B": P @ np.asarray(p["B"], np.float64)}
+    else:
+        n = tree.n_leaves
+        cores = [np.array(W, np.float64) for W in p["cores"]]
+        loc = {n + j: (s_, t) for s_, idx in enumerate(tree.stages) for t, j in enumerate(idx)}
+        for j, (a, b) in enumerate(tree.nodes):
+            ps, pt = loc[n + j]
+            for side, c in enumerate((a, b)):
+                if c < n:
+                    continue
+                cs, ct = loc[c]
+                W = cores[cs][ct]
+                P = top(W.reshape(-1, W.shape[-1]).T)
+                cores[cs][ct] = W @ P
+                cores[ps][pt] = np.einsum("ab,bjc->ajc", P, cores[ps][pt]) if side == 0 else np.einsum("ab,ibc->iac", P, cores[ps][pt])
+        out = {**p, "cores": cores}
+    return jax.tree_util.tree_map(lambda a: jnp.asarray(a, dt), out)
+
+
+def chain_charges(p, ce):
+    """Conserved charges of the chain under gradient flow (= structure_emergence.chain_Q; B row-centred for log-loss):
+    [(D, G_out, G_in)] for the state bond and the input leg."""
+    A_, h0, B, E = (np.asarray(p[k], np.float64) for k in ("A", "h0", "B", "emb"))
+    if ce:
+        B = B - B.mean(1, keepdims=True)
+    P = np.einsum("ijk,ijl->kl", A_, A_) + np.outer(h0, h0)
+    N = np.einsum("ijk,ljk->il", A_, A_) + B @ B.T
+    GA_ = np.einsum("ijk,ilk->jl", A_, A_)[1:, 1:]
+    return [(P - N, P, N), (E.T @ E - GA_, E.T @ E, GA_)]
+
+
+def charge_rel_drift(p, D0, ce):
+    return [float(np.linalg.norm(D - d0) / (np.linalg.norm(Go) + np.linalg.norm(Gi)))
+            for (D, Go, Gi), d0 in zip(chain_charges(p, ce), D0)]
 
 
 # --------------------------------------------------------------------------- main
 def run(cfg):
     cfg = {**DEFAULTS, **cfg}
     name = cfg["name"]
+    if cfg.get("x64"):
+        jax.config.update("jax_enable_x64", True)
     out_dir = os.path.join(RESULTS, name)
     os.makedirs(out_dir, exist_ok=True)
+    if cfg.get("ckpt_every") or cfg.get("ckpt_dense"):  # dyn_measure.py can read checkpoints of an unfinished run
+        with open(os.path.join(out_dir, "run_cfg.json"), "w") as f:
+            json.dump(cfg, f)
     task = text_task(cfg) if cfg["task"] == "text" else image_task(cfg)
+    if "fixed_pos" in task:
+        np.savez(os.path.join(out_dir, "fixed_windows.npz"), pos=task["fixed_pos"])
     key = jax.random.PRNGKey(cfg["seed"])
     kinit, kdata = jax.random.split(key)
     p, loss, predict, info, tree = build_model(cfg, task, kinit)
+    if cfg.get("x64"):
+        p = jax.tree_util.tree_map(lambda a: jnp.asarray(a, jnp.float64), p)
+    if cfg.get("init_rank"):
+        p = lowrank_init(p, cfg, tree, jax.random.fold_in(kinit, 7))
     if cfg["init"] == "small_balanced":
         p = balance_init(p, cfg, tree)
+        if cfg.get("init_rank"):
+            p = reproject_lowrank(p, cfg, tree)
     elif cfg["init"] != "default":
         raise ValueError(cfg["init"])
     joint = cfg["form"] == "joint"
@@ -383,6 +581,10 @@ def run(cfg):
         opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adam(sched, eps=cfg["adam_eps"]))
     elif cfg["opt"] == "sgd":  # plain SGD (no momentum), same schedule and clipping
         opt = optax.chain(optax.clip_by_global_norm(1.0), optax.sgd(sched))
+    elif cfg["opt"] == "gd":  # gradient-flow-like: constant lr, no warmup / decay / momentum / clipping (unless cfg "clip")
+        opt = optax.sgd(cfg["lr"])
+        if cfg.get("clip"):
+            opt = optax.chain(optax.clip_by_global_norm(float(cfg["clip"])), opt)
     else:
         raise ValueError(cfg["opt"])
     state = opt.init(p)
@@ -401,20 +603,32 @@ def run(cfg):
     Xc, yc = task["evset"]("val", cfg["n_eval_curve"])
     marks = log_steps(cfg["steps"])
     curve, train_loss = [], []
+    log_charge = bool(cfg.get("log_charge")) and cfg["model"] == "mpslm"
+    if log_charge:
+        D0 = [c[0] for c in chain_charges(p, out_kind(cfg) == "ce")]
+        charge = lambda p: {"charge_rel": charge_rel_drift(p, D0, out_kind(cfg) == "ce")}
+    else:
+        charge = lambda p: {}
     m0, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=out_kind(cfg))
-    curve.append({"step": 0, **m0})
+    curve.append({"step": 0, **m0, **charge(p)})
     step, t0, t_compute = 0, time.time(), 0.0
     CH = 50
     chunk = jax.jit(lambda p, s, kk: train_chunk(p, s, kk, CH))
     marks = sorted({max(CH, int(round(m / CH)) * CH) for m in marks})
     ckpt_marks = ckpt_steps(cfg["steps"], cfg["ckpts"], CH)
+    if cfg.get("ckpt_every"):  # uniform checkpoints on the chunk grid
+        K = max(CH, int(round(cfg["ckpt_every"] / CH)) * CH)
+        ckpt_marks |= set(range(K, cfg["steps"] + 1, K)) | {int(np.ceil(cfg["steps"] / CH)) * CH}
+    if cfg.get("ckpt_dense"):  # [K, T]: extra uniform checkpoints every K steps up to step T (early escapes)
+        K, Tend = max(CH, int(round(cfg["ckpt_dense"][0] / CH)) * CH), min(int(cfg["ckpt_dense"][1]), cfg["steps"])
+        ckpt_marks |= set(range(K, Tend + 1, K))
     stops = sorted(set(marks) | ckpt_marks)  # stop at eval marks and at checkpoint marks (evaluate at both)
 
     def save_ckpt(step, p):
         np.savez(os.path.join(out_dir, f"ckpt_{step}.npz"),
                  **{str(i): np.asarray(a) for i, a in enumerate(jax.tree_util.tree_leaves(p))})
 
-    if cfg["ckpts"]:
+    if cfg["ckpts"] or cfg.get("ckpt_every") or cfg.get("ckpt_dense"):
         save_ckpt(0, p)
     jax.block_until_ready(chunk(p, state, kdata))  # compile outside the timer
     while step < cfg["steps"]:
@@ -431,8 +645,9 @@ def run(cfg):
             print("non-finite loss; stopping", flush=True)
             break
         m, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=out_kind(cfg))
-        curve.append({"step": step, **m})
-        print(f"[{name}] step {step} loss {ls.mean():.5f} val {m}", flush=True)
+        curve.append({"step": step, **m, **charge(p)})
+        print(f"[{name}] step {step} loss {ls.mean():.5f} val {m}" + (f" charge_rel {curve[-1]['charge_rel']}" if log_charge else ""),
+              flush=True)
         if step in ckpt_marks:
             save_ckpt(step, p)
 
