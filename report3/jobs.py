@@ -210,22 +210,32 @@ def _sh(cmd, env, logf):
     return r.returncode
 
 
-def run_job(j, measure=True):
+def train_job(j):
     name, env = j["cfg"]["name"], (CPU_ENV if j["device"] == "cpu" else GPU_ENV)
     if j["cfg"].get("corpus") and not os.path.exists(os.path.join(ROOT, "data", "corpora", j["cfg"]["corpus"] + ".npz")):
         print(f"[skip] {name}: corpus {j['cfg']['corpus']} missing", flush=True)
-        return
+        return False
     if not done(j):
         t0 = time.time()
         rc = _sh([PY, "train.py", json.dumps(j["cfg"])], env, os.path.join(LOGS, f"r3_{name}.log"))
         print(f"[{'ok' if rc == 0 else 'FAILED rc=%d' % rc}] train {name} ({(time.time() - t0) / 60:.1f} min, est {j['est_min']})",
               flush=True)
-        if rc != 0:
-            return
-    if measure and j["measure"] is not None and not measured(j):
+        return rc == 0
+    return True
+
+
+def measure_job(j, device=None):
+    name = j["cfg"]["name"]
+    env = CPU_ENV if (device or j["device"]) == "cpu" else GPU_ENV
+    if j["measure"] is not None and not measured(j):
         t0 = time.time()
         rc = _sh([PY, "dyn_measure.py", name] + list(j["measure"]), env, os.path.join(LOGS, f"r3_dyn_{name}.log"))
         print(f"[{'ok' if rc == 0 else 'FAILED rc=%d' % rc}] dyn_measure {name} ({(time.time() - t0) / 60:.1f} min)", flush=True)
+
+
+def run_job(j, measure=True):
+    if train_job(j) and measure:
+        measure_job(j)
 
 
 def jobs_of(groups):
@@ -255,20 +265,34 @@ def main():
     groups = a[a.index("--run") + 1]
     workers = int(a[a.index("--workers") + 1]) if "--workers" in a else 24
     measure = "--no-measure" not in a
+    gpu_par = int(a[a.index("--gpu-par") + 1]) if "--gpu-par" in a else 1      # concurrent GPU trainings
+    meas_par = int(a[a.index("--meas-par") + 1]) if "--meas-par" in a else 1    # concurrent measurements (overlap training)
+    meas_dev = a[a.index("--meas-dev") + 1] if "--meas-dev" in a else None      # "cpu" / "gpu" (default: the job's device)
     os.makedirs(LOGS, exist_ok=True)
+    mex = ThreadPoolExecutor(meas_par)          # measurements run in the background while the next jobs train
+    mfuts = []
     for g in groups.split(","):  # groups in order (A2_main's lr is picked only after A2_pilot has finished)
         js = jobs_of(g)
         gpu = [j for j in js if j["device"] == "gpu"]
         cpu = [j for j in js if j["device"] == "cpu"]
-        print(f"{time.strftime('%F %T')} group {g}: {len(cpu)} CPU jobs (<= {workers} workers), {len(gpu)} GPU jobs (serial)",
-              flush=True)
-        with ThreadPoolExecutor(max(1, min(workers, len(cpu) or 1))) as ex:
-            futs = [ex.submit(run_job, j, measure) for j in cpu]
-            for j in gpu:  # GPU jobs one at a time, concurrently with this group's CPU pool
-                run_job(j, measure)
+        print(f"{time.strftime('%F %T')} group {g}: {len(cpu)} CPU jobs (<= {workers} workers), {len(gpu)} GPU jobs "
+              f"({gpu_par} at a time), measurement overlapped ({meas_par} at a time)", flush=True)
+
+        def tr_then_queue(j):
+            if train_job(j) and measure:
+                mfuts.append(mex.submit(measure_job, j, meas_dev))
+        with ThreadPoolExecutor(max(1, min(workers, len(cpu) or 1))) as ex, ThreadPoolExecutor(gpu_par) as gx:
+            futs = [ex.submit(tr_then_queue, j) for j in cpu] + [gx.submit(tr_then_queue, j) for j in gpu]
             for f in futs:
                 f.result()
-        print(f"{time.strftime('%F %T')} group {g}: finished", flush=True)
+        if g == "A2_pilot":  # A2_main picks its lr from the pilot's measurements
+            for f in mfuts:
+                f.result()
+        print(f"{time.strftime('%F %T')} group {g}: trained", flush=True)
+    for f in mfuts:
+        f.result()
+    mex.shutdown()
+    print(f"{time.strftime('%F %T')} all groups trained and measured", flush=True)
 
 
 if __name__ == "__main__":

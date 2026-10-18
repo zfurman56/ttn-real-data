@@ -23,6 +23,11 @@ saved cfgs of old-style runs are unchanged):
                       curve[i]["charge_rel"] = [state, input], ||D(t) - D(0)||_F / (||G_out||_F + ||G_in||_F).
   init_rank=r         rank-r init on a fixed-Tucker-rank stratum (lowrank_init; cfg "init_rank_mode" aligned / independent),
                       re-imposed exactly after small_balanced balancing (reproject_lowrank); for the stratum-invariance test.
+  emb_row_scale={"S": 0.1, ...}  (mpslm) init steering: multiply the embedding rows of the given bytes by the factors at init.
+                      emb_row_scale_at="pre" (default): before small_balanced balancing (the balanced init keeps charge 0; the
+                      balancing gauge e -> e T + c is common to all rows, so the scaled row's offset from the translation c stays
+                      scaled); "post": after balancing (the charge D_in then changes by (s^2 - 1) e_x e_x^T; charge drift is
+                      measured from the steered init).
   x64=True            train in float64 (CPU single-thread: 2.4x slower at chi=16, batch 256; on the A10 GPU float64
                       throughput is ~1/32 of float32, so use it only for small CPU tests such as the stratum-invariance runs).
 """
@@ -437,6 +442,16 @@ def balance_init(p, cfg, tree):
     return jax.tree_util.tree_map(lambda a: jnp.asarray(a, dt), p)
 
 
+def scale_emb_rows(p, cfg, task):
+    """cfg emb_row_scale {byte: factor}: rescale those embedding rows (init steering; see the module docstring)."""
+    vocab = task["meta"]["vocab"]
+    E = p["emb"]
+    for ch, s in cfg["emb_row_scale"].items():
+        E = E.at[vocab.index(ch)].multiply(float(s))
+    print(f"[{cfg['name']}] emb_row_scale {cfg['emb_row_scale']} ({cfg.get('emb_row_scale_at', 'pre')} balancing)", flush=True)
+    return {**p, "emb": E}
+
+
 def lowrank_init(p, cfg, tree, key):
     """cfg "init_rank": r -> put the (small) init exactly on a fixed-Tucker-rank stratum before any balancing (stratum-invariance
     test, report3/jobs.py A0). Chain (mpslm): cfg "init_rank_mode" = "aligned" (in-state leg, out-state leg, h0 and the state
@@ -566,12 +581,17 @@ def run(cfg):
         p = jax.tree_util.tree_map(lambda a: jnp.asarray(a, jnp.float64), p)
     if cfg.get("init_rank"):
         p = lowrank_init(p, cfg, tree, jax.random.fold_in(kinit, 7))
+    steer = cfg.get("emb_row_scale")
+    if steer and cfg.get("emb_row_scale_at", "pre") == "pre":
+        p = scale_emb_rows(p, cfg, task)
     if cfg["init"] == "small_balanced":
         p = balance_init(p, cfg, tree)
         if cfg.get("init_rank"):
             p = reproject_lowrank(p, cfg, tree)
     elif cfg["init"] != "default":
         raise ValueError(cfg["init"])
+    if steer and cfg.get("emb_row_scale_at", "pre") == "post":
+        p = scale_emb_rows(p, cfg, task)
     joint = cfg["form"] == "joint"
     n_params = int(sum(np.prod(a.shape) for a in jax.tree_util.tree_leaves(p)))
 
