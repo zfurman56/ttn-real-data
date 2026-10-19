@@ -184,10 +184,13 @@ class Probe:
     def __init__(self, meta, z, n_cf=16, n_tr=1024, n_ev=4096, n=16, seed=0):
         self.meta, self.n = meta, n
         d = self.d = meta["d"]
-        self.K = len(meta["rho"])
-        self.phi = np.array([walsh(S) for S in meta["phi_S"]]).reshape(self.K, NSYM)
-        self.psi = np.array([walsh(S) for S in meta["psi_S"]]).reshape(self.K, NSYM)
-        self.rho = np.array(meta["rho"])
+        phiS, psiS, rho = list(meta["phi_S"]), list(meta["psi_S"]), list(meta["rho"])
+        if not rho:  # rho = 0 control: measure the reference pattern of the B1 runs (phi S=7, psi S=11) at strength 0
+            phiS, psiS, rho = [7], [11], [0.0]
+        self.K = len(rho)
+        self.phi = np.array([walsh(S) for S in phiS]).reshape(self.K, NSYM)
+        self.psi = np.array([walsh(S) for S in psiS]).reshape(self.K, NSYM)
+        self.rho = np.array(rho)
         val, tr = np.asarray(z["val"]), np.asarray(z["train"])
         rng = np.random.default_rng(seed)
         Lep = self.Lep = meta["L_ep"]
