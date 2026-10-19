@@ -479,6 +479,15 @@ def measure_ckpt(p, pr, cfg, hess=True, lanczos_iters=16, n_ritz=8, p_next=None)
     out["contrast_dir"] = (cdir / np.maximum(np.linalg.norm(cdir, axis=-1, keepdims=True), 1e-300)).astype(np.float32)
     out["contrast_coherence"] = float(np.linalg.norm(cdir[d - 1]) / max(np.sum(rel[:, d - 1]) * pr.n_cf, 1e-300))
     out["rel_contrast"] = rel  # [i, k]: |phi-contrast| / |mean state|, k steps after X (multilinear states)
+    # proper read amplitude: component of B's psi-read along the carried contrast at the Y-prediction state (the static
+    # random-init part of B's psi column dominates |B psi_hat| and hides the learned read)
+    psiV_ = np.zeros(len(VOCAB)); psiV_[TARGETS] = pr.psi[0] / 4.0
+    Bn = np.asarray(p["B"], np.float64)
+    if Bn.ndim == 3:
+        Bn = Bn[8]
+    rvec = (Bn - Bn.mean(-1, keepdims=True)) @ psiV_
+    out["read_along_cY"] = float(rvec @ out["contrast_dir"][d - 1])
+    out["read_cos_cY"] = float(out["read_along_cY"] / (np.linalg.norm(rvec) + 1e-300))
     out["gamma_d"] = float(np.exp(np.mean(np.log(rel[:, d - 1] / rel[:, 0]))))
     # ---- carried-but-unread variance: x-dependence of the predictions where the target does not depend on x.
     # V_k = E_w mean_x KL(p(.|w,x) || mean_x p(.|w,x)) at the output k steps after X (k = 0..d-2: filler predictions,
@@ -639,6 +648,16 @@ def measure_ckpt(p, pr, cfg, hess=True, lanczos_iters=16, n_ritz=8, p_next=None)
         out[f"{name_}_pb"], out[f"{name_}_ph"], out[f"{name_}_g"] = pb, ph, g
         out[f"{name_}_lam"] = float((pb + ph) / 2 - np.sqrt(((pb - ph) / 2) ** 2 + g ** 2))
         out[f"{name_}_g_a"] = float(jnp.vdot(h, hvp_a(b2)))
+    # ---- read contraction mu_r: eta * Fisher/Hessian curvature of the training loss along b = c_Y (x) psi_hat in B
+    cYn = np.asarray(out["contrast_dir"][d - 1], np.float64)
+    tmB = {k_: jnp.zeros_like(v_) for k_, v_ in pt.items()}
+    if untied:
+        tmB[Bkey] = jnp.asarray(np.broadcast_to(np.outer(cYn, np.asarray(psiV)), pt[Bkey].shape), jnp.float32)
+    else:
+        tmB[Bkey] = jnp.asarray(np.outer(cYn, np.asarray(psiV)), jnp.float32)
+    bR = _flat(tmB)[0]; bR = bR / jnp.linalg.norm(bR)
+    out["mu_r_readcurv"] = float(cfg["lr"] * jnp.vdot(bR, hvp_L(bR)))
+    out["mu_r_readcurv_Y"] = float(cfg["lr"] * jnp.vdot(bR, hvp_LY(bR)))
     # ---- T-curv: curvature along the actual parameter velocity to the next checkpoint
     if p_next is not None:
         vel = _flat(p_next)[0] - flat
@@ -698,7 +717,9 @@ def measure_run(run, every=1, hess_every=4, workers=8, hess_max_step=None):
     if hess_max_step is not None:
         hess = {s for s in hess if s <= hess_max_step}
     os.makedirs(os.path.join(CACHE, run), exist_ok=True)
-    chunks = [steps[w::workers] for w in range(workers)]
+    hl = sorted(hess)
+    rest = [s_ for s_ in steps if s_ not in hess]
+    chunks = [hl[w::workers] + rest[w::workers] for w in range(workers)]  # Hessian checkpoints spread over the workers
     env = {**os.environ, **CPU_ENV}
     procs = []
     for w, ch in enumerate(chunks):
@@ -879,3 +900,107 @@ def tucker_mode(run, every=1, k=0):
             row[f"{leg}_sv"] = Ss[:24].tolist()
         rows.append(row)
     return rows
+
+
+# ============================================================================================ TinyStories mixture (positive control)
+TS_RESET = ID["<unk>"]  # 8e-6 of TinyStories bytes
+TS_FILLERS = [ID["X"], ID["Q"], ID[";"]]  # 1.7e-6, 5.6e-6, 5.2e-6: fixed positional fillers (d <= 4)
+TS_SOURCES = [ID[c] for c in "abcdefghijklmnop"]
+TS_TARGETS = [ID[c] for c in "ABCDEFGHIJKLMNOP"]
+
+
+def make_ts_mixture(name, spec):
+    """TinyStories train/val with planted episodes <unk> X F_1..F_{d-1} Y inserted after random spaces, so that a fraction p of
+    all bytes are episode bytes. X uniform over 16 lowercase letters a-p, P(Y|X) = (1/16)(1 + sum rho phi psi) over the
+    capitals A-P (+-1 Walsh patterns: both marginals uniform for every rho, so the rho = 0 twin has identical marginals),
+    fillers = fixed rare symbols X Q ; (no counting needed). Episode (x, y) counts exactly stratified in blocks of 8192.
+    Saves train, val and the episode start indices train_ep / val_ep."""
+    import data as D
+    arrs, _ = D.load_text()
+    rho, phiS, psiS = [float(r) for r in spec["rho"]], list(spec["phi_S"]), list(spec["psi_S"])
+    d, p = int(spec["d"]), float(spec["p"])
+    assert 1 <= d <= len(TS_FILLERS) + 1
+    phi = np.array([walsh(S) for S in phiS]).reshape(len(rho), NSYM)
+    psi = np.array([walsh(S) for S in psiS]).reshape(len(rho), NSYM)
+    Pxy = (1.0 + np.einsum("k,kx,ky->xy", np.array(rho), phi, psi)) / NSYM ** 2 if rho else np.full((NSYM, NSYM), 1 / NSYM ** 2)
+    blk = 8192
+    cnt = np.round(Pxy * blk).astype(int)
+    assert np.allclose(Pxy * blk, cnt)
+    pairs = np.repeat(np.arange(NSYM * NSYM), cnt.ravel())
+    Lep = d + 2
+    out = {}
+    for split, sd in (("train", 0), ("val", 1)):
+        a = np.asarray(arrs[split])
+        rng = np.random.default_rng([spec.get("seed", 0), sd, 7])
+        n_ep = int(round(p * len(a) / (Lep * (1 - p))))
+        n_ep = int(np.ceil(n_ep / blk)) * blk
+        sp = np.nonzero(a == PAD)[0]
+        ins = np.sort(rng.choice(sp, n_ep, replace=len(sp) < n_ep)) + 1  # insert right after a space
+        pr = np.concatenate([rng.permutation(pairs) for _ in range(n_ep // blk)])
+        ep = np.tile(np.array([TS_RESET, 0] + TS_FILLERS[:d - 1] + [0], np.uint8), (n_ep, 1))
+        ep[:, 1] = np.array(TS_SOURCES, np.uint8)[pr // NSYM]
+        ep[:, d + 1] = np.array(TS_TARGETS, np.uint8)[pr % NSYM]
+        pieces, last = [], 0
+        starts = ins + Lep * np.arange(n_ep)  # episode start indices in the mixed stream
+        segs = np.split(a, ins)
+        mixed = np.empty(len(a) + n_ep * Lep, np.uint8)
+        pos = 0
+        for k, s in enumerate(segs):
+            mixed[pos:pos + len(s)] = s; pos += len(s)
+            if k < n_ep:
+                mixed[pos:pos + Lep] = ep[k]; pos += Lep
+        assert pos == len(mixed)
+        out[split], out[split + "_ep"] = mixed, starts.astype(np.int64)
+    meta = dict(name=name, kind="ts_mixture", spec=spec, rho=rho, phi_S=phiS, psi_S=psiS, d=d, p=p, L_ep=Lep, reset=TS_RESET,
+                sources=TS_SOURCES, targets=TS_TARGETS, fillers=TS_FILLERS[:d - 1],
+                exact={**{f"s_drive{k}": rho[k] for k in range(len(rho))}, **{f"a_star_bayes{k}": float(np.arctanh(rho[k])) for k in range(len(rho))}},
+                doc="planted.py make_ts_mixture: TinyStories with planted episodes <unk> X fillers Y after random spaces")
+    path = os.path.join(CORPORA, f"planted_{name}.npz")
+    np.savez(path, train=out["train"], val=out["val"], train_ep=out["train_ep"], val_ep=out["val_ep"], meta=json.dumps(meta))
+    log(f"wrote {path}: train {len(out['train'])} ({len(out['train_ep'])} episodes, {len(out['train_ep']) * Lep / len(out['train']):.4f} of bytes)")
+    return path
+
+
+class TSProbe:
+    """Amplitude probe for the TinyStories mixture: counterfactual windows built from natural val text with an episode written
+    in at window position i (X at i, Y predicted at i+d-1), all 16 sources substituted."""
+
+    def __init__(self, meta, z, n_cf=16, n=16, seed=0):
+        self.meta, self.n, self.d = meta, n, meta["d"]
+        self.K = len(meta["rho"])
+        self.phi = np.array([walsh(S) for S in meta["phi_S"]]).reshape(self.K, NSYM)
+        self.psi = np.array([walsh(S) for S in meta["psi_S"]]).reshape(self.K, NSYM)
+        val = np.asarray(z["val"])
+        rng = np.random.default_rng(seed)
+        d = self.d
+        self.pos_i = list(range(1, n - d + 1))  # the reset marker sits at i-1
+        X = []
+        for i in self.pos_i:
+            w = rng.integers(0, len(val) - n - 1, n_cf)
+            win = val[w[:, None] + np.arange(n)].copy()
+            win[:, i - 1] = TS_RESET
+            win[:, i + 1:i + d] = np.array(TS_FILLERS[:d - 1], np.uint8)
+            rep = np.repeat(win, NSYM, 0)
+            rep[:, i] = np.tile(TS_SOURCES, n_cf)
+            X.append(rep)
+        self.cf_X = np.stack(X).astype(np.int32)
+        self.n_cf = n_cf
+
+    def amps(self, p, untied=False):
+        import jax.numpy as jnp
+        tg = jnp.asarray(TS_TARGETS)
+        out = []
+        for k in range(self.K):
+            phi, psi = jnp.asarray(self.phi[k]), jnp.asarray(self.psi[k])
+            vals = []
+            for n_i, i in enumerate(self.pos_i):
+                Xi = jnp.asarray(self.cf_X[n_i][:, :i + self.d])
+                z = Probe.logits(p, Xi, untied)[:, i + self.d - 1][:, tg]
+                c = (z @ psi / NSYM).reshape(self.n_cf, NSYM)
+                vals.append(float(jnp.mean(c @ phi / NSYM)))
+            out.append(vals)
+        return np.array(out)  # [K, positions]
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "tsmix":
+    make_ts_mixture(sys.argv[2], json.loads(sys.argv[3]))

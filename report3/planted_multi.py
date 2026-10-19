@@ -74,17 +74,21 @@ def run_group(spec):
         pos = jax.random.randint(k, (B,), n, ln)
         return trr[pos[:, None] + offs], trr[pos]
 
-    def chunk_one(p, kk, trr, ln):
+    # opt-in "train_mask": {param name: 0/1} per run (default all 1): frozen tensors get no update (freeze controls)
+    masks = jax.tree_util.tree_map(lambda *a: jnp.stack(a), *[
+        {k: jnp.asarray(float(c.get("train_mask", {}).get(k, 1.0)), jnp.float32) for k in ps[0]} for c in cfgs])
+
+    def chunk_one(p, kk, trr, ln, mk):
         def body(p, k):
             x, y = sample(k, trr, ln)
             l, g = jax.value_and_grad(loss_fn)(p, x, y)
-            return jax.tree_util.tree_map(lambda a, b: a - lr * b, p, g), l
+            return {n_: p[n_] - lr * mk[n_] * g[n_] for n_ in p}, l
         return jax.lax.scan(body, p, jax.random.split(kk, CH))
 
     chunk = jax.jit(jax.vmap(chunk_one))
     starts = [int(c.get("start_step", 0)) for c in cfgs]
     if len(set(starts)) > 1:  # relative mode: each run starts at its own step and runs for common "duration" steps
-        return run_relative(cfgs, c0, P, chunk, kdatas, tr, lens_j, out_dirs, D0s, cfns, starts)
+        return run_relative(cfgs, c0, P, lambda P_, k_, t_, l_: chunk(P_, k_, t_, l_, masks), kdatas, tr, lens_j, out_dirs, D0s, cfns, starts)
     # checkpoint marks (same rules as train.run)
     marks = set()
     if c0.get("ckpt_every"):
@@ -138,7 +142,7 @@ def run_group(spec):
         for r in range(N):
             kdatas[r], kk = jax.random.split(kdatas[r])
             kks.append(kk)
-        P, ls = chunk(P, jnp.stack(kks), tr, lens_j)
+        P, ls = chunk(P, jnp.stack(kks), tr, lens_j, masks)
         step += CH
         ls = np.asarray(ls).mean(1)
         for r in range(N):

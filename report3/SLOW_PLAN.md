@@ -170,4 +170,40 @@ Files: theory/astra_experiments.md; the Fable E1–E8 list is summarised here.
 - **n_eff:** the coherence ratio is not automatically the tied/untied rate ratio. Use the gauge-projected whole gradient for overlapping late directions.
 - **Untested link:** frontier lag ↔ l = 1/g needs its own derivation.
 
+## Phase S: simplify until the slow regime is solvable (user, 2026-10-19)
+"If you're struggling to establish the answer in the original model, simplify it to one that can be studied theoretically and/or isolate the phenomena. That is the standard physics move."
+
+**Phenomena checklist** (what a simplified system must reproduce to count as "the slow regime"):
+- **P1.** After the early escapes, prolonged improvement in which long-lag use / memory grows ~log t.
+- **P2.** Per-unit (per-context) steps of moderate width (~0.2–0.3 dex), staggered over ~1 dex.
+- **P3.** Seed-dependent unit timing with the same aggregate.
+- **P4.** An ε dependence that is a shift (not a rescale) for the long-lag gain.
+- **P5.** No localised parameter events; curvature along the velocity ≥ 0.
+- **P6.** Weak modes thresholded by a background contraction.
+- **P7.** Collapse in ηt (or not, which would itself be a finding).
+
+**Ladder:**
+- **Data:** TinyStories → a synthetic process with a CONTROLLED spectrum of dependencies (many planted modes; strengths Zipf-distributed; lags spread so that strength decays with lag, like the measured MI decay), sized so the exact population loss or large-batch GD is affordable.
+- **Model:** χ 64 → 8–16; V 73 → 4–16; tied → untied; per-step normalisation and log-norm → the pure multilinear chain; SGD lr 0.02 (EoS) → full-batch GD at small lr.
+- **Goal:** the SIMPLEST setting that still shows P1–P6. For each ingredient, an ablation table says whether the phenomenon needs it.
+- **Then:** derive the theory in that setting (possibly analytically, e.g. via a linear-state-space / linear-RNN reduction for memory learning), and carry it back up the ladder one rung at a time.
+
+## H-dmft: large-χ mean field (2026-10-19)
+**Hypothesis.** The bond index plays the role of a mean-field population, like neurons in the DMFT of wide nets; the transfer matrices M_x play the recurrent weights.
+- **Early training is a few-body regime:** few active directions, escapes, log(1/ε) clocks.
+- **Late training is a bulk regime:** all χ directions are in use, the dynamics are collective, self-averaging, smooth and deterministic as χ grows.
+- **Per-context steps** are the nonlinear readout of a smoothly evolving bulk.
+
+**Predictions:**
+- (i) seed-to-seed variance of the late aggregate curves ∝ 1/χ;
+- (ii) a crossover with χ: at small χ the late regime breaks into resolvable events;
+- (iii) late trajectories collapse across χ under a suitable scaling (to be derived; we use standard parameterisation, not μP);
+- (iv) the spectral densities of the unfoldings and the transfer matrices evolve deterministically; memory length is a Lyapunov exponent of a random-matrix product (free probability).
+
+**Tests:**
+- a χ ladder in the minimal model (4–32);
+- a real-size SGD χ ladder {16, 32, 64, 128} × 2 seeds (lr 0.02, ε 0.1; the same recipe as r3_a2), after the planted chain.
+
+Alternative mean field: a continuum of v3 channels. It is ranked lower because it still predicts per-channel escapes, which the margin test argues against.
+
 5. **Synthesis:** one reduced model that predicts the measured slow-regime curves, with residuals reported.

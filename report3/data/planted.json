@@ -52,7 +52,13 @@
   "Factor order: K_aa = |grad a|^2 grows like a^0.89 (rho=0.125) and a^0.79 (rho=1/32 window): m = 2/(2-slope) = 1.8 / 1.6, i.e. two-factor (exponential, log-seed) growth, not a >=3-factor power law.",
   "Tucker (rho=0.125, trained gauge): the mode is a NEW singular direction of the readout B: B has 6 skeleton singular values (1.4-2.4) and a bulk at ~0.16; a 7th leaves the bulk (0.16 at 60k -> 0.67 at 192k) and its right singular vector becomes psi_hat (overlap 0.11 -> 0.99), tracked continuously (frame overlap 1.00 between checkpoints). On the core A no new singular direction appears: overlaps with the source-contrast leaf direction (~0.2) and the state contrast directions (0.1-0.4) stay diffuse; the A-side change is amplification of transport inside the already populated bulk (gamma_d 0.15 -> 0.9 during the escape).",
   "chi=16 does not reproduce chi=64 quantitatively at rho=1/32 (gamma_d stays ~0.2 instead of contracting to 0.05; a peak 4e-4 vs 1.5e-4), so chi=64 is kept for B1.",
-  "mu is not the background carrier contraction: switch-off decay of a = 25-45% relaxation of the transport the mode built + 55-75% dealignment of the read vector from the carried contrast; the rho=0 background carrier contracts 4-25x slower than mu_off (pre-registered H_gamma FAIL)."
+  "mu is not the background carrier contraction: switch-off decay of a = 25-45% relaxation of the transport the mode built + 55-75% dealignment of the read vector from the carried contrast; the rho=0 background carrier contracts 4-25x slower than mu_off (pre-registered H_gamma FAIL).",
+  "lr 0.005 vs 0.02 at matched eta t (rho 0.0625, rho 0): background and late mode growth collapse in eta t (gradient flow); the post-escape shrink of weak modes is mostly an edge-of-stability transient of the large-step escape overshoot (x7 at lr 0.02 vs x1.8 at lr 0.005, turn at eta t ~1100 vs ~450).",
+  "The switch-off decay rate mu_off(t) equals, from 30k on and within 25%, the Fisher curvature of the read along the carried-contrast direction (eta c_Y^T H_BB c_Y): the read factor is the damped one. 'Dealignment' is the decay of the learned read component hidden under the static random-init part of B's psi-column.",
+  "lr branches from identical checkpoints (rho 0.0625 at 30k, 60k; lr 0.02/0.01/0.005/0.0025; matched eta t 240): end amplitudes agree within 6-10%: the slow dynamics are gradient flow given the background; the lr-dependence of from-init runs is entirely the background created by the large-step escape overshoot.",
+  "Untied rho=0.25 (lr 0.005) escapes 3.7x later than tied in eta t (rate ratio 3.4 position-averaged, 2.4-8.5 per position), not 13x as n_eff predicts; it escapes as a wave from the late window positions backward.",
+  "lr 0.005 interventions (group A): two-factor structure confirmed causally (alpha-independent I1 delay ~200 eta t; linear growth with a frozen read; switch-off decay = read relaxation 2.8e-3 + carrier relaxation 3.0e-3 per eta t, additive). Pre-registered quantitative forecasts: I5-off marginal pass (-30%), I5-up 2x2 fail (-27%), I1 delay fail (2x), freeze-driven pass, read-only relaxation fail (3x).",
+  "I2 (lr 0.005, rho 0.0625): a read boost x10 or write boost x3 injected while the mode shrinks gives a lasting advance (x5.6 / x2.1 after 400 eta t); the non-planted control does nothing. Seeds set the clock; neither factor is fast at this strength; the read-curvature proxy for mu_r fails for weak modes (~20x too large)."
  ],
  "preregistration_B1_amendment": {
   "written": "2026-10-19 11:00 before inspecting r3_p_b1_r0.125_d4_t / r3_p_b1_r0.0625_d4_t (trained, not yet measured)",
@@ -13134,5 +13140,493 @@
   "design": "branch r3_p_b1_r0.0625_d4_t at 30k (mode decaying, a ~ 6e-5) and 60k (turning, a ~ 3e-5) at lr 0.02 / 0.01 / 0.005 / 0.0025 with the exact batch replay, for matched eta t = 240 (12k / 24k / 48k / 96k steps); a(t) every eta t = 10.",
   "prediction_GF": "if the slow dynamics are gradient flow, d ln a/d(eta t) is the same at all four lr within noise (30k branch: ~ -1e-3 per unit eta t = -2e-5/step at lr 0.02 over 30-42k; 60k branch: ~ +5e-4 per unit eta t), and gamma_d, the read |B psi| and the alignment follow the same curves vs eta t.",
   "prediction_EoS": "if the contraction mu is a large-step effect, the decay at the 30k branch weakens monotonically as lr falls (and becomes growth at lr 0.0025)."
+ },
+ "preregistration_v3": {
+  "copied": "2026-10-19 13:12 from report3/theory/fable_theory_v3.md section (d), items 2-5, before the lr-branch runs and the chi16 runs exist. Caveat: the from-init lr 0.005 rho=0.0625 run (r3_p_b1_r0.0625_d4_t_lr0.005) was already inspected up to eta t 760 (plateau a ~ 7.7e-5 after shrinking from 1.4e-4 at eta t 140 to 7.2e-5 at 400).",
+  "d2_lr_branch": {
+   "forecast": "collapse in eta t for lr 0.02 -> 0.0025",
+   "falsifier": "the shrink weakens monotonically with smaller lr (EoS damping)"
+  },
+  "d3_mu_r_fisher": {
+   "forecast": "mu_r = read-direction Fisher curvature E_c[(v_k.h_c)^2 rho_k^T F_c rho_k] on rho=0 checkpoints: 1.8e-4 -> 4e-5, ~t^-0.5, same for channels sharing a read",
+   "falsifier": ">3x mismatch or channel-specific values"
+  },
+  "d4_rho_ladder_lr0.005": {
+   "forecast": "coefficients measured once at eta t 1200: rho=1/32 stays below 1e-4 through eta t 8000; rho=0.0625 turns at eta t ~ 1000-1200",
+   "falsifier": "lambda proportional to rho"
+  },
+  "d5_lags_4_8": {
+   "forecast": "tied/untied ratios 13 and 9; lambda_8/lambda_4 = (c_8/c_4)^2",
+   "falsifier": "a single power of c"
+  },
+  "c5_threshold": "rho_c = sqrt(mu_r mu_w)/(n_eff c 0.9025) ~ 0.037 at 60k, ~ t^-0.23; lambda ~ rho^2 - mu_w (overdamped read)"
+ },
+ "mu_origin_lr_result": {
+  "table_eta_t": [
+   100,
+   120,
+   160,
+   240,
+   320,
+   400,
+   560,
+   720,
+   880,
+   1040,
+   1200,
+   1400,
+   1600
+  ],
+  "a_rho0.0625_lr0.02": [
+   -1.06e-07,
+   3.76e-05,
+   0.000102,
+   0.000228,
+   0.000144,
+   8.65e-05,
+   5.47e-05,
+   4.94e-05,
+   3.44e-05,
+   3.28e-05,
+   3.27e-05,
+   3.92e-05,
+   4.45e-05
+  ],
+  "a_rho0.0625_lr0.005": [
+   -1.07e-07,
+   7.94e-05,
+   0.000132,
+   0.00011,
+   7.6e-05,
+   7.24e-05,
+   7.5e-05,
+   7.84e-05,
+   7.97e-05,
+   8.54e-05,
+   0.0001,
+   0.000127,
+   0.00015
+  ],
+  "gamma_d_rho0_lr0.02": [
+   0.101,
+   0.109,
+   0.176,
+   0.17,
+   0.131,
+   0.103,
+   0.08,
+   0.072,
+   0.072,
+   0.07,
+   0.065,
+   0.053,
+   0.049
+  ],
+  "gamma_d_rho0_lr0.005": [
+   0.102,
+   0.134,
+   0.118,
+   0.116,
+   0.101,
+   0.091,
+   0.084,
+   0.074,
+   0.069,
+   0.064,
+   0.06,
+   0.056,
+   0.052
+  ],
+  "verdict": "Intermediate, leaning EoS for the shrink: the skeleton escape collapses exactly in eta t; the rho=0 background (gamma_d, unread variance) collapses in eta t from eta t ~ 400 on; the late growth rate of the rho=0.0625 mode after its turn collapses (6.7e-4 vs 6.2e-4 per unit eta t). But the post-escape SHRINK of the weak mode is mostly a large-step transient: x7 deep and lasting to eta t ~ 1100 at lr 0.02, only x1.8 and ending at eta t ~ 450 at lr 0.005. At lr 0.02 the escape overshoot (eta lambda > 2) transiently inflates the carrier (gamma_d 0.177 vs 0.12) and the mode (peak 2.3e-4 vs 1.3e-4); the shrink is largely the relaxation of that excess. The 'threshold at rho ~ 0.09' of the lr 0.02 ladder is therefore not a gradient-flow property; the gradient-flow content is the slower damped-2x2 growth that both lrs share after the turn."
+ },
+ "v3_d3_result": {
+  "eta_kappa_read_rho0": {
+   "12k": 9.9e-06,
+   "20k": 1.6e-05,
+   "30k": 9.2e-06,
+   "44k": 1.7e-05,
+   "60k": 1.7e-05,
+   "80k": 2e-05,
+   "120k": 2.2e-05
+  },
+  "eta_kappa_read_rho0.125": {
+   "12k": 9.2e-06,
+   "20k": 1.7e-05,
+   "30k": 9.6e-06,
+   "44k": 1.7e-05,
+   "60k": 1.6e-05,
+   "80k": 2.2e-05,
+   "120k": 6.5e-05
+  },
+  "mu_off": {
+   "12k": 0.000249,
+   "20k": 0.000181,
+   "30k": 0.000137,
+   "44k": 0.000131,
+   "60k": 0.000105,
+   "80k": 0.000102
+  },
+  "verdict": "FAIL (v3's own falsifier: >3x mismatch): the read-direction curvature (b = trained read vector of the rho 0.125 run (x) psi_hat, b^T H_L b on the training windows) gives eta*kappa = 1-2e-5/step, rising slowly, the same on rho=0 and rho=0.125 backgrounds; mu_off is 5-25x larger and falling. eta*kappa does match the slow decay of the read NORM (-4e-6 ... -1.2e-5); the dominant 55-75% 'dealignment' part of mu is a relative rotation of the read vector and the carried contrast, not read Fisher curvature."
+ },
+ "dealignment_result": {
+  "which_side_rotates (lr 0.02 switch-off / twin runs, sum of dcos(read r = B_c psi_hat, carried contrast c_Y) over the 12k window)": {
+   "off_20k": {
+    "cos": [
+     0.273,
+     0.087
+    ],
+    "from_read": -0.088,
+    "from_contrast": -0.077,
+    "rotation_deg_read_contrast": [
+     11.8,
+     47.5
+    ]
+   },
+   "off_44k": {
+    "cos": [
+     0.443,
+     0.212
+    ],
+    "from_read": -0.178,
+    "from_contrast": -0.05,
+    "rotation_deg_read_contrast": [
+     12.9,
+     18.6
+    ]
+   },
+   "off_80k": {
+    "cos": [
+     0.703,
+     0.465
+    ],
+    "from_read": -0.228,
+    "from_contrast": -0.008,
+    "rotation_deg_read_contrast": [
+     17.5,
+     6.1
+    ]
+   },
+   "twin_30k": {
+    "cos": [
+     0.344,
+     0.429
+    ],
+    "from_read": 0.085,
+    "from_contrast": -0.011
+   },
+   "twin_60k": {
+    "cos": [
+     0.548,
+     0.645
+    ],
+    "from_read": 0.077,
+    "from_contrast": 0.019
+   }
+  },
+  "reading": "the read side rotates: under drive the read vector turns toward the carried contrast, without drive it turns away (contrast nearly fixed from 44k on). The read vector r = B_c psi_hat is mostly the static random-init bulk (|r| ~ 0.1) plus the learned component along c_Y; 'dealignment' is the decay of that learned component, hidden in |r| by the bulk. The read factor must be measured as r.c_Y, not |r|.",
+  "read_curvature_along_cY (eta * b^T H_L b, b = c_Y (x) psi_hat, rho 0.125 run)": {
+   "12k": 0.00127,
+   "20k": 0.00094,
+   "30k": 0.000102,
+   "44k": 0.000123,
+   "60k": 0.000142,
+   "80k": 9.2e-05
+  },
+  "vs_mu_off": "30k-80k: eta kappa = 0.9-1.4e-4 vs mu_off 1.0-1.4e-4 (within 25%): the switch-off decay is the read's own Fisher curvature along the carried contrast direction. 12-20k: 4-5x too high (c_Y then overlaps the mean Y-state; the learned read avoids that part). v3 (d)3 re-specified with read = carried contrast: PASS at >= 30k; original specification (full read vector): FAIL."
+ },
+ "preregistration_lr0.005_ladder": {
+  "written": "2026-10-19 13:53 before running",
+  "runs": "tied chi 64 eps 0.1 lr 0.005: rho 0.25 / 0.125 / 1/32 to eta t 2000 (400k steps); rho 0.0625 and rho 0 extended from eta t 1600 to 4000 (resume, same batch sequence); untied rho 0.25 to eta t 3000 (600k).",
+  "forecasts": {
+   "v3_d4 (copied above)": "rho 1/32 stays below 1e-4 through eta t 8000 (testable to eta t 2000); rho 0.0625 turns at eta t ~1000-1200 (NOTE: the lr 0.005 rho 0.0625 run, seen before copying, has its minimum at eta t ~400-560: v3 d4 turn-time forecast already looks early-FAIL)",
+   "damped_2x2_GF": "after the post-escape transient the growth rate per unit eta t follows the damped-2x2 eigenrate: lambda(rho) = -(mu_r + mu_w) + 2 sqrt(((mu_r-mu_w)/2)^2 + g(rho)^2) with g proportional to the residual drive (s - F a); with mu_r from the read curvature along the carried contrast. Overdamped regime -> lambda ~ rho^2 at fixed time.",
+   "untied_rho0.25": "drive per position 1/13 of tied: overdamped rate ~ (1/13)^2 of tied minus mu_w -> no escape within eta t 3000 unless mu_r(untied) is much smaller (per-position read with 1/13 of the data has 1/13 of the Fisher curvature, so in the overdamped law lambda_u ~ g_u^2/mu_r,u = (g/13)^2/(mu_r/13) = lambda_tied/13: escape ~13x later in eta t). Prediction: untied t50 ~ 13x the tied t50 in eta t (tied lr 0.005 rho 0.25 t50 measured in this ladder)."
+  }
+ },
+ "preregistration_lr0.005_interventions": {
+  "written": "2026-10-19 16:18 before running; all coefficients measured on the branch checkpoints",
+  "group_A": {
+   "base": "r3_p_b1_r0.125_d4_t_lr0.005 at step 200000 (eta t 1000): a = 2.56e-3, local growth 3.75e-3 per unit eta t, read curvature mu_r = 8.12e-3 per unit eta t (eta b^T H_L b, b = c_Y (x) psi_hat, measured on this checkpoint BEFORE branching). Damped 2x2 (mu_w = 0): g = 4.329e-03, lambda+ = 1.875e-03, lambda- = -9.995e-03 per factor per eta t.",
+   "twin": "continues at ~3.75e-3 per eta t",
+   "I5_off": "d ln a/d eta t = -mu_r = -8.1e-3 (+-30%) over the first 100 eta t (first PRE-REGISTERED use of the read-curvature = mu identity)",
+   "I5_up (rho -> 0.25)": "damped-2x2 with g scaled by the residual-drive ratio 2.022: a-rate 1.12e-02 per eta t (alternatives: overdamped rho^2-only 1.53e-02; linear-in-s 1.59e-02)",
+   "I1_read_x0.1 / x0.01 (learned read along c_Y scaled)": "a drops by alpha at once, recovers on the fast eigen-time 1/|2 lambda-| ~ 50 eta t, with a lasting delay 2 ln(1/c+)/(2 lambda+) = 82 / 91 eta t (c+ = 0.858 / 0.844); alternatives: single-factor ln(1/alpha)/lambda = 614 / 1228; undamped balanced 2-factor 2 ln(2/(1+alpha))/lambda = 319 / 364",
+   "freeze_off_Bonly (rho 0, only B trains)": "a decays at -mu_r = -8.1e-3 per eta t (the read relaxes; carrier frozen)",
+   "freeze_off_noB (rho 0, B frozen)": "read fixed: the decay comes only from the carrier/write side: |rate| < 0.4 mu_r (transport relaxation share at lr 0.02 was 25-45%)",
+   "freeze_twin_Bonly (rho 0.125, only B)": "C frozen: the read relaxes to its slaved value g C/mu_r: a rises by a factor 1.23 and saturates with time constant ~1/mu_r ~ 123 eta t",
+   "freeze_twin_noB (rho 0.125, B frozen)": "read fixed: the carrier grows linearly, a(t) = a0 (1 + (g/(C/R)) t) = a0 (1 + 1.87e-03 t): +75% at eta t 400 (linear, not exponential)"
+  },
+  "group_B_I2": {
+   "base": "r3_p_b1_r0.0625_d4_t_lr0.005 at eta t 300 (step 60000; a 8.7e-5, rate -1.6e-3/eta t, mu_r 0.027) and eta t 1200 (step 240000; a 1.0e-4, rate +9.8e-4/eta t, mu_r 0.030). At eta t 1200: g = 3.87e-03, lambda+ = 4.90e-04, lambda- = -3.06e-02.",
+   "read_boost_x10 (learned read along c_Y x10)": "eta t 1200: a jumps x10, decays back within ~1/|2 lambda-| ~ 16 eta t to a lasting factor c+^2 = 1.30 -> advance 271 eta t. eta t 300: same fast decay; no lasting rescue while the mode shrinks (contraction clock) unless the seed sits in the slow factor.",
+   "write_boost_x3 (phi-component of the source embeddings x3)": "eta t 1200: a x3 at once, then grows to the lasting factor c+^2 = 8.8 within ~16 eta t (the read re-slaves): advance 2223 eta t. eta t 300: lasting x(>=3) advance if mu_w ~ 0 (the slow factor carries the clock)",
+   "control_write_boost_x3 along phi' (S=13, not planted)": "no change of a (beyond the immediate background reaction)",
+   "seed_clock_alternative": "if the seed sets the clock in either factor, the read boost x10 also gives a lasting advance ln(10)/lambda = 2352 eta t"
+  }
+ },
+ "parameter_free_g_attempt": {
+  "method": "two-factor GF in parameter coordinates: read direction b = c_Y (x) psi_hat (unit, in B); carrier partner h = non-B part of H_a b (amplitude Hessian); remove background-stiff directions (top-40 Lanczos of H_L on the non-B parameters with eta*eigenvalue > cut); k = |P h|, u = P h/k; g = W (s - F a) k, kappa_R = b^T H_L b, kappa_C = u^T H_L u (per unit eta t); a-rate = -(kR + kC) + 2 sqrt(((kR - kC)/2)^2 + g^2).",
+  "rho0.125_lr0.005_eta_t1000": {
+   "measured_rate": 0.00375,
+   "rate_inferred_g": 0.00433,
+   "cut=10 mu_r": {
+    "g": 0.00514,
+    "kC": 0.00084,
+    "rate": 0.00365
+   },
+   "cut=mu_r": {
+    "g": 0.00502,
+    "kC": -0.00144,
+    "rate": 0.00719
+   },
+   "no projection": {
+    "g": 0.00648,
+    "kC": 80.3,
+    "rate": -0.016
+   }
+  },
+  "rho0.0625_lr0.005_eta_t1200": {
+   "measured_rate": 0.00098,
+   "rate_inferred_g": 0.00387,
+   "cut=10 mu_r": {
+    "g": 0.00224,
+    "kC": 0.0116,
+    "rate": -0.023
+   },
+   "cut=mu_r": {
+    "g": 0.00216,
+    "kC": 0.0015,
+    "rate": -0.0027
+   }
+  },
+  "verdict": "promising but NOT robust: for rho 0.125 the projected mobility (cut at 10 mu_r) predicts the growth rate within 3% (g +19%, carrier nearly free kC ~ 8e-4 ~ mu_w); the result depends on the stiffness cut (background negative-curvature directions leak in at a lower cut) and fails for the weak rho 0.0625 mode (wrong sign). Not counted as a pass."
+ },
+ "lr_branch_result": {
+  "end_amplitude_after_eta_t_240": {
+   "branch30k": {
+    "0.02": 3.54e-05,
+    "0.01": 3.72e-05,
+    "0.005": 3.49e-05,
+    "0.0025": 3.61e-05
+   },
+   "branch60k": {
+    "0.02": 3.9e-05,
+    "0.01": 3.85e-05,
+    "0.005": 3.69e-05,
+    "0.0025": 3.51e-05
+   }
+  },
+  "dln_a_per_eta_t_0_240": {
+   "branch30k": {
+    "0.02": -0.00075,
+    "0.01": -0.00137,
+    "0.005": -0.00162,
+    "0.0025": -0.00137
+   },
+   "branch60k": {
+    "0.02": 0.00071,
+    "0.01": 0.0005,
+    "0.005": 0.00089,
+    "0.0025": 0.00061
+   }
+  },
+  "verdict": "v3 (d)2 PASS: from identical checkpoints the slow dynamics collapse in eta t across lr 0.02 -> 0.0025 (end amplitudes within +-6% at 30k, -10% trend at 60k); the shrink at the 30k branch does not weaken at small lr (the EoS falsifier is not observed). Combined with the from-init lr test: the background reached through the large-step skeleton escape differs (EoS overshoot), but given a background state the mode dynamics are gradient flow."
+ },
+ "untied_lr0.005_result": {
+  "tied_rho0.25_lr0.005": {
+   "t50_eta_t": 616,
+   "t10": 525,
+   "t90": 1497,
+   "growth_rate_per_eta_t": 0.012
+  },
+  "untied_rho0.25_lr0.005": {
+   "t50_eta_t": 2309,
+   "t10": 1279,
+   "growth_rate_per_eta_t (position-averaged a, eta t 480-1440)": 0.0035,
+   "a_final(eta t 3000)": 0.154
+  },
+  "per_X_position_rates_eta_t_400_1120": {
+   "i=0": 0.0014,
+   "i=3": 0.0019,
+   "i=6": 0.005,
+   "i=9": 0.0042,
+   "i=12": 0.0034
+  },
+  "wave": "positions escape as a wave from the END of the window: i=12 reaches 0.17 at eta t 2080, i=6-9 shortly after, i=0 and 3 lag far behind (0.005 and 0.04 at eta t 2800)",
+  "verdict": "pre-registered tied/untied ratio = n_eff = 13 (in either the overdamped or the critically damped 2x2, g and mu_r both scale ~1/13 per position): FAIL. Measured rate ratio 2.4-8.5 by position (3.4 position-averaged), t50 ratio 3.7. The untied escape is not 13x slower; it is a position-ordered wave. (TinyStories: ~7 at matched loss.)",
+  "hessian_checkpoints": {
+   "eta_t": [
+    640,
+    880,
+    1120
+   ],
+   "a": [
+    0.00284,
+    0.00672,
+    0.015
+   ],
+   "n_eff_top_Y": [
+    1.59,
+    1.1,
+    8.29
+   ],
+   "n_eff_top_full": [
+    1.59,
+    1.11,
+    7.61
+   ],
+   "caveats": "n_eff along a single H_a eigenvector is not the shared-parameter count for untied weights (one vector spans several positions' private parameters); the untied read-curvature estimate is invalid because measure_ckpt broadcasts one contrast direction to all positions, while every untied position has its own state basis."
+  }
+ },
+ "lr0.005_interventions_groupA_scores": {
+  "twin": {
+   "rate_0_100": 0.004,
+   "rate_100_400": 0.0048,
+   "forecast": 0.00375,
+   "verdict": "as expected (slight acceleration)"
+  },
+  "I5_off": {
+   "rate_0_100": -0.00566,
+   "rate_100_400": -0.00313,
+   "forecast": "-8.1e-3 +-30% from the read curvature",
+   "verdict": "marginal PASS (-30%, at the edge of the band); decay decelerates (multi-component)"
+  },
+  "I5_up": {
+   "rate_0_100": 0.0154,
+   "forecast_2x2": 0.0112,
+   "alt_rho2_overdamped": 0.0153,
+   "alt_linear": 0.0159,
+   "verdict": "damped-2x2 forecast FAILS (-27%); the rho^2-only and linear alternatives fit (not separable here)"
+  },
+  "I1_read_shrink": {
+   "a/a_twin at eta t 2,10,50,100,200,400": {
+    "x0.1": [
+     0.117,
+     0.165,
+     0.311,
+     0.39,
+     0.429,
+     0.401
+    ],
+    "x0.01": [
+     0.03,
+     0.086,
+     0.254,
+     0.342,
+     0.387,
+     0.36
+    ]
+   },
+   "lasting_delay_eta_t": {
+    "x0.1": "176-200",
+    "x0.01": "200-215"
+   },
+   "forecast": "82 / 91 (lasting 0.74)",
+   "alternatives": "single factor 614/1228; undamped balanced 319/364",
+   "verdict": "QUALITATIVE PASS (delay saturates in alpha: two-factor, slaved read; single factor excluded), QUANTITATIVE FAIL (delay 2x the forecast, lasting factor 0.36-0.40 vs 0.74). Post hoc, with the read/carrier rates measured by the freeze controls (mu_r ~2.8e-3, mu_w ~3.0e-3), the 2x2 gives a lasting factor 0.25-0.29."
+  },
+  "freeze_off_Bonly": {
+   "rate_0_100": -0.00279,
+   "forecast": -0.0081,
+   "verdict": "FAIL (read relaxes 3x slower than the read curvature says)"
+  },
+  "freeze_off_noB": {
+   "rate_0_100": -0.00299,
+   "forecast": "|rate| < 3.2e-3",
+   "verdict": "borderline PASS; the carrier relaxes as fast as the read: mu_w is NOT ~0"
+  },
+  "additivity (post hoc)": "freeze_off_Bonly + freeze_off_noB = -5.8e-3 = full switch-off -5.7e-3: mu_off = mu_r + mu_w with mu_r ~ mu_w ~ 3e-3 per eta t",
+  "freeze_twin_Bonly": {
+   "a ratio to start at eta t 100": 1.16,
+   "forecast": "1.13 at eta t 100, saturating at 1.23",
+   "verdict": "PASS at eta t 100; keeps rising slowly later (x1.5 at eta t 400)"
+  },
+  "freeze_twin_noB": {
+   "a ratio to start at eta t 100 / 400": [
+    1.18,
+    1.83
+   ],
+   "forecast_linear": [
+    1.19,
+    1.75
+   ],
+   "verdict": "PASS (linear growth with the read frozen, rate g/(C/R))"
+  },
+  "summary": "The two-factor structure is confirmed causally (alpha-independent re-escape delay; linear growth with a frozen read; additive read + carrier relaxation). The read-curvature identity mu_off = eta c_Y^T H c_Y over-estimates the read's own relaxation 3x at lr 0.005: the switch-off decay splits ~evenly into read (2.8e-3) and carrier (3.0e-3) relaxation, so the earlier lr-0.02 match (read curvature ~ mu_off) was partly coincidental. The coupling g inferred with mu_w = 0 is therefore biased; the quantitative 2x2 forecasts that depend on mu_r/mu_w individually (I1 delay, I5-up rate) fail by 27% - 2x."
+ },
+ "lr0.005_interventions_groupB_I2_scores": {
+  "a/a_twin at eta t 0,5,20,50,100,200,400": {
+   "inj_eta_t300 (shrinking)": {
+    "read_x10": [
+     9.94,
+     9.93,
+     10.32,
+     9.91,
+     8.34,
+     6.72,
+     5.63
+    ],
+    "write_x3": [
+     3.0,
+     2.9,
+     2.56,
+     2.04,
+     1.7,
+     1.77,
+     2.11
+    ],
+    "control_write_x3_phi'": [
+     1.0,
+     1.0,
+     1.0,
+     0.99,
+     0.99,
+     1.0,
+     1.0
+    ]
+   },
+   "inj_eta_t1200 (growing)": {
+    "read_x10": [
+     9.97,
+     10.27,
+     11.31,
+     11.78,
+     11.49,
+     9.72,
+     7.84
+    ],
+    "write_x3": [
+     3.0,
+     2.95,
+     2.7,
+     2.55,
+     2.42,
+     2.27,
+     2.58
+    ],
+    "control_write_x3_phi'": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  "verdicts": {
+   "contraction-clock (no lasting rescue while mu > drive)": "FAIL: a seed injected during the shrink gives a large lasting advance (x5.6 read boost, x2.1 write boost after 400 eta t).",
+   "fast slaved read (boost relaxes in ~16-40 eta t to x1.3)": "FAIL: the read boost relaxes slowly (~1.2-1.4e-3 per eta t relative to the twin) at rho 0.0625; the read curvature (0.027-0.030 per eta t) overestimates the read relaxation ~20x here.",
+   "write boost lasting x8.8 at eta t 1200": "FAIL: lasting x2.3-2.6.",
+   "specificity (non-planted write pattern)": "PASS: no effect."
+  },
+  "summary": "Seeds in either factor set the clock (lasting, slowly relaxing advances), both factors relax slowly at this strength (~1e-3 per eta t), and the read-curvature proxy for mu_r fails badly for weak modes. The damped-2x2 picture survives qualitatively (two factors, specific to the planted pattern), but its coefficients must come from direct relaxation measurements (freeze controls), not from the curvature proxy."
+ },
+ "preregistration_tsmix": {
+  "written": "2026-10-19 21:12 before running",
+  "design": "TinyStories train with planted episodes <unk> X 'X' 'Q' ';' Y (d=4) inserted after random spaces; X uniform over a-p, Y over A-P with P(y|x) = (1 + rho phi psi)/16 (phi S=7, psi S=11); p = fraction of bytes in episodes; rho=0 twins with identical episodes/marginals. Tied mpslm chi 64, lr 0.02, eps 0.1, batch 512, 400k steps (main-run recipe). Runs: (p 0.03, rho 0.5), (p 0.03, rho 0.875), (p 0.01, rho 0.875), twins (p 0.03, rho 0), (p 0.01, rho 0).",
+  "sizing_forecasts": "informative-target fraction W_mix ~ p x 0.135 (4.1e-3 at p 0.03); coupling relative to the pure planted rho 0.25 run: g ratio = (W_mix s)/(0.135 x 0.226) = 0.117 (p .03, rho .875), 0.067 (p .03, rho .5), 0.039 (p .01, rho .875). If critically damped (rate ~ g): rates 2.5e-5 / 1.4e-5 / 0.8e-5 per step -> t50 ~ 3e5 / 6e5 / 1e6 steps (only the first lands inside 400k). If overdamped with a damping comparable to the planted runs (rate ~ g^2): none escapes within 400k. If the TinyStories background provides a ready carrier (cross-word structure) the escape is earlier than both.",
+  "background_check": "TinyStories val bpb (clean val text) within 0.02 bits/byte of the main run r3_a2_chi64_eps0.1_lr0.02 at matched steps."
  }
 }

@@ -70,7 +70,10 @@ def ctx(run):
 
 
 def load_lp(run):
-    if run == REF:
+    if run == "smooth3":
+        z = np.load(os.path.join(CACHE, f"lp_smooth3_{REF}.npz"))
+        return z["steps"], z["lp"].astype(np.float32)
+    if run == REF or os.path.exists(os.path.join(NLC, run, "f.npy")):
         f = np.load(os.path.join(NLC, run, "f.npy"), mmap_mode="r")
         st = np.array(json.load(open(os.path.join(NLC, run, "progress.json")))["steps"])
         m = st >= 8000
@@ -507,6 +510,374 @@ def htucker_content(run=REF, level="group", leg="out", n_rand=5):
     return out
 
 
+def htucker_subspace(run=REF, level="group", leg="out", ks=(1, 2, 4, 8, 16, 32), n_rand=5):
+    """(ii) at the subspace level: the change of A over each localised unit's window, projected (on the out-state leg) onto the
+    span of the k tracked directions most active in that window (at the window start and end), applied alone; cosine with the
+    unit's actual change in centred log-probs, vs the same with k random tracked directions and vs the full A change."""
+    os.environ.setdefault("JAX_PLATFORMS", "cpu")
+    import jax.numpy as jnp
+    import models as M
+    U = np.load(os.path.join(CACHE, f"units_{run}_{level}.npz"))
+    S_ = np.load(os.path.join(NLC, "sets.npz"))
+    G = groups_of(S_) if level == "group" else [np.array([i]) for i in range(len(S_["X"]))]
+    loc = np.where(U["loc"])[0]
+    z = np.load(os.path.join(CACHE, f"tucker_tr_{run}_{leg}.npz"))
+    st, Sg, OV, Ua = z["steps"].astype(float), z["S"], z["OV"], z["U_all"].astype(np.float64)
+    x = np.log10(st)
+    xm = 0.5 * (x[1:] + x[:-1])
+    st_lp, lp = load_lp(run)
+    act = np.abs(np.diff(np.log(np.maximum(Sg, 1e-9)), axis=0)) + (1 - OV ** 2)
+    late = xm >= np.log10(LATE0)
+    rate = act[late].sum(0) / (xm[late][-1] - xm[late][0])
+    rng = np.random.default_rng(0)
+
+    def params(s_):
+        zz = np.load(os.path.join(RESULTS, run, f"ckpt_{int(s_)}.npz"))
+        return {k: np.asarray(zz[str(j)], np.float64) for j, k in enumerate(("A", "B", "emb", "h0"))}
+
+    unf = (lambda A: A.transpose(2, 0, 1).reshape(64, -1)) if leg == "out" else (lambda A: A.reshape(64, -1))
+    fold = (lambda Mo: Mo.reshape(64, 64, 32).transpose(1, 2, 0)) if leg == "out" else (lambda Mo: Mo.reshape(64, 32, 64))
+
+    def cosc(a, b):
+        a = a - a.mean(-1, keepdims=True)
+        b = b - b.mean(-1, keepdims=True)
+        return float(np.sum(a * b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-30))
+
+    rows = []
+    for u in loc[:60]:
+        c, w = U["mu"][u], U["W"][u]
+        i0 = int(np.argmin(np.abs(x - (c - w / 2))))
+        i1 = max(int(np.argmin(np.abs(x - (c + w / 2)))), i0 + 1)
+        m = np.zeros(len(xm), bool)
+        m[i0:i1] = True
+        exc = act[m].sum(0) / np.maximum(rate * max(x[i1] - x[i0], 1e-3), 1e-12)
+        order = np.argsort(-exc)
+        p0, p1 = params(st[i0]), params(st[i1])
+        dA = unf(p1["A"]) - unf(p0["A"])
+        ctxs = G[u]
+        X = jnp.asarray(S_["X"][ctxs])
+        j0, j1 = int(np.argmin(np.abs(st_lp - st[i0]))), int(np.argmin(np.abs(st_lp - st[i1])))
+        actual = lp[j1][ctxs].astype(np.float64) - lp[j0][ctxs].astype(np.float64)
+        q = {k: jnp.asarray(v, jnp.float32) for k, v in p0.items()}
+        base = lsm(np.asarray(M.mpslm_apply(q, X, all_positions=False), np.float64))
+
+        def eff(Q):  # project dA onto span(Q) (columns, in the leg space) and apply
+            Pm = Q @ np.linalg.pinv(Q)
+            dAp = Pm @ dA
+            q2 = dict(q, A=q["A"] + jnp.asarray(fold(dAp), jnp.float32))
+            return lsm(np.asarray(M.mpslm_apply(q2, X, all_positions=False), np.float64)) - base
+        r = dict(unit=int(u), full=cosc(eff(np.eye(64)), actual))
+        for k in ks:
+            sel = order[:k]
+            Q = np.concatenate([Ua[i0][:, sel], Ua[i1][:, sel]], 1)
+            r[f"top{k}"] = cosc(eff(Q), actual)
+            rr = []
+            for _ in range(n_rand):
+                sr = rng.choice(64, k, replace=False)
+                rr.append(cosc(eff(np.concatenate([Ua[i0][:, sr], Ua[i1][:, sr]], 1)), actual))
+            r[f"rand{k}"] = float(np.median(rr))
+        rows.append(r)
+    out = dict(run=run, level=level, leg=leg, n=len(rows), median={k: float(np.median([r_[k] for r_ in rows])) for k in rows[0] if k != "unit"},
+               frac_top_beats_rand={k: float(np.mean([r_[f"top{k}"] > r_[f"rand{k}"] for r_ in rows])) for k in ks}, rows=rows)
+    json.dump(out, open(os.path.join(CACHE, f"htucker_subspace_{run}_{level}_{leg}.json"), "w"))
+    log({k: v for k, v in out.items() if k != "rows"})
+    return out
+
+
+# ============================================================================ HM margin test: quantised escape (T1) vs smooth crossing (T2)
+PREREG = (
+    "PRE-REGISTERED (written before looking at margins, 2026-10-19): for each localised unit from HM test 1 (contexts; groups use the "
+    "mean over their contexts), margin m(x) = log p(y) - log sum_{v != y} p(v) (= z_y - logsumexp(z_others)) and m_top = z_y - max_{v != y} "
+    "z_v on the late window, x = log10 t. (1) Extra component: fit m with a quadratic in x, and with quadratic + sigmoid((x - mu)/w) and "
+    "quadratic + exp((x - x0)/tau) (grids). The gain = 1 - SSE/SSE_quadratic is compared with the 95% quantiles of the same gain on two "
+    "nulls (quadratic fit + time-permuted residuals; quadratic fit + phase-randomised residuals); 'needs a component' if gain > max of both. "
+    "(2) Crossing prediction: bits = softplus(-m)/ln2 exactly, so with m smooth, the bits step is the softplus nonlinearity. Predicted "
+    "bits curve b_pred(x) = softplus(-m_quad(x))/ln2 from the quadratic margin fit; W_pred = 10-90% width of the same sigmoid fit as HM "
+    "test 1 applied to b_pred. For a margin linear in x with slope s (nats/dex) crossing inside the window, a sigmoid in bits has width "
+    "c/|s| with c computed numerically below. 'Width matches' if 0.5 <= W/W_pred <= 2. CLASSES: T1 escape = needs a component in m; "
+    "T2 crossing = no extra component AND m crosses 0 within W of the bits-step centre AND the width matches; T3 = other (smooth m, but "
+    "no crossing at the step, or a width mismatch).")
+
+
+def _quadfit(x, Y):
+    Q = np.stack([np.ones_like(x), x, x ** 2], 1)
+    c, *_ = np.linalg.lstsq(Q, Y.T, rcond=None)
+    F = (Q @ c).T
+    return F, ((Y - F) ** 2).sum(1)
+
+
+def _extra_gain(x, Y, mus, kind):
+    """best SSE of quadratic + one extra component (sigmoid or exponential) over a grid, per curve; returns gain vs quadratic."""
+    Fq, sq = _quadfit(x, Y)
+    best = sq.copy()
+    Q = np.stack([np.ones_like(x), x, x ** 2], 1)
+    if kind == "sig":
+        params = [(m, w) for w in SIG_W[::2] for m in mus[::2]]
+        comp = lambda pr: 1 / (1 + np.exp(-(x - pr[0]) / pr[1]))
+    else:
+        params = [(x0, tau) for tau in np.exp(np.linspace(np.log(0.02), np.log(1.0), 20)) for x0 in mus[::4]]
+        comp = lambda pr: np.exp(np.clip((x - pr[0]) / pr[1], -50, 50))
+    for pr in params:
+        e = comp(pr)
+        if e.std() < 1e-9:
+            continue
+        Bm = np.concatenate([Q, e[:, None] / e.std()], 1)
+        c, *_ = np.linalg.lstsq(Bm, Y.T, rcond=None)
+        sse = ((Y.T - Bm @ c) ** 2).sum(0)
+        best = np.minimum(best, sse)
+    return 1 - best / np.maximum(sq, 1e-30), Fq
+
+
+def _nulls(x, Y, Fq, rng):
+    resid = Y - Fq
+    Yp = Fq + np.array([r_[rng.permutation(len(r_))] for r_ in resid])
+    F_ = np.fft.rfft(resid, axis=1)
+    ph = np.exp(2j * np.pi * rng.uniform(size=F_.shape))
+    ph[:, 0] = 1
+    Yf = Fq + np.fft.irfft(np.abs(F_) * ph, n=resid.shape[1], axis=1)
+    return Yp, Yf
+
+
+def softplus_c():
+    """c such that the 10-90% sigmoid width of bits(x) = softplus(-s x)/ln2 is c/|s|, fitted the same way as HM test 1 on a
+    window of +-1 dex around the crossing (and +-0.5, +-2 for sensitivity)."""
+    out = {}
+    for half in (0.5, 1.0, 2.0):
+        x = np.linspace(-half, half, 120)
+        cs = []
+        for s_ in (2, 5, 10, 20, 40):
+            y = np.log1p(np.exp(-s_ * x)) / LN2
+            mu, w, D, sse, _, _ = sigfit(x, y[None], np.linspace(-half, half, 120))
+            cs.append(4.394 * w[0] * s_)
+        out[f"half{half}"] = dict(c_by_slope=dict(zip((2, 5, 10, 20, 40), np.round(cs, 3).tolist())))
+    return out
+
+
+def margin_test(run=REF, source="real", level="context"):
+    S_ = np.load(os.path.join(NLC, "sets.npz"))
+    Yb = S_["Y"]
+    if source == "real":
+        st, lp = load_lp(run)
+        m_ = st >= LATE0
+        st, lp = st[m_], lp[m_].astype(np.float64)
+        U = np.load(os.path.join(CACHE, f"units_{run}_{level}.npz"))
+    else:
+        z = np.load(os.path.join(CACHE, f"lp_smooth3_{run}.npz"))
+        st, lp = z["steps"], z["lp"].astype(np.float64)
+        U = None
+    x = np.log10(st)
+    N = lp.shape[1]
+    ly = lp[:, np.arange(N), Yb]  # [T, N]
+    oth = lp.copy()
+    oth[:, np.arange(N), Yb] = -np.inf
+    lse = np.log(np.exp(oth - oth.max(-1, keepdims=True)).sum(-1)) + oth.max(-1)
+    M = (ly - lse).T  # [N, T] margin vs all others
+    Mtop = (ly - oth.max(-1)).T
+    bits = (-ly / LN2).T
+    G = groups_of(S_)
+    if level == "group":
+        M = np.array([M[g].mean(0) for g in G])
+        Mtop = np.array([Mtop[g].mean(0) for g in G])
+        bits = np.array([bits[g].mean(0) for g in G])
+    mus = np.linspace(x[0] - 0.3, x[-1] + 0.3, 120)
+    # which units: HM test 1's localised units (real) or re-detected localised units on this trajectory (smooth)
+    mu_b, w_b, D_b, sse_b, sse_qb, Qb = sigfit(x, bits, mus)
+    rng = np.random.default_rng(0)
+    if U is not None and len(U["loc"]) == len(bits):
+        loc = U["loc"]
+    else:
+        resid = bits - Qb
+        F_ = np.fft.rfft(resid, axis=1)
+        ph = np.exp(2j * np.pi * rng.uniform(size=F_.shape))
+        ph[:, 0] = 1
+        Yn = Qb + np.array([r_[rng.permutation(len(r_))] for r_ in resid])
+        Yp = Qb + np.fft.irfft(np.abs(F_) * ph, n=resid.shape[1], axis=1)
+        g0 = 1 - sse_b / sse_q_safe(sse_qb)
+        thr = max(np.quantile(1 - sigfit(x, Yn, mus)[3] / sse_q_safe(sigfit(x, Yn, mus)[4]), 0.95),
+                  np.quantile(1 - sigfit(x, Yp, mus)[3] / sse_q_safe(sigfit(x, Yp, mus)[4]), 0.95))
+        noise = np.std(np.diff(resid, axis=1), 1) / np.sqrt(2)
+        loc = (g0 > thr) & (np.abs(D_b) > 3 * noise) & (mu_b > x[0]) & (mu_b < x[-1])
+    idx = np.where(loc)[0]
+    Mi, Mti, Bi = M[idx], Mtop[idx], bits[idx]
+    out = dict(run=run, source=source, level=level, n_units=int(len(idx)), T=len(x), x_range=[float(x[0]), float(x[-1])])
+    res = {}
+    for nm, Y in (("margin_all", Mi), ("margin_top", Mti)):
+        g_sig, Fq = _extra_gain(x, Y, mus, "sig")
+        g_exp, _ = _extra_gain(x, Y, mus, "exp")
+        Yp, Yf = _nulls(x, Y, Fq, rng)
+        thr_sig = max(np.quantile(_extra_gain(x, Yp, mus, "sig")[0], 0.95), np.quantile(_extra_gain(x, Yf, mus, "sig")[0], 0.95))
+        thr_exp = max(np.quantile(_extra_gain(x, Yp, mus, "exp")[0], 0.95), np.quantile(_extra_gain(x, Yf, mus, "exp")[0], 0.95))
+        res[nm] = dict(g_sig=g_sig, g_exp=g_exp, thr_sig=float(thr_sig), thr_exp=float(thr_exp), Fq=Fq,
+                       needs=(g_sig > thr_sig) | (g_exp > thr_exp))
+    # crossing prediction from the smooth (quadratic) margin
+    Fq = res["margin_all"]["Fq"]
+    bpred = np.log1p(np.exp(-np.clip(Fq, -50, 50))) / LN2
+    mu_p, w_p, D_p, _, _, _ = sigfit(x, bpred, mus)
+    W, Wp = 4.394 * w_b[idx], 4.394 * w_p
+    mub = mu_b[idx]
+    # crossing of the (smooth) margin near the bits step
+    cross_dist = np.full(len(idx), np.inf)
+    slope = np.full(len(idx), np.nan)
+    for i in range(len(idx)):
+        sgn = np.sign(Fq[i])
+        cz = np.where(np.diff(sgn) != 0)[0]
+        if len(cz):
+            xc = x[cz] + (x[cz + 1] - x[cz]) * (-Fq[i, cz]) / (Fq[i, cz + 1] - Fq[i, cz])
+            j = int(np.argmin(np.abs(xc - mub[i])))
+            cross_dist[i] = abs(xc[j] - mub[i])
+            k = int(np.argmin(np.abs(x - xc[j])))
+            slope[i] = np.gradient(Fq[i], x)[k]
+    ratio = W / np.maximum(Wp, 1e-9)
+    crosses = cross_dist <= np.maximum(W, 0.05)
+    match = (ratio >= 0.5) & (ratio <= 2)
+    needs = res["margin_all"]["needs"]
+    T1 = needs
+    T2 = ~needs & crosses & match
+    T3 = ~T1 & ~T2
+    c_sp = softplus_c()
+    out.update(prereg=PREREG, softplus_c=c_sp,
+               frac_T1_escape=float(T1.mean()), frac_T2_crossing=float(T2.mean()), frac_T3_other=float(T3.mean()),
+               frac_needs_sig=float((res["margin_all"]["g_sig"] > res["margin_all"]["thr_sig"]).mean()),
+               frac_needs_exp=float((res["margin_all"]["g_exp"] > res["margin_all"]["thr_exp"]).mean()),
+               frac_needs_top=float(res["margin_top"]["needs"].mean()),
+               frac_crosses_at_step=float(crosses.mean()), frac_width_match=float(match.mean()),
+               width_ratio_quantiles=np.nanquantile(ratio, [0.1, 0.25, 0.5, 0.75, 0.9]).round(3).tolist(),
+               width_ratio_quantiles_crossing=np.nanquantile(ratio[crosses], [0.1, 0.25, 0.5, 0.75, 0.9]).round(3).tolist() if crosses.any() else None,
+               W_times_slope_quantiles_crossing=np.nanquantile((W * np.abs(slope))[crosses], [0.1, 0.25, 0.5, 0.75, 0.9]).round(3).tolist() if crosses.any() else None,
+               gain_sig_quantiles=np.quantile(res["margin_all"]["g_sig"], [0.25, 0.5, 0.75]).round(3).tolist(),
+               thr_sig=res["margin_all"]["thr_sig"], thr_exp=res["margin_all"]["thr_exp"],
+               margin_range_quantiles=np.quantile(np.ptp(Mi, 1), [0.25, 0.5, 0.75]).round(3).tolist())
+    vocab = list(S_["vocab"]) if "vocab" in S_.files else None
+    ex = {}
+    for cname, mask in (("T1", T1), ("T2", T2), ("T3", T3)):
+        sel = np.where(mask)[0][:4]
+        ex[cname] = []
+        for i in sel:
+            u = int(idx[i])
+            row = dict(unit=u, bits_step_center_dex=float(mub[i]), width_dex=float(W[i]), width_pred_dex=float(Wp[i]),
+                       slope_nats_per_dex=float(slope[i]), margin_start=float(Mi[i, 0]), margin_end=float(Mi[i, -1]),
+                       gain_sig=float(res["margin_all"]["g_sig"][i]), gain_exp=float(res["margin_all"]["g_exp"][i]))
+            if level == "context":
+                row["context"] = S_["X"][u].tolist()
+                row["next"] = int(Yb[u])
+            ex[cname].append(row)
+    out["examples"] = ex
+    json.dump(out, open(os.path.join(CACHE, f"margin_{run}_{source}_{level}.json"), "w"))
+    log({k: v for k, v in out.items() if k not in ("examples", "prereg", "softplus_c")})
+    return out
+
+
+def sse_q_safe(v):
+    return np.maximum(v, 1e-30)
+
+
+def smooth3_lp(run=REF):
+    """log-probs of the 5,000 contexts along the cubic-in-log-t smoothed PARAMETER trajectory (paramquanta smooth_25000_400000 fit3)."""
+    os.environ.setdefault("JAX_PLATFORMS", "cpu")
+    import jax.numpy as jnp
+    import models as M
+    import paramquanta as PQ
+    z = np.load(os.path.join(HERE, "data", "_dyn", "paramquanta", run, "smooth_25000_400000.npz"))
+    S_ = np.load(os.path.join(NLC, "sets.npz"))
+    X = jnp.asarray(S_["X"])
+    st = z["steps"]
+    out = np.zeros((len(st), len(S_["X"]), 73), np.float16)
+    for i in range(len(st)):
+        p = {k: jnp.asarray(v, jnp.float32) for k, v in PQ.unflat(z["fit3"][i]).items()}
+        out[i] = lsm(np.asarray(M.mpslm_apply(p, X, all_positions=False), np.float64)).astype(np.float16)
+    np.savez(os.path.join(CACHE, f"lp_smooth3_{run}.npz"), steps=st, lp=out)
+    log("smooth3 lp", out.shape)
+
+
+def _detect_loc(x, bits, mus, rng):
+    mu_b, w_b, D_b, sse_b, sse_qb, Qb = sigfit(x, bits, mus)
+    resid = bits - Qb
+    F_ = np.fft.rfft(resid, axis=1)
+    ph = np.exp(2j * np.pi * rng.uniform(size=F_.shape))
+    ph[:, 0] = 1
+    Yn = Qb + np.array([r_[rng.permutation(len(r_))] for r_ in resid])
+    Yp = Qb + np.fft.irfft(np.abs(F_) * ph, n=resid.shape[1], axis=1)
+    gn = sigfit(x, Yn, mus)
+    gp = sigfit(x, Yp, mus)
+    thr = max(np.quantile(1 - gn[3] / sse_q_safe(gn[4]), 0.95), np.quantile(1 - gp[3] / sse_q_safe(gp[4]), 0.95))
+    noise = np.std(np.diff(resid, axis=1), 1) / np.sqrt(2)
+    loc = (1 - sse_b / sse_q_safe(sse_qb) > thr) & (np.abs(D_b) > 3 * noise) & (mu_b > x[0]) & (mu_b < x[-1])
+    return loc, mu_b, 4.394 * w_b
+
+
+def margin_v3(run=REF, level="context"):
+    """Fable v3 pre-registered forecasts on the margin: (1) acceleration ratio |dm/dt (t_c/2)| / |dm/dt (t_c)| (t_c = the bits-step
+    centre; dm/dt from a local linear fit of m vs t over [t/1.25, 1.25 t], using all checkpoints from 8k); escape ~ e^{-L/2} ~ 1/50,
+    smooth crossing >= 1/2; v3 falsified if > 1/5 in the majority. Also d ln|dm/dt| / dt before onset (constant for an escape).
+    (2) width law: 10-90% width of the margin's own sigmoid (pure sigmoid fit of m on the late window) = log10[(1+2.2/L)/(1-2.2/L)]
+    dex (0.245 for L = 8), independent of drive (step size), seed and eps."""
+    S_ = np.load(os.path.join(NLC, "sets.npz"))
+    Yb = S_["Y"]
+    st_all, lp = load_lp(run)
+    lp = lp.astype(np.float64)
+    N = lp.shape[1]
+    ly = lp[:, np.arange(N), Yb]
+    oth = lp.copy()
+    oth[:, np.arange(N), Yb] = -np.inf
+    mx = oth.max(-1)
+    lse = np.log(np.exp(oth - mx[..., None]).sum(-1)) + mx
+    M_all = (ly - lse).T  # [N, T_all]
+    B_all = (-ly / LN2).T
+    G = groups_of(S_)
+    if level == "group":
+        M_all = np.array([M_all[g].mean(0) for g in G])
+        B_all = np.array([B_all[g].mean(0) for g in G])
+    late = st_all >= LATE0
+    x = np.log10(st_all[late])
+    mus = np.linspace(x[0] - 0.3, x[-1] + 0.3, 120)
+    rng = np.random.default_rng(0)
+    upath = os.path.join(CACHE, f"units_{run}_{level}.npz")
+    if os.path.exists(upath):
+        U = np.load(upath)
+        loc, mu_b, W_b = U["loc"], U["mu"], U["W"]
+    else:
+        loc, mu_b, W_b = _detect_loc(x, B_all[:, late], mus, rng)
+    idx = np.where(loc)[0]
+    tc = 10 ** mu_b[idx]
+
+    def mdot(m, t):
+        w = (st_all >= t / 1.25) & (st_all <= t * 1.25)
+        if w.sum() < 3:
+            return np.nan
+        return np.polyfit(st_all[w], m[w], 1)[0]
+    ratio, lslope = [], []
+    for i, u in enumerate(idx):
+        m = M_all[u]
+        d1, dh = mdot(m, tc[i]), mdot(m, tc[i] / 2)
+        ratio.append(abs(dh) / max(abs(d1), 1e-30) if np.isfinite(dh) and np.isfinite(d1) else np.nan)
+        # d ln|mdot| / dt before onset: mdot at t_c/4, t_c/2, 3t_c/4
+        ts = np.array([tc[i] / 4, tc[i] / 2, 3 * tc[i] / 4])
+        md = np.array([mdot(m, t) for t in ts])
+        ok = np.isfinite(md) & (np.abs(md) > 0)
+        lslope.append(np.polyfit(ts[ok], np.log(np.abs(md[ok])), 1)[0] * tc[i] if ok.sum() >= 2 else np.nan)  # per unit t_c
+    ratio = np.array(ratio)
+    lslope = np.array(lslope)
+    # margin widths
+    Mm = M_all[idx][:, late]
+    mu_m, w_m, D_m, _, _, _ = sigfit(x, Mm, mus)
+    W_m = 4.394 * w_m
+    fin = np.isfinite(ratio)
+    out = dict(run=run, level=level, n_units=int(len(idx)), n_ratio=int(fin.sum()),
+               ratio_quantiles=np.nanquantile(ratio, [0.1, 0.25, 0.5, 0.75, 0.9]).round(4).tolist(),
+               frac_ratio_lt_0p1=float(np.mean(ratio[fin] < 0.1)), frac_ratio_lt_0p2=float(np.mean(ratio[fin] < 0.2)),
+               frac_ratio_gt_0p2=float(np.mean(ratio[fin] > 0.2)), frac_ratio_ge_0p5=float(np.mean(ratio[fin] >= 0.5)),
+               v3_forecast_met=bool(np.mean(ratio[fin] < 0.1) > 0.7), v3_falsified=bool(np.mean(ratio[fin] > 0.2) > 0.5),
+               dlnmdot_dt_times_tc_quantiles=np.nanquantile(lslope, [0.25, 0.5, 0.75]).round(3).tolist(),
+               margin_width_dex_quantiles=np.quantile(W_m, [0.1, 0.25, 0.5, 0.75, 0.9]).round(3).tolist(),
+               bits_width_dex_quantiles=np.quantile(W_b[idx], [0.1, 0.25, 0.5, 0.75, 0.9]).round(3).tolist(),
+               v3_width_pred_dex={"L6": 0.33, "L8": 0.245, "L12": 0.16},
+               corr_margin_width_vs_log_step=float(np.corrcoef(W_m, np.log(np.abs(D_m) + 1e-9))[0, 1]),
+               corr_margin_width_vs_onset=float(np.corrcoef(W_m, mu_m)[0, 1]))
+    json.dump(dict(out, ratio=ratio.tolist(), W_m=W_m.tolist(), idx=idx.tolist()), open(os.path.join(CACHE, f"marginv3_{run}_{level}.json"), "w"))
+    log(out)
+    return out
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     a = sys.argv[2:]
@@ -522,6 +893,14 @@ if __name__ == "__main__":
         decomp(a[0] if a else REF)
     elif cmd == "hcontent":
         htucker_content(REF, a[0] if a else "group", a[1] if len(a) > 1 else "out")
+    elif cmd == "hsub":
+        htucker_subspace(REF, a[0] if a else "group", a[1] if len(a) > 1 else "out")
+    elif cmd == "marginv3":
+        margin_v3(a[0], a[1] if len(a) > 1 else "context")
+    elif cmd == "margin":
+        margin_test(REF, a[0] if a else "real", a[1] if len(a) > 1 else "context")
+    elif cmd == "smooth3":
+        smooth3_lp(REF)
     elif cmd == "htime":
         htucker_time(REF, a[0] if a else "context")
     elif cmd == "tucker":

@@ -4,6 +4,7 @@
 # + balance_affine, log_charge, resumable). Each training takes /tmp/r3_gpu.lock; finished runs (result.json) are skipped.
 cd /home/ubuntu/work/ttn-real-data
 export XLA_PYTHON_CLIENT_PREALLOCATE=false JAX_DEFAULT_MATMUL_PRECISION=highest
+unset JAX_PLATFORMS  # GPU training (a caller shell may have JAX_PLATFORMS=cpu for CPU work)
 PY=~/venvs/ttnrd/bin/python
 BASE='{"task":"text","model":"mpslm","d":32,"n":16,"chi":64,"const":true,"copy":false,"loss":"ce","opt":"gd","lr":0.02,"batch":512,"init":"small_balanced","balance_affine":true,"init_scale":0.1,"log_charge":true,"n_eval":20000,"n_eval_curve":2000,"seed":0,"resume":true}'
 while [ $# -ge 2 ]; do

@@ -1201,6 +1201,8 @@ def analyse():
                     o[n] = {k: (scal(Es[n])[k] - ref[k]) / ((ml[k] - mb[k]) if n != "shapegrow_all" else (mb[k] - ml[k])) for k in mb}
                     o[n]["mean_kl_bits_vs_base"] = float(kl_rows(Es["base_hi" if n != "shapegrow_all" else "base_lo"]["lp"], Es[n]["lp"]).mean() / np.log(2))
             out[f"spectral_shape_eps{tag}"] = o
+    if os.path.exists(os.path.join(CACHE, "pca", "pca_e01.pkl")):
+        out["pca_events"] = an_pca()
     out["_notes"] = notes(out)
     json.dump(r4(out), open(OUT, "w"), indent=1, ensure_ascii=False)
     log("wrote", OUT)
@@ -1323,6 +1325,36 @@ def notes(out):
                  f"the norm preserved) at 400k to its 25k values wrecks the model (shape-only: bpb change {o['bpb']:.0f}x the whole "
                  "slow-regime change): in a multiplicative chain with carried log-norms, rescaling the dominant pass-through directions "
                  "acts as a large softmax temperature. These numbers are reported in the JSON but not used for the accounting.")
+    if "pca_events" in out:
+        pe = out["pca_events"]
+        e = pe["e01"]
+        wd = pe["window_dependence_eps0.1"]
+        N.append("[PCA of the displacement, eps 0.1, 25k-400k, uniform log-t grid] energy shares " +
+                 ", ".join(f"PC{r['pc']} {r['energy']:.3f}" for r in e["pcs"][:4]) +
+                 ". The PC time courses are the generic modes of a smooth curve (PC k has k-1 turning points), with the same energies and "
+                 "C0.3 as the PCs of a quintic-smoothed trajectory (no events by construction). Sigmoid fits do not beat a quadratic for "
+                 "PC2/PC3 (gain " + f"{e['pcs'][1]['gain_over_quadratic']:.2f} / {e['pcs'][2]['gain_over_quadratic']:.2f}" + "). PC2's turning point sits "
+                 "at a fixed FRACTION of the analysis window (" + ", ".join(f"{w['window'][0] // 1000}k-{w['window'][1] // 1000}k: 10^{w['pc2_extrema_log10'][0]:.2f}" for w in wd) +
+                 ") - a window-locked Karhunen-Loeve mode, not an event at a fixed time. The same holds in the raw trained gauge (functional "
+                 "match cos 0.99), at eps 0.03 and for seed 1 (PC2 extremum 0.34-0.37 of their windows).")
+        u = e.get("units", {})
+        if u:
+            N.append(f"[units vs PCs] Removing PC1 (the broad 90% component) removes the step of {u['per_pc'][0]['frac_units_step_explained>=0.5']:.0%} of the "
+                     f"{u['n_localised']} HM-1 localised contexts; PC2 {u['per_pc'][1]['frac_units_step_explained>=0.5']:.0%}, PC3 "
+                     f"{u['per_pc'][2]['frac_units_step_explained>=0.5']:.0%}. Units whose onset lies in PC2's most active window are explained by "
+                     f"it more often ({u['per_pc'][1]['frac_explained_among_timelocked']:.0%} vs {u['per_pc'][1]['frac_explained_among_not_timelocked']:.0%}), "
+                     "but that window moves with the analysis window, so this is not time-locking to an event.")
+        tr = pe.get("transfer_spectrum", {})
+        if tr:
+            N.append("[byte-averaged transfer M_bar, sub-leading spectrum] eps 0.1: mu_2 is real and its g falls smoothly 0.49 -> 0.22 "
+                     "(25k -> 400k); mu_3 leaves the band near 22k via a complex-pair -> real collision, then collides with mu_4 again "
+                     "(a complex pair with theta ~0.05 at g ~0.7) in 32k-64k and re-splits; afterwards its g falls 0.70 -> 0.45 (64k-200k). "
+                     "The rerun (same seed, different float noise) is identical. Seed 1 has a different sequence (mu_3 dives at 25k-63k, "
+                     "mu_2/mu_3 meet near 100k); eps 0.03 has mu_2/mu_3 near-degenerate from ~80k on. The deeper band (g ~0.9-1.4) does NOT "
+                     "compress: its spread grows and it recedes as mu_2, mu_3 separate. The collision window overlaps D3's diffuse bend (35k-130k), "
+                     "but the parameter velocity puts <1% of its M_bar change into the colliding pair's eigenframe-rotation generators "
+                     "(the minimal-model forecast is >= 50%); localised-unit onset histograms are almost the same for seed 0 and seed 1 despite "
+                     "the different event sequences. Eq. (A) needs a lag-resolved residual drive that is not defined on TinyStories; not tested.")
     N.append("[VERDICT on H-tucker for the slow regime] Number of localised Tucker events found: 0 at <= 0.1 dex (detector power "
              "~100% at natural sizes for growth, steal, rewiring), 0 specific (Tucker-concentrated) events at 0.3-0.5 dex; the only "
              "over-threshold structure is a diffuse, all-block bend at 35k-130k. Cumulative ablation of identified events therefore "
@@ -1876,6 +1908,644 @@ def an_det(fn, TH=None):
     return out
 
 
+
+# ============================================================================ PCA events (CPU)
+# PCA of the gauge-horizontal displacement theta(t) - theta(t0) on a uniform log-t grid (0.01 dex; every dex weighted equally).
+# Each PC k: energy share, time course c_k(x), sigmoid-in-log-t fit (y0 + D sigmoid((x - mu)/w), 10-90% width 4.394 w) vs a quadratic,
+# and the same for the PCs of null trajectories: (i) per-coordinate cubic / quintic fit of the displacement (smooth, no events),
+# (ii) that fit + phase-randomised residual surrogates per coordinate (correlated noise). Units: HM-1 localised contexts
+# (slow_hmany units npz). Functional reading: theta with PC k's displacement removed, evaluated on the 5,000 nonlocal contexts.
+PCA_DX = 0.01
+HM = os.path.join(DYNC, "slow", "hmany")
+
+
+def pca_grid(x, TH, dx=PCA_DX):
+    xg = np.arange(x[0], x[-1] + 1e-9, dx)
+    j = np.clip(np.searchsorted(x, xg) - 1, 0, len(x) - 2)
+    a = ((xg - x[j]) / (x[j + 1] - x[j]))[:, None]
+    return xg, (1 - a) * TH[j] + a * TH[j + 1]
+
+
+def sig_fit1(xg, y):
+    """best y0 + D sigmoid((x - mu)/w) on a grid (+ quadratic sse) for one curve."""
+    from slow_hmany import sigfit
+    mus = np.linspace(xg[0] - 0.2, xg[-1] + 0.2, 150)
+    mu, w, D, sse, sse_q, _ = sigfit(xg, y[None], mus)
+    C, xc = conc_series(xg, y)
+    nzc = int(np.sum(np.diff(np.sign(np.gradient(y, xg))) != 0))
+    return {"mu": float(mu[0]), "width_dex": float(4.394 * w[0]), "D": float(D[0]),
+            "gain_over_quadratic": float(1 - sse[0] / max(sse_q[0], 1e-30)), "inside": bool(xg[0] < mu[0] < xg[-1]),
+            "C03": float(C), "C03_centre": float(xc), "n_turning_points": nzc}
+
+
+def pca_of(D, k=10):
+    U, s, Vt = np.linalg.svd(D, full_matrices=False)
+    e = s ** 2 / np.sum(s ** 2)
+    return U[:, :k] * s[:k], e[:k], Vt[:k], e
+
+
+def pca_run(name, x, TH, nrep=3, seed=0, k=10):
+    rng = np.random.default_rng(seed)
+    xg, Tg = pca_grid(x, TH)
+    D = Tg - Tg[0]
+    C, e, Vt, eall = pca_of(D, k)
+    out = {"xg": xg, "C": C, "energy": e, "Vt": Vt.astype(np.float32), "fits": [sig_fit1(xg, C[:, i]) for i in range(k)],
+           "cum_energy_top10": float(eall[:10].sum())}
+    xc = xg - xg.mean()
+    nulls = {}
+    for deg in (3, 5):
+        X = np.stack([xc ** q for q in range(deg + 1)], 1)
+        fit = X @ np.linalg.lstsq(X, D, rcond=None)[0]
+        fit = fit - fit[0]
+        Cs, es, _, _ = pca_of(fit, k)
+        nulls[f"smooth{deg}"] = {"energy": es, "fits": [sig_fit1(xg, Cs[:, i]) for i in range(k)], "C": Cs}
+        reps = []
+        for r in range(nrep):
+            Dn = fit + surrogate(D - fit, rng)
+            Dn = Dn - Dn[0]
+            Cn, en, _, _ = pca_of(Dn, k)
+            reps.append({"energy": en, "fits": [sig_fit1(xg, Cn[:, i]) for i in range(k)]})
+        nulls[f"smooth{deg}+surrogate"] = reps
+    out["nulls"] = nulls
+    log(name, "PCA energy", np.round(e[:6], 3), "widths", [round(f["width_dex"], 2) for f in out["fits"][:6]])
+    return out
+
+
+def bits_eval_factory():
+    import jax
+    import jax.numpy as jnp
+    import models as M
+    N = np.load(os.path.join(DYNC, "nonlocal", "sets.npz"))
+    X, Y = jnp.asarray(N["X"].astype(np.int32)), N["Y"]
+    f = jax.jit(lambda p: M.mpslm_apply(p, X, all_positions=False))
+
+    def bits(theta):
+        p = {k_: jnp.asarray(v, jnp.float32) for k_, v in unflat(theta).items()}
+        Z = np.asarray(f(p), np.float64)
+        Z = Z - Z.max(-1, keepdims=True)
+        lp = Z - np.log(np.exp(Z).sum(-1, keepdims=True))
+        return -lp[np.arange(len(Y)), Y] / np.log(2)
+    return bits
+
+
+def pca_ablate(name, x, TH, P, ks, every=3, part=None):
+    """bits of the 5,000 contexts along the real trajectory and with PC k's displacement removed (theta(t) - c_k(t) v_k)."""
+    od = os.path.join(CACHE, "pca")
+    os.makedirs(od, exist_ok=True)
+    fn = os.path.join(od, f"abl_{name}" + (f"_p{part}" if part is not None else "") + ".npz")
+    if os.path.exists(fn):
+        return dict(np.load(fn))
+    bits = bits_eval_factory()
+    sel = list(range(0, len(x), every))
+    if sel[-1] != len(x) - 1:
+        sel.append(len(x) - 1)
+    x0 = x[0]
+    Vt = P["Vt"].astype(np.float64)
+    out = {"x": x[sel], "ks": np.array(ks)}
+    out["real"] = np.array([bits(TH[i]) for i in sel])
+    for k in ks:
+        rows = []
+        for i in sel:
+            c = (TH[i] - TH[0]) @ Vt[k]
+            rows.append(bits(TH[i] - c * Vt[k]))
+        out[f"abl{k}"] = np.array(rows)
+        log(name, "ablated PC", k)
+    np.savez(fn, **out)
+    return out
+
+
+def pc_effects(name, x, TH, P, ks, frac=0.1):
+    """functional effect of each PC at the mid-window checkpoint: d bits / d c_k by central difference (step = frac x the PC's range)."""
+    bits = bits_eval_factory()
+    i = int(np.argmin(np.abs(x - (x[0] + x[-1]) / 2)))
+    J = []
+    for k in ks:
+        v = P["Vt"][k].astype(np.float64)
+        h = frac * float(np.ptp(P["C"][:, k]))
+        J.append((bits(TH[i] + h * v) - bits(TH[i] - h * v)) / (2 * h))
+    return np.array(J)
+
+
+def unit_fit_amp(x_eval, y, mu, W):
+    w = W / 4.394
+    s = 1 / (1 + np.exp(-(x_eval - mu) / w))
+    Q = np.stack([np.ones_like(x_eval), s], 1)
+    return np.linalg.lstsq(Q, y, rcond=None)[0][1]
+
+
+def pca_units(abl, P, run=None):
+    run = run or RUNS["0.1"]
+    U = dict(np.load(os.path.join(HM, f"units_{run}_context.npz")))
+    loc = np.where(U["loc"])[0]
+    xe = abl["x"]
+    res = {"n_localised": int(len(loc)), "per_pc": {}}
+    Dreal = np.array([unit_fit_amp(xe, abl["real"][:, u], U["mu"][u], U["W"][u]) for u in loc])
+    best_k, best_e = np.full(len(loc), -1), np.zeros(len(loc))
+    for k in abl["ks"]:
+        Da = np.array([unit_fit_amp(xe, abl[f"abl{k}"][:, u], U["mu"][u], U["W"][u]) for u in loc])
+        ex = 1 - Da / np.where(np.abs(Dreal) > 1e-9, Dreal, 1e-9)
+        fk = P["fits"][int(k)]
+        near = np.abs(U["mu"][loc] - fk["C03_centre"]) <= 0.15  # unit onset inside the PC's most active 0.3-dex window
+        upd = ex > best_e
+        best_e[upd], best_k[upd] = ex[upd], k
+        res["per_pc"][int(k)] = {"pc_mu_log10": fk["mu"], "pc_width_dex": fk["width_dex"], "pc_active_window_centre": fk["C03_centre"],
+                                 "pc_C03": fk["C03"], "pc_turning_points": fk["n_turning_points"],
+                                 "frac_units_step_explained>=0.5": float(np.mean(ex >= 0.5)),
+                                 "median_explained": float(np.median(ex)),
+                                 "frac_units_explained_and_timelocked": float(np.mean((ex >= 0.5) & near)),
+                                 "frac_units_timelocked_any": float(np.mean(near)),
+                                 "frac_explained_among_timelocked": float(np.mean(ex[near] >= 0.5)) if near.any() else None,
+                                 "frac_explained_among_not_timelocked": float(np.mean(ex[~near] >= 0.5)) if (~near).any() else None}
+    res["frac_units_explained_by_some_single_pc"] = float(np.mean(best_e >= 0.5))
+    res["assigned_pc_counts"] = {int(k): int(np.sum((best_k == k) & (best_e >= 0.5))) for k in abl["ks"]}
+    return res
+
+
+def pca_events(part):
+    """part: 'e01' (tied eps 0.1 PCA + ablations), 'e003' (eps 0.03), 's1' (seed 1, raw gauge), 'raw01' (eps 0.1 raw gauge)."""
+    od = os.path.join(CACHE, "pca")
+    os.makedirs(od, exist_ok=True)
+    if part == "e01":
+        Zs = np.load(os.path.join(CACHE, RUNS["0.1"], "smooth_25000_400000.npz"))
+        x, TH = Zs["x"], Zs["real"].astype(np.float64)
+    elif part == "raw01":
+        _, x, TH = traj(RUNS["0.1"], 25000, 400000, "raw")
+    elif part == "e003":
+        _, x, TH = traj(RUNS["0.03"], 40000, 482400, "hmin")
+    else:
+        run = "r3_d_base_s1"
+        st = np.array(ckpt_steps(run))
+        st = st[(st >= 25000) & (st <= 400000)]
+        TH = np.array([flat(load_raw(run, int(s))) for s in st])
+        x = np.log10(st)
+    P = pca_run(part, x, TH)
+    ks = list(range(8))
+    P["J"] = pc_effects(part, x, TH, P, ks)
+    pickle.dump(P, open(os.path.join(od, f"pca_{part}.pkl"), "wb"))
+    if part in ("e01", "s1"):
+        abl = pca_ablate(part, x, TH, P, ks)
+        if part == "e01":
+            pickle.dump(pca_units(abl, P), open(os.path.join(od, f"units_{part}.pkl"), "wb"))
+        else:
+            pickle.dump(pca_units(abl, P, "r3_d_base_s1"), open(os.path.join(od, f"units_{part}.pkl"), "wb"))
+    log("pca_events done", part)
+
+
+
+def pc_extrema(xg, c):
+    d = np.gradient(c, xg)
+    i = np.where(np.diff(np.sign(d)) != 0)[0]
+    return [float(xg[j]) for j in i]
+
+
+def an_pca():
+    od = os.path.join(CACHE, "pca")
+    out = {}
+    Ps = {}
+    for part in ("e01", "raw01", "e003", "s1"):
+        f = os.path.join(od, f"pca_{part}.pkl")
+        if not os.path.exists(f):
+            continue
+        P = pickle.load(open(f, "rb"))
+        Ps[part] = P
+        o = {"energy_share": P["energy"], "cum_energy_top10": P["cum_energy_top10"], "window_log10": [float(P["xg"][0]), float(P["xg"][-1])],
+             "pcs": []}
+        for k in range(len(P["energy"])):
+            fk = P["fits"][k]
+            row = {"pc": k + 1, "energy": float(P["energy"][k]), **fk, "extrema_log10": pc_extrema(P["xg"], P["C"][:, k]),
+                   "time_course_on_grid": P["C"][::5, k]}
+            for nm, nl in P["nulls"].items():
+                if isinstance(nl, dict):
+                    row[f"null_{nm}_energy"] = float(nl["energy"][k])
+                    row[f"null_{nm}_C03"] = nl["fits"][k]["C03"]
+                    row[f"null_{nm}_width_dex"] = nl["fits"][k]["width_dex"]
+                else:
+                    row[f"null_{nm}_C03_max"] = float(max(r["fits"][k]["C03"] for r in nl))
+                    row[f"null_{nm}_energy_mean"] = float(np.mean([r["energy"][k] for r in nl]))
+            o["pcs"].append(row)
+        o["grid_log10_every5"] = P["xg"][::5]
+        uf = os.path.join(od, f"units_{part}.pkl")
+        if os.path.exists(uf):
+            o["units"] = pickle.load(open(uf, "rb"))
+        out[part] = o
+    # content matching of PCs across runs via their functional effects J (d bits / d c_k on the 5,000 contexts)
+    def match(a, b):
+        Ja, Jb = Ps[a]["J"], Ps[b]["J"]
+        na = Ja / (np.linalg.norm(Ja, axis=1, keepdims=True) + 1e-12)
+        nb = Jb / (np.linalg.norm(Jb, axis=1, keepdims=True) + 1e-12)
+        C = np.abs(na @ nb.T)
+        rows = []
+        for k in range(len(C)):
+            j = int(np.argmax(C[k]))
+            ea, eb = pc_extrema(Ps[a]["xg"], Ps[a]["C"][:, k]), pc_extrema(Ps[b]["xg"], Ps[b]["C"][:, j])
+            rows.append({"pc_a": k + 1, "pc_b": j + 1, "abs_cos": float(C[k, j]), "extrema_a": ea, "extrema_b": eb,
+                         "C03_centre_a": Ps[a]["fits"][k]["C03_centre"], "C03_centre_b": Ps[b]["fits"][j]["C03_centre"]})
+        return {"pairs": rows, "abs_cos_matrix": C}
+    for a, b in (("e01", "e003"), ("e01", "s1"), ("e01", "raw01")):
+        if a in Ps and b in Ps:
+            out[f"match_{a}_vs_{b}"] = match(a, b)
+    # window dependence of the PCs (eps 0.1, horizontal frame): an event stays at a fixed time, a PCA mode of a smooth curve moves
+    Zs = np.load(os.path.join(CACHE, RUNS["0.1"], "smooth_25000_400000.npz"))
+    x, TH = Zs["x"], Zs["real"].astype(np.float64)
+    wd = []
+    for lo, hi in ((25000, 400000), (25000, 250000), (25000, 150000), (40000, 400000), (60000, 400000)):
+        m = (x >= np.log10(lo) - 1e-9) & (x <= np.log10(hi) + 1e-9)
+        xg, Tg = pca_grid(x[m], TH[m])
+        C, e, _, _ = pca_of(Tg - Tg[0], 4)
+        ex2 = pc_extrema(xg, C[:, 1])
+        wd.append({"window": [lo, hi], "energy": e, "pc2_extrema_log10": ex2, "pc3_extrema_log10": pc_extrema(xg, C[:, 2]),
+                   "pc2_extremum_window_fraction": [(v - xg[0]) / (xg[-1] - xg[0]) for v in ex2]})
+    out["window_dependence_eps0.1"] = wd
+    # byte-averaged transfer M_bar: top sub-leading spectrum per run, exceptional-point (real-axis collision) intervals
+    tr = {}
+    for run in (RUNS["0.1"], "r3_d_base_rerun", "r3_d_base_s1", RUNS["0.03"]):
+        f = os.path.join(od, f"mbar_{run}.pkl")
+        if not os.path.exists(f):
+            continue
+        S = pickle.load(open(f, "rb"))
+        sel = [int(np.argmin(np.abs(S["steps"] - s))) for s in (10000, 25000, 50000, 100000, 200000, 400000)]
+        o = {"ep_intervals_log10_gmax0.85": ep_intervals(S),
+             "top5_g_at": {int(S["steps"][i]): S["g"][i, :5] for i in sel}, "top5_theta_at": {int(S["steps"][i]): S["theta"][i, :5] for i in sel},
+             "band_g3_to_g8_spread_at": {int(S["steps"][i]): float(S["g"][i, 7] - S["g"][i, 2]) for i in sel}}
+        hf = os.path.join(HM, f"units_{run}_context.npz")
+        if os.path.exists(hf):
+            U = dict(np.load(hf))
+            mu = U["mu"][U["loc"]]
+            o["localised_unit_onset_hist_0.1dex_from_4.3"] = np.histogram(mu[(mu > 4.3) & (mu < 5.6)], bins=np.arange(4.3, 5.65, 0.1))[0]
+        tr[run] = o
+    ef = os.path.join(od, "epshare_e01.pkl")
+    if os.path.exists(ef):
+        rows = pickle.load(open(ef, "rb"))
+        X = np.array([r["x"] for r in rows])
+        inn = (X >= 4.50) & (X <= 4.80)
+        es = {}
+        for nm in ("p12", "p23", "p34"):
+            v = np.array([r[nm + "_vel"] for r in rows])
+            pc = np.array([r[nm + "_pc"] for r in rows])
+            rd = np.array([r[nm + "_rand"] for r in rows])
+            es[nm] = {"velocity_share_median_in_EP_window": float(np.median(v[inn])), "velocity_share_median_outside": float(np.median(v[~inn])),
+                      "velocity_share_max": float(v.max()), "random_direction_share_median": float(np.median(rd)),
+                      "pc1_4_share_median_in_EP_window": np.median(pc[inn], 0)}
+        tr["ep_generator_shares_eps0.1"] = es
+    out["transfer_spectrum"] = tr
+    return out
+
+
+
+# ============================================================================ byte-averaged transfer spectrum (CPU; Fable's transport front)
+def mbar_of(p, pi, normalised_leaf=False):
+    """M_bar = sum_x pi_x M_x, M_x = sum_j leaf_j(x) A[:, j, :] (leaf = [1, emb(x)]; row-vector convention v <- v M). Gauge invariant
+    up to similarity (state gauge) and exactly invariant under the affine input-leg gauge."""
+    L = np.concatenate([np.ones((len(pi), 1)), p["emb"]], 1)
+    if normalised_leaf:
+        L = L / np.linalg.norm(L, axis=1, keepdims=True)
+    return np.einsum("j,ijk->ik", pi @ L, p["A"])
+
+
+def dmbar(p, dp, pi):
+    L = np.concatenate([np.ones((len(pi), 1)), p["emb"]], 1)
+    dL = np.concatenate([np.zeros((len(pi), 1)), dp["emb"]], 1)
+    return np.einsum("j,ijk->ik", pi @ L, dp["A"]) + np.einsum("j,ijk->ik", pi @ dL, p["A"])
+
+
+def spectrum_track(x, TH, pi, K=16, normalised_leaf=False):
+    """Sub-leading eigenvalues of M_bar per checkpoint, identity-tracked by Hungarian matching on |d mu|."""
+    from scipy.optimize import linear_sum_assignment
+    T = len(x)
+    MU = np.zeros((T, K), complex)
+    mu1 = np.zeros(T)
+    prev = None
+    for t in range(T):
+        mu = np.linalg.eigvals(mbar_of(unflat(TH[t]), pi, normalised_leaf))
+        o = np.argsort(-np.abs(mu))
+        mu1[t] = abs(mu[o[0]])
+        cand = mu[o[1:K + 8]] / mu1[t]
+        if prev is None:
+            MU[t] = cand[:K]
+        else:
+            Cm = np.abs(prev[:, None] - cand[None, :])
+            r, c = linear_sum_assignment(Cm)
+            MU[t, r] = cand[c]
+        prev = MU[t]
+    return mu1, MU
+
+
+def spectral_events(x, MU, near_rel=0.02):
+    """complex-pair births/deaths, modulus crossings (order swaps), near-collisions (local minima of pair distances)."""
+    T, K = MU.shape
+    g = -np.log(np.abs(MU))
+    ev = []
+    isc = np.abs(MU.imag) > 1e-6
+    for i in range(K):
+        ch = np.where(isc[1:, i] != isc[:-1, i])[0]
+        for t in ch:
+            ev.append({"type": "complex_birth" if isc[t + 1, i] else "complex_death", "i": i, "x": float((x[t] + x[t + 1]) / 2),
+                       "g": float(g[t + 1, i])})
+    for i in range(K):
+        for j in range(i + 1, K):
+            if isc[:, i].any() and np.allclose(MU[:, i], np.conj(MU[:, j]), atol=1e-6):
+                continue  # conjugate partners
+            d = g[:, i] - g[:, j]
+            sw = np.where(np.sign(d[1:]) != np.sign(d[:-1]))[0]
+            for t in sw:
+                if min(g[t, i], g[t, j]) < 1.2:
+                    ev.append({"type": "modulus_crossing", "i": i, "j": j, "x": float((x[t] + x[t + 1]) / 2), "g": float(g[t, i])})
+            dist = np.abs(MU[:, i] - MU[:, j])
+            for t in range(1, T - 1):
+                if dist[t] < dist[t - 1] and dist[t] <= dist[t + 1] and dist[t] < near_rel and min(g[t, i], g[t, j]) < 1.2:
+                    ev.append({"type": "near_collision", "i": i, "j": j, "x": float(x[t]), "dist": float(dist[t]), "g": float(g[t, i])})
+    return ev
+
+
+def ep_share(p, v, pi, i_pair, K=16):
+    """Share of delta M_bar(v) (eigen-coordinates C = R^-1 dM R, unit eigenvectors) in the rotation generators l_i (x) r_j of a pair."""
+    M = mbar_of(p, pi)
+    mu, R = np.linalg.eig(M)
+    o = np.argsort(-np.abs(mu))
+    R = R[:, o]
+    R = R / np.linalg.norm(R, axis=0, keepdims=True)
+    C = np.linalg.solve(R, dmbar(p, unflat(v), pi) @ R)
+    i, j = i_pair[0] + 1, i_pair[1] + 1  # sub-leading index -> full index (0 = mu_1)
+    tot = np.sum(np.abs(C) ** 2)
+    return float((abs(C[i, j]) ** 2 + abs(C[j, i]) ** 2) / tot)
+
+
+def transport(run_key="e01"):
+    od = os.path.join(CACHE, "pca")
+    pi = np.load(os.path.join(od, "unigram.npy"))
+    Zs = np.load(os.path.join(CACHE, RUNS["0.1"], "smooth_25000_400000.npz"))
+    x, TH = Zs["x"], Zs["real"].astype(np.float64)
+    out = {}
+    for nl in (False, True):
+        mu1, MU = spectrum_track(x, TH, pi, normalised_leaf=nl)
+        ev = spectral_events(x, MU)
+        g = -np.log(np.abs(MU))
+        top = np.sort(g, 1)[:, :10]
+        key = "normalised_leaf" if nl else "raw_leaf"
+        out[key] = {"x": x, "mu1": mu1, "MU": MU, "events": ev,
+                    "band_top10_g_quantiles_over_time": np.percentile(top, [0, 25, 50, 75, 100], axis=1).T,
+                    "band_spread_top2_to_top10": top[:, 9] - top[:, 1]}
+    P = pickle.load(open(os.path.join(od, "pca_e01.pkl"), "rb"))
+    ev = [e for e in out["raw_leaf"]["events"] if e["type"] != "complex_death" or True]
+    rng = np.random.default_rng(0)
+    shares = []
+    for e in ev:
+        if "j" not in e and e["type"] not in ("complex_birth", "complex_death"):
+            continue
+        t = int(np.argmin(np.abs(x - e["x"])))
+        p = unflat(TH[t])
+        MUt = out["raw_leaf"]["MU"][t]
+        if "j" in e:
+            pair = (e["i"], e["j"])
+        else:  # a birth/death: the partner is the nearest other tracked eigenvalue
+            dd = np.abs(MUt - MUt[e["i"]])
+            dd[e["i"]] = np.inf
+            pair = (e["i"], int(np.argmin(dd)))
+        # map tracked indices to modulus-sorted sub-leading indices at t
+        order = np.argsort(-np.abs(MUt))
+        pos = {int(k): int(np.where(order == k)[0][0]) for k in pair}
+        ps = (pos[pair[0]], pos[pair[1]])
+        t1, t2 = max(t - 2, 0), min(t + 2, len(x) - 1)
+        vel = TH[t2] - TH[t1]
+        row = {"event": e, "share_velocity": ep_share(p, vel, pi, ps),
+               "share_pc": [ep_share(p, P["Vt"][k].astype(np.float64), pi, ps) for k in range(5)],
+               "share_random_median": float(np.median([ep_share(p, rng.normal(size=TH.shape[1]), pi, ps) for _ in range(10)]))}
+        shares.append(row)
+    out["ep_shares"] = shares
+    # localised units' onset vs event times
+    U = dict(np.load(os.path.join(HM, f"units_{RUNS['0.1']}_context.npz")))
+    mu_u = U["mu"][U["loc"]]
+    exs = np.array([e["x"] for e in out["raw_leaf"]["events"] if e.get("g", 9) < 1.2])
+    def frac_near(ts):
+        return float(np.mean(np.min(np.abs(mu_u[:, None] - ts[None, :]), 1) <= 0.1)) if len(ts) else 0.0
+    nullf = [frac_near(rng.uniform(x[0], x[-1], len(exs))) for _ in range(200)]
+    out["units_lock"] = {"n_units": int(len(mu_u)), "n_events": int(len(exs)), "frac_units_within_0.1dex_of_event": frac_near(exs),
+                         "null_uniform_times_mean": float(np.mean(nullf)), "null_q95": float(np.quantile(nullf, 0.95)),
+                         "frac_units_onset_inside_window": float(np.mean((mu_u > x[0]) & (mu_u < x[-1])))}
+    pickle.dump(out, open(os.path.join(od, "transport_e01.pkl"), "wb"))
+    log("transport done", len(out["raw_leaf"]["events"]), "events")
+
+
+
+def mbar_spectrum_run(run, lo=8000, hi=10 ** 9, ktop=8):
+    """Top sub-leading eigenvalues of M_bar (raw checkpoints: eigenvalues are gauge invariant), sorted by modulus."""
+    pi = np.load(os.path.join(CACHE, "pca", "unigram.npy"))
+    st = np.array([s for s in ckpt_steps(run) if lo <= s <= hi])
+    G, TT = [], []
+    for s in st:
+        p = load_raw(run, int(s))
+        mu = np.linalg.eigvals(mbar_of(p, pi))
+        o = np.argsort(-np.abs(mu))
+        mu = mu[o] / abs(mu[o[0]])
+        G.append(-np.log(np.abs(mu[1:ktop + 1])))
+        TT.append(np.angle(mu[1:ktop + 1]))
+    return {"steps": st, "x": np.log10(st), "g": np.array(G), "theta": np.array(TT)}
+
+
+def ep_intervals(S, gmax=0.85):
+    """Intervals where one of the top sub-leading eigenvalues with g < gmax is complex (a pair has left the real axis):
+    entry = real->complex collision (exceptional point), exit = complex->real."""
+    x, g, th = S["x"], S["g"], S["theta"]
+    flag = np.array([np.any((np.abs(th[t]) > 1e-6) & (g[t] < gmax)) for t in range(len(x))])
+    iv = []
+    t = 0
+    while t < len(x):
+        if flag[t]:
+            t0 = t
+            while t < len(x) and flag[t]:
+                t += 1
+            iv.append((float(x[max(t0 - 1, 0)]), float(x[min(t, len(x) - 1)])))
+        t += 1
+    return iv
+
+
+
+# ============================================================================ blind positive-control pipeline (CPU)
+# For an aliased run directory (results/<alias>, symlink NOT resolved, no run_cfg/result/corpus metadata read): raw trained gauge
+# (B row-centred), window 25k-400k. D1 + D3 with their nulls (det_prep), an injection calibration on this run's own trajectory,
+# per-leg sorted spectra and B's bulk-exit count, the M_bar sub-leading spectrum (TinyStories unigram as pi: the planted corpus's
+# own byte frequencies are not read, by the blinding rules), and an automatic candidate-event list.
+def set_shapes(p):
+    global SHAPES
+    SHAPES = {k: tuple(np.asarray(p[k]).shape) for k in KEYS}
+
+
+def blind_traj(alias, lo=25000, hi=400000):
+    d = os.path.join(RESULTS, alias)
+    st = sorted(int(f[5:-4]) for f in os.listdir(d) if f.startswith("ckpt_") and f.endswith(".npz"))
+    st = np.array([s for s in st if lo <= s <= hi])
+    p0 = load_raw(alias, int(st[0]))
+    set_shapes(p0)
+    TH = np.array([flat(load_raw(alias, int(s))) for s in st])
+    return st, np.log10(st), TH
+
+
+def blind_power(x, TH, sizes=("large",), widths=(0.1, 0.3)):
+    bank = step_bank(x)
+    real = all_detectors(x, TH, bank)
+    evs = [e for e in make_events(x, TH) if e["size"] in sizes and e["w"] in widths and not e.get("sham")]
+    return real, bank, evs
+
+
+def bulk_exit(s, ref_idx=0, k_floor=1.5):
+    """# singular values above k_floor x the largest of the run-start 'bulk' (the SVs below the median at the window start)."""
+    s0 = s[ref_idx]
+    bulk_max = np.median(s0)
+    return (s > k_floor * bulk_max).sum(1)
+
+
+def blind(alias, lo=25000, hi=400000):
+    od = os.path.join(CACHE, "blind")
+    os.makedirs(od, exist_ok=True)
+    st, x, TH = blind_traj(alias, lo, hi)
+    log(alias, "trajectory", TH.shape)
+    prep = det_prep(x, TH)
+    prep["steps"] = st
+    th = thresholds(prep)
+    grid = prep["grid"]
+    # injection calibration on this run (large size, 0.1 and 0.3 dex, all three centres, four types)
+    bank = step_bank(x)
+    evs = [e for e in make_events(x, TH) if e["size"] == "large" and e["w"] in (0.1, 0.3) and not e.get("sham")
+           and e["type"] != "staggered"]
+    cal = []
+    for e in evs:
+        THi = inject(TH, x, e)
+        res = all_detectors(x, THi, bank, with_d1=True)
+        rec, hits = recovered(res, prep["real"], th, grid, e["x0s"])
+        cal.append({"type": e["type"], "leg": e.get("leg"), "w": e["w"], "x0": e["x0s"][0], "recovered": rec})
+    log(alias, "calibration", sum(c["recovered"]["d3"] for c in cal), "/", len(cal), "D3")
+    # spectra
+    Gs = gram_series(TH)
+    spec = {L: np.array([eigh_desc(G)[0] for G in Gs[L]]) for L in LEGS}
+    pi = np.load(os.path.join(CACHE, "pca", "unigram.npy"))
+    if len(pi) != SHAPES["emb"][0]:
+        pi = np.ones(SHAPES["emb"][0]) / SHAPES["emb"][0]
+    MG, MT = [], []
+    for v in TH:
+        mu = np.linalg.eigvals(mbar_of(unflat(v), pi))
+        o = np.argsort(-np.abs(mu))
+        mu = mu[o] / abs(mu[o[0]])
+        MG.append(-np.log(np.abs(mu[1:9])))
+        MT.append(np.angle(mu[1:9]))
+    S = {"x": x, "g": np.array(MG), "theta": np.array(MT), "steps": st}
+    out = {"alias": alias, "steps": st, "x": x, "prep": prep, "calibration": cal, "spec": spec, "mbar": S,
+           "ep_intervals": ep_intervals(S), "shapes": SHAPES}
+    # Tucker spread of the strongest coherent A / B / emb steps per width (localised = concentrated)
+    cands = []
+    for k in ("A", "B", "emb", "gram_B", "gram_O", "gram_I", "gram_L", "gram_E", "h0"):
+        Sx, g = prep["real"]["d3"][k]
+        t = th["d3"][k]["thr_g"]
+        for w in PW_W:
+            m = np.where(g[:, 1] == w)[0]
+            i = m[np.argmax(Sx[m] / t[m])]
+            cands.append({"block": k, "w": float(w), "x0": float(g[i, 0]), "ratio": float(Sx[i] / t[i])})
+    out["d3_best_by_block_width"] = cands
+    pickle.dump(out, open(os.path.join(od, f"{alias}.pkl"), "wb"))
+    log(alias, "blind analysis done")
+
+
+def tucker_spread_step(x, TH, x0, w, block="A"):
+    """Participation of the fitted coherent step (block, x0, w) over the Tucker directions of each leg (A) or of B / emb."""
+    bank = step_bank(x)
+    g = bank[2]
+    i = int(np.argmin(np.abs(g[:, 0] - x0) + 10 * np.abs(g[:, 1] - w)))
+    idx, Q, z, sb = bank[1][i]
+    Y = blocks_of(TH)[block]
+    beta = sb @ Y[idx]
+    p = unflat(TH[idx[len(idx) // 2]])
+    G = grams(p)
+    out = {}
+    if block == "A":
+        b3 = beta.reshape(SHAPES["A"])
+        for L, ax in (("I", 0), ("L", 1), ("O", 2)):
+            s, U = eigh_desc(G[L])
+            e = np.sum((U.T @ np.moveaxis(b3, ax, 0).reshape(b3.shape[ax], -1)) ** 2, 1)
+            out[L] = {"participation": float(e.sum() ** 2 / np.sum(e ** 2)), "top3": float(np.sort(e)[::-1][:3].sum() / e.sum()),
+                      "top_dirs": np.argsort(-e)[:3].tolist()}
+    elif block == "B":
+        s, U = eigh_desc(G["B"])
+        b2 = beta.reshape(SHAPES["B"])
+        e = np.sum((U.T @ b2) ** 2, 1)
+        out["B_state"] = {"participation": float(e.sum() ** 2 / np.sum(e ** 2)), "top3": float(np.sort(e)[::-1][:3].sum() / e.sum()),
+                          "top_dirs": np.argsort(-e)[:3].tolist()}
+        eb = np.sum(b2 ** 2, 0)
+        out["B_bytes"] = {"participation": float(eb.sum() ** 2 / np.sum(eb ** 2)), "top_bytes": np.argsort(-eb)[:5].tolist()}
+    else:
+        b2 = beta.reshape(SHAPES[block]) if block in SHAPES else beta
+        if block == "emb":
+            eb = np.sum(b2 ** 2, 1)
+            out["emb_bytes"] = {"participation": float(eb.sum() ** 2 / np.sum(eb ** 2)), "top_bytes": np.argsort(-eb)[:5].tolist()}
+    return out
+
+
+
+def blind_summary(alias):
+    o = pickle.load(open(os.path.join(CACHE, "blind", f"{alias}.pkl"), "rb"))
+    global SHAPES
+    SHAPES = o["shapes"]
+    prep, x = o["prep"], o["x"]
+    th = thresholds(prep)
+    grid = prep["grid"]
+    det = detections(prep["real"], th, grid)
+    s = {"alias": alias, "n_ckpt": int(len(x)), "window_log10": [float(x[0]), float(x[-1])],
+         "calibration_D3": f"{sum(c['recovered']['d3'] for c in o['calibration'])}/{len(o['calibration'])}",
+         "calibration_D1": f"{sum(c['recovered']['d1'] for c in o['calibration'])}/{len(o['calibration'])}"}
+    s["d1_hits"] = [(wh, round(c, 2), round(v, 3)) for d, wh, c, w, v, m in det if d == "d1"]
+    best = {}
+    for c in o["d3_best_by_block_width"]:
+        best.setdefault(c["block"], {})[c["w"]] = (round(c["x0"], 2), round(c["ratio"], 2))
+    s["d3_best"] = best
+    # B spectrum: per sorted index, C0.3 of its growth and the location; bulk exits
+    sp = o["spec"]
+    s["B_top8_start_end"] = [np.round(sp["B"][0, :8], 3).tolist(), np.round(sp["B"][-1, :8], 3).tolist()]
+    s["bulk_exit_B_counts_at"] = {round(float(x[i]), 2): int(bulk_exit(sp["B"])[i]) for i in np.linspace(0, len(x) - 1, 8).astype(int)}
+    Cs = prep["real"]["d1"]["B"]["sorted"]
+    top = np.argsort(-Cs[:, 0])[:5]
+    s["B_sorted_sv_most_concentrated"] = [(int(i), round(float(Cs[i, 0]), 2), round(float(Cs[i, 1]), 2)) for i in top]
+    s["ep_intervals"] = [(round(a, 2), round(b, 2)) for a, b in o["ep_intervals"]]
+    s["mbar_g_top3_at"] = {round(float(x[i]), 2): np.round(o["mbar"]["g"][i, :3], 3).tolist() for i in np.linspace(0, len(x) - 1, 6).astype(int)}
+    return s, o
+
+
+
+def blind_pairs(aliases=("r3_blind_A", "r3_blind_B", "r3_blind_C", "r3_blind_D", "r3_blind_E"), every=1):
+    """Pairwise parameter differences between the blind runs at common checkpoints (all start from the same init). Per pair and
+    checkpoint: |dA|, |dB|, |demb|, |dh0| (raw trained gauge; B row-centred), the bytes carrying the largest share of dB (columns)
+    and demb (rows), and the participation of dB over bytes. A planted dependency should make its run diverge from its twin in a
+    structured way (few bytes / directions); float-chaos divergence between true twins is diffuse."""
+    st = None
+    for a in aliases:
+        d = os.path.join(RESULTS, a)
+        s = set(int(f[5:-4]) for f in os.listdir(d) if f.startswith("ckpt_") and f.endswith(".npz"))
+        st = s if st is None else st & s
+    st = np.array(sorted(st))[::every]
+    out = {"steps": st, "pairs": {}}
+    P = {}
+    for s in st:
+        P[s] = {a: load_raw(a, int(s)) for a in aliases}
+        for i, a in enumerate(aliases):
+            for b in aliases[i + 1:]:
+                pa, pb = P[s][a], P[s][b]
+                key = f"{a[-1]}-{b[-1]}"
+                r = out["pairs"].setdefault(key, {k: [] for k in ("dA", "dB", "demb", "dh0", "dB_bytes_top", "demb_bytes_top",
+                                                                   "dB_byte_participation", "demb_byte_participation")})
+                dB = pa["B"] - pb["B"]
+                dE = pa["emb"] - pb["emb"]
+                r["dA"].append(float(np.linalg.norm(pa["A"] - pb["A"])))
+                r["dB"].append(float(np.linalg.norm(dB)))
+                r["demb"].append(float(np.linalg.norm(dE)))
+                r["dh0"].append(float(np.linalg.norm(pa["h0"] - pb["h0"])))
+                eb = np.sum(dB ** 2, 0)
+                ee = np.sum(dE ** 2, 1)
+                r["dB_bytes_top"].append(np.argsort(-eb)[:5])
+                r["demb_bytes_top"].append(np.argsort(-ee)[:5])
+                r["dB_byte_participation"].append(float(eb.sum() ** 2 / np.sum(eb ** 2)))
+                r["demb_byte_participation"].append(float(ee.sum() ** 2 / np.sum(ee ** 2)))
+        P.pop(s)
+    pickle.dump(out, open(os.path.join(CACHE, "blind", "pairs.pkl"), "wb"))
+    log("blind pairs done", len(st))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "frames":
@@ -1900,6 +2570,18 @@ if __name__ == "__main__":
         power_one(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
     elif cmd == "mkshape":
         make_shape_variants(sys.argv[2], float(sys.argv[3]), float(sys.argv[4]))
+    elif cmd == "pca":
+        pca_events(sys.argv[2])
+    elif cmd == "transport":
+        transport()
+    elif cmd == "mbarspec":
+        S = mbar_spectrum_run(sys.argv[2])
+        pickle.dump(S, open(os.path.join(CACHE, "pca", f"mbar_{sys.argv[2]}.pkl"), "wb"))
+        log("mbar spectrum done", sys.argv[2], ep_intervals(S))
+    elif cmd == "blind":
+        blind(sys.argv[2])
+    elif cmd == "blindpairs":
+        blind_pairs(every=int(sys.argv[2]) if len(sys.argv) > 2 else 1)
     elif cmd == "smooth":
         smooth_fit(sys.argv[2], float(sys.argv[3]), float(sys.argv[4]))
     elif cmd == "evalsmooth":
