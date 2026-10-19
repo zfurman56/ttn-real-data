@@ -32,6 +32,12 @@ saved cfgs of old-style runs are unchanged):
                       replicated per position; small_balanced = tied balancing of copy 0, replicate, then the per-bond min-norm point
                       (gauge.min_norm_chain_untied); log_charge records one drift per state bond and per input leg
                       (chain_untied_charges); init_rank: every state bond rank r, aligned.
+  init_params=path    start from a saved parameter file (leaf order of ckpt_*.npz), applied after the init / balancing.
+  start_step=S        (with init_params) begin at step S: the data-key sequence is replayed, so the batches after S are exactly
+                      those of a run started at 0 (intervention twins: same file unmodified vs modified). Charge drift is then
+                      measured from the provided parameters.
+  resume=True         save results/<name>/partial.json at every checkpoint and, if it exists, continue from the last checkpoint
+                      (same batch sequence; charge drift still measured from the step-0 init).
   x64=True            train in float64 (CPU single-thread: 2.4x slower at chi=16, batch 256; on the A10 GPU float64
                       throughput is ~1/32 of float32, so use it only for small CPU tests such as the stratum-invariance runs).
 """
@@ -653,6 +659,20 @@ def run(cfg):
         raise ValueError(cfg["init"])
     if steer and cfg.get("emb_row_scale_at", "pre") == "post":
         p = scale_emb_rows(p, cfg, task)
+    p_init = p  # the step-0 init (charge reference of an auto-resumed run)
+    if cfg.get("init_params"):  # opt-in: start from a saved parameter file (same leaf order as ckpt_*.npz / params.npz)
+        z = np.load(cfg["init_params"])
+        leaves, treedef = jax.tree_util.tree_flatten(p)
+        p = jax.tree_util.tree_unflatten(treedef, [jnp.asarray(z[str(i)], a.dtype) for i, a in enumerate(leaves)])
+        print(f"[{name}] init_params {cfg['init_params']}", flush=True)
+    start_step, resumed = int(cfg.get("start_step", 0)), None
+    if cfg.get("resume") and os.path.exists(os.path.join(out_dir, "partial.json")):  # opt-in: continue from the last checkpoint
+        resumed = json.load(open(os.path.join(out_dir, "partial.json")))
+        z = np.load(os.path.join(out_dir, f"ckpt_{resumed['step']}.npz"))
+        leaves, treedef = jax.tree_util.tree_flatten(p)
+        p = jax.tree_util.tree_unflatten(treedef, [jnp.asarray(z[str(i)], a.dtype) for i, a in enumerate(leaves)])
+        start_step = int(resumed["step"])
+        print(f"[{name}] resuming at step {start_step}", flush=True)
     joint = cfg["form"] == "joint"
     n_params = int(sum(np.prod(a.shape) for a in jax.tree_util.tree_leaves(p)))
 
@@ -687,14 +707,20 @@ def run(cfg):
     log_charge = bool(cfg.get("log_charge")) and cfg["model"] in ("mpslm", "mpslm_untied")
     if log_charge:
         cfn = chain_untied_charges if cfg["model"] == "mpslm_untied" else chain_charges
-        D0 = [c[0] for c in cfn(p, out_kind(cfg) == "ce")]
+        D0 = [c[0] for c in cfn(p_init if resumed else p, out_kind(cfg) == "ce")]
         charge = lambda p: {"charge_rel": charge_rel_drift(p, D0, out_kind(cfg) == "ce", cfn)}
     else:
         charge = lambda p: {}
-    m0, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=out_kind(cfg))
-    curve.append({"step": 0, **m0, **charge(p)})
-    step, t0, t_compute = 0, time.time(), 0.0
     CH = 50
+    if resumed:
+        curve, train_loss = resumed["curve"], resumed["train_loss"]
+    else:
+        m0, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=out_kind(cfg))
+        curve.append({"step": start_step, **m0, **charge(p)})
+    step, t0, t_compute = start_step, time.time(), 0.0
+    assert step % CH == 0, "start_step must be a multiple of the 50-step chunk"
+    for _ in range(step // CH):  # replay the data-key sequence: the batches after step S are those of a run started at 0
+        kdata, _k = jax.random.split(kdata)
     chunk = jax.jit(lambda p, s, kk: train_chunk(p, s, kk, CH))
     marks = sorted({max(CH, int(round(m / CH)) * CH) for m in marks})
     ckpt_marks = ckpt_steps(cfg["steps"], cfg["ckpts"], CH)
@@ -709,9 +735,13 @@ def run(cfg):
     def save_ckpt(step, p):
         np.savez(os.path.join(out_dir, f"ckpt_{step}.npz"),
                  **{str(i): np.asarray(a) for i, a in enumerate(jax.tree_util.tree_leaves(p))})
+        if cfg.get("resume"):
+            with open(os.path.join(out_dir, "partial.json.tmp"), "w") as f:
+                json.dump({"step": step, "curve": curve, "train_loss": train_loss}, f)
+            os.replace(os.path.join(out_dir, "partial.json.tmp"), os.path.join(out_dir, "partial.json"))
 
-    if cfg["ckpts"] or cfg.get("ckpt_every") or cfg.get("ckpt_dense"):
-        save_ckpt(0, p)
+    if (cfg["ckpts"] or cfg.get("ckpt_every") or cfg.get("ckpt_dense")) and not resumed:
+        save_ckpt(step, p)
     jax.block_until_ready(chunk(p, state, kdata))  # compile outside the timer
     while step < cfg["steps"]:
         nxt = next(s for s in stops if s > step)
