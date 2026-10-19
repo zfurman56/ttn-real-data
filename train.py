@@ -28,6 +28,10 @@ saved cfgs of old-style runs are unchanged):
                       balancing gauge e -> e T + c is common to all rows, so the scaled row's offset from the translation c stays
                       scaled); "post": after balancing (the charge D_in then changes by (s^2 - 1) e_x e_x^T; charge drift is
                       measured from the steered init).
+  model="mpslm_untied"  untied MPS LM (models.mpslm_untied_apply): per-position A[t], B[t], emb[t]; init = the tied init
+                      replicated per position; small_balanced = tied balancing of copy 0, replicate, then the per-bond min-norm point
+                      (gauge.min_norm_chain_untied); log_charge records one drift per state bond and per input leg
+                      (chain_untied_charges); init_rank: every state bond rank r, aligned.
   x64=True            train in float64 (CPU single-thread: 2.4x slower at chi=16, batch 256; on the A10 GPU float64
                       throughput is ~1/32 of float32, so use it only for small CPU tests such as the stratum-invariance runs).
 """
@@ -306,6 +310,15 @@ def build_model(cfg, task, key):
         info["targets_per_example"] = n
         return p, loss, (lambda p, x: M.mpslm_apply(p, x, all_positions=False)), info, None
 
+    if cfg["task"] == "text" and m == "mpslm_untied":  # report 3: per-position A[t], B[t], emb[t] (init = tied init replicated)
+        n, V = cfg["n"], task["V"]
+        p = M.untie_mpslm(M.init_mpslm(key, V, cfg["chi"], cfg["d"], init_scale=cfg["init_scale"], copy=cfg["copy"]), n)
+        loss = lambda p, x, y: sq(M.mpslm_untied_apply(p, x).reshape(-1, V),
+                                  jnp.concatenate([x[:, 1:], y[:, None]], 1).reshape(-1))
+        info["flops"] = int(n * 2 * (cfg["chi"] ** 2 * cfg["d"] + cfg["chi"] * V))
+        info["targets_per_example"] = n
+        return p, loss, (lambda p, x: M.mpslm_untied_apply(p, x, all_positions=False)), info, None
+
     if cfg["task"] == "text" and m == "lttn":
         n, V = cfg["n"], task["V"]
         L = int(np.log2(n))
@@ -431,7 +444,17 @@ def balance_init(p, cfg, tree):
     """init='small_balanced': move the (small, random) initial model to the min-norm point of its gauge orbit, so every
     conserved bond imbalance of gradient flow starts at 0. For log-loss outputs the softmax-invisible row means of B are
     removed first (their gradient is 0, so they stay 0)."""
-    if cfg["model"] == "mpslm":
+    if cfg["model"] == "mpslm_untied":  # tied small_balanced init of copy 0, replicated, then the per-bond min-norm point
+        p0 = {"A": p["A"][0], "B": p["B"][0], "emb": p["emb"][0], "h0": p["h0"]}
+        if out_kind(cfg) == "ce":
+            p0 = {**p0, "B": p0["B"] - jnp.mean(p0["B"], 1, keepdims=True)}
+        p0, info0 = GA.min_norm_chain(p0, iters=2000, affine=cfg.get("balance_affine", False))
+        print(f"[{cfg['name']}] tied small_balanced init: norm^2 {info0['norm_trained']:.4g} -> {info0['norm_min']:.4g}", flush=True)
+        p = M.untie_mpslm(p0, p["A"].shape[0])
+        if cfg.get("init_rank"):
+            p = lowrank_init(p, cfg, tree, jax.random.PRNGKey(cfg["seed"] + 7))
+        p, info = GA.min_norm_chain_untied(p, iters=cfg.get("balance_iters", 3000), affine=cfg.get("balance_affine", False))
+    elif cfg["model"] == "mpslm":
         if out_kind(cfg) == "ce":
             p = {**p, "B": p["B"] - jnp.mean(p["B"], 1, keepdims=True)}
         p, info = GA.min_norm_chain(p, iters=2000, affine=cfg.get("balance_affine", False))
@@ -482,6 +505,14 @@ def lowrank_init(p, cfg, tree, key):
             out = {**p, "A": np.einsum("ai,ijk,kb->ajb", Pu, A, Pw)}
         else:
             raise ValueError(mode)
+    elif cfg["model"] == "mpslm_untied":  # every state bond k: rank r, aligned (A[k-1] out-leg, A[k] in-leg, B[k-1] rows)
+        A, Bm = np.array(p["A"], np.float64), np.array(p["B"], np.float64)
+        Tn, chi = A.shape[0], A.shape[1]
+        h0 = np.asarray(p["h0"], np.float64)
+        Ps = [proj(chi, h0 / np.linalg.norm(h0))] + [proj(chi) for _ in range(Tn)]
+        A = np.stack([np.einsum("ai,ijk,kb->ajb", Ps[t], A[t], Ps[t + 1]) for t in range(Tn)])
+        Bm = np.stack([Ps[t + 1] @ Bm[t] for t in range(Tn)])
+        out = {**p, "A": A, "B": Bm, "h0": h0 @ Ps[0]}
     elif cfg["model"] == "ttn":
         assert not cfg["shared"], "init_rank for trees needs untied cores"
         n = tree.n_leaves
@@ -518,6 +549,14 @@ def reproject_lowrank(p, cfg, tree):
         return U @ U.T
 
     dt = jnp.float64 if cfg.get("x64") else jnp.float32
+    if cfg["model"] == "mpslm_untied":
+        A, Bm = np.array(p["A"], np.float64), np.array(p["B"], np.float64)
+        Tn = A.shape[0]
+        Ps = [top(np.asarray(p["h0"], np.float64)[:, None])] + [top(A[t].reshape(-1, A.shape[-1]).T) for t in range(Tn)]
+        A = np.stack([np.einsum("ai,ijk,kb->ajb", Ps[t], A[t], Ps[t + 1]) for t in range(Tn)])
+        Bm = np.stack([Ps[t + 1] @ Bm[t] for t in range(Tn)])
+        out = {**p, "A": A, "B": Bm, "h0": np.asarray(p["h0"], np.float64) @ Ps[0]}
+        return jax.tree_util.tree_map(lambda a: jnp.asarray(a, dt), out)
     if cfg["model"] == "mpslm":
         if cfg.get("init_rank_mode", "aligned") != "aligned":
             return p
@@ -555,9 +594,31 @@ def chain_charges(p, ce):
     return [(P - N, P, N), (E.T @ E - GA_, E.T @ E, GA_)]
 
 
-def charge_rel_drift(p, D0, ce):
+def chain_untied_charges(p, ce):
+    """Untied MPS LM: one conserved charge per state bond k = 0..T (bond 0: h0 h0^T - G_in(A[0]); bond k: G_out(A[k-1]) -
+    G_in(A[k]) - B[k-1] B[k-1]^T; bond T: G_out(A[T-1]) - B[T-1] B[T-1]^T) and per input leg t (emb[t]^T emb[t] - G_leg(A[t])
+    without the constant channel). B row-centred for log-loss. Returns [(D, G_left, G_right)]: bonds 0..T, then legs 0..T-1."""
+    A_, h0, B, E = (np.asarray(p[k], np.float64) for k in ("A", "h0", "B", "emb"))
+    if ce:
+        B = B - B.mean(2, keepdims=True)
+    Tn = A_.shape[0]
+    Gout = [np.einsum("ijk,ijl->kl", A_[t], A_[t]) for t in range(Tn)]
+    Gin = [np.einsum("ijk,ljk->il", A_[t], A_[t]) for t in range(Tn)]
+    BB = [B[t] @ B[t].T for t in range(Tn)]
+    out = []
+    for k in range(Tn + 1):
+        P = np.outer(h0, h0) if k == 0 else Gout[k - 1]
+        N = (Gin[k] if k < Tn else 0) + (BB[k - 1] if k > 0 else 0)
+        out.append((P - N, P, N))
+    for t in range(Tn):
+        G = np.einsum("ijk,ilk->jl", A_[t], A_[t])[1:, 1:]
+        out.append((E[t].T @ E[t] - G, E[t].T @ E[t], G))
+    return out
+
+
+def charge_rel_drift(p, D0, ce, fn=None):
     return [float(np.linalg.norm(D - d0) / (np.linalg.norm(Go) + np.linalg.norm(Gi)))
-            for (D, Go, Gi), d0 in zip(chain_charges(p, ce), D0)]
+            for (D, Go, Gi), d0 in zip((fn or chain_charges)(p, ce), D0)]
 
 
 # --------------------------------------------------------------------------- main
@@ -579,7 +640,7 @@ def run(cfg):
     p, loss, predict, info, tree = build_model(cfg, task, kinit)
     if cfg.get("x64"):
         p = jax.tree_util.tree_map(lambda a: jnp.asarray(a, jnp.float64), p)
-    if cfg.get("init_rank"):
+    if cfg.get("init_rank") and cfg["model"] != "mpslm_untied":  # (untied: imposed inside balance_init, after replication)
         p = lowrank_init(p, cfg, tree, jax.random.fold_in(kinit, 7))
     steer = cfg.get("emb_row_scale")
     if steer and cfg.get("emb_row_scale_at", "pre") == "pre":
@@ -623,10 +684,11 @@ def run(cfg):
     Xc, yc = task["evset"]("val", cfg["n_eval_curve"])
     marks = log_steps(cfg["steps"])
     curve, train_loss = [], []
-    log_charge = bool(cfg.get("log_charge")) and cfg["model"] == "mpslm"
+    log_charge = bool(cfg.get("log_charge")) and cfg["model"] in ("mpslm", "mpslm_untied")
     if log_charge:
-        D0 = [c[0] for c in chain_charges(p, out_kind(cfg) == "ce")]
-        charge = lambda p: {"charge_rel": charge_rel_drift(p, D0, out_kind(cfg) == "ce")}
+        cfn = chain_untied_charges if cfg["model"] == "mpslm_untied" else chain_charges
+        D0 = [c[0] for c in cfn(p, out_kind(cfg) == "ce")]
+        charge = lambda p: {"charge_rel": charge_rel_drift(p, D0, out_kind(cfg) == "ce", cfn)}
     else:
         charge = lambda p: {}
     m0, _ = evaluate(predict_j, p, Xc, yc, task["C"], joint, kind=out_kind(cfg))

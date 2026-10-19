@@ -347,3 +347,38 @@ def mpslm_apply(p, x, all_positions=True):
     scale = jnp.exp(jnp.cumsum(jnp.log(jnp.linalg.norm(leaf, axis=-1)), axis=1))[..., None]
     outs = outs * scale
     return outs if all_positions else outs[:, -1]
+
+
+# --------------------------------------------------------------------------- untied MPS language model (report 3)
+# Same as the MPS LM above but with per-position weights: A[t] [chi, d, chi], B[t] [chi, V], emb[t] [V, d-1] for t = 0..T-1
+# (T = window length), one h0. h_t = A[t](h_{t-1}, [1, emb[t](x_t)]), f_t = B[t] h_t. Every state bond t has its own gauge.
+def untie_mpslm(p, T):
+    """Replicate a tied MPS LM's parameters per position (same function on windows of length <= T)."""
+    rep = lambda a: jnp.broadcast_to(a, (T,) + a.shape)
+    return {"A": rep(p["A"]), "B": rep(p["B"]), "emb": rep(p["emb"]), "h0": p["h0"]}
+
+
+def mpslm_untied_apply(p, x, all_positions=True):
+    """x [B, T'] tokens (T' <= number of positions) -> outputs [B, T', V] or [B, V] (last)."""
+    Bsz, Tn = x.shape
+    A, Bm, E = p["A"][:Tn], p["B"][:Tn], p["emb"][:Tn]
+    leafE = E[jnp.arange(Tn)[None, :], x]  # [B, T', d-1]: position t uses emb[t]
+    leaf = jnp.concatenate([jnp.ones(x.shape + (1,)), leafE], -1)
+    h = jnp.broadcast_to(p["h0"], (Bsz, p["h0"].shape[0]))
+    lg = jnp.zeros(Bsz)
+
+    def step(carry, inp):
+        h, lg = carry
+        lt, At, Bt = inp
+        v = jnp.einsum("bi,bj,ijk->bk", h, lt, At)
+        vn = jnp.linalg.norm(v, axis=-1, keepdims=True) + 1e-30
+        h, lg = v / vn, lg + jnp.log(vn[:, 0])
+        out = (h @ Bt) * jnp.exp(jnp.clip(lg, -60.0, 60.0))[:, None]
+        return (h, lg), out
+
+    leafn = leaf / jnp.linalg.norm(leaf, axis=-1, keepdims=True)
+    (_, _), outs = jax.lax.scan(step, (h, lg), (jnp.swapaxes(leafn, 0, 1), A, Bm))
+    outs = jnp.swapaxes(outs, 0, 1)
+    scale = jnp.exp(jnp.cumsum(jnp.log(jnp.linalg.norm(leaf, axis=-1)), axis=1))[..., None]
+    outs = outs * scale
+    return outs if all_positions else outs[:, -1]

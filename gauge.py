@@ -193,3 +193,39 @@ def _lbfgs(f, v0, iters, tol):
             break
         prev = val
     return v
+
+
+# ---------------------------------------------------------------------------------------------- untied chain (report 3)
+def chain_untied_apply(p, Ss, Sis, Ts, Tis, cs=None):
+    """Untied MPS LM (models.mpslm_untied_apply): state-bond gauges S_k, k = 0..T (bond 0 = h0 | A[0] in-leg; bond k = A[k-1]
+    out-leg | A[k] in-leg and B[k-1]; bond T = A[T-1] out-leg | B[T-1]); per-position affine input-leg gauges (T_t, c_t)
+    acting like chain_apply's: A[t] -> S_t^-1 A[t] S_{t+1}, h0 -> h0 S_0, B[t] -> S_{t+1}^-1 B[t], emb[t] -> emb[t] T_t + c_t."""
+    A, E, Bm = p["A"], p["emb"], p["B"]
+    Tn = A.shape[0]
+    As, Es, Bs = [], [], []
+    for t in range(Tn):
+        At = jnp.einsum("jl,ilk->ijk", Tis[t], A[t][:, 1:])
+        A0 = A[t][:, :1] if cs is None else A[t][:, :1] - jnp.einsum("l,ilk->ik", cs[t] @ Tis[t], A[t][:, 1:])[:, None]
+        At = jnp.concatenate([A0, At], 1)
+        As.append(jnp.einsum("ai,ijk,kb->ajb", Sis[t], At, Ss[t + 1]))
+        Es.append(E[t] @ Ts[t] if cs is None else E[t] @ Ts[t] + cs[t])
+        Bs.append(Sis[t + 1] @ Bm[t])
+    return {**p, "A": jnp.stack(As), "emb": jnp.stack(Es), "B": jnp.stack(Bs), "h0": p["h0"] @ Ss[0]}
+
+
+def min_norm_chain_untied(p, iters=2000, tol=1e-9, affine=True):
+    p = jax.tree_util.tree_map(lambda a: jnp.asarray(a, jnp.float64 if jax.config.jax_enable_x64 else jnp.float32), p)
+    Tn, chi, d1 = p["A"].shape[0], p["A"].shape[1], p["emb"].shape[2]
+    n1, n2 = _nsym(chi), _nsym(d1)
+    nS, nT = (Tn + 1) * n1, Tn * n2
+
+    def unpack(v):
+        Xs = [_sym_from_vec(v[k * n1:(k + 1) * n1], chi) for k in range(Tn + 1)]
+        Ys = [_sym_from_vec(v[nS + t * n2:nS + (t + 1) * n2], d1) for t in range(Tn)]
+        cs = v[nS + nT:].reshape(Tn, d1) if affine else None
+        return ([_expm_sym(X) for X in Xs], [_expm_sym(X, -1) for X in Xs], [_expm_sym(Y) for Y in Ys],
+                [_expm_sym(Y, -1) for Y in Ys], cs)
+
+    f = lambda v: chain_norm(chain_untied_apply(p, *unpack(v)))
+    v = _lbfgs(f, jnp.zeros(nS + nT + (Tn * d1 if affine else 0)), iters, tol)
+    return chain_untied_apply(p, *unpack(v)), {"norm_trained": float(chain_norm(p)), "norm_min": float(f(v)), "affine": affine}

@@ -84,6 +84,20 @@ parameter tensors per checkpoint. Final loss 1.25 bits/byte (= Adam). Charge dri
     needed, though log(dl/dt) is linear in l). Slow coordinate unidentified; lead: the cross-word read/write directions inside A
     (the slowest contexts are word starts after a subject or name).
 
+## Untied chain (report3/untied.py, data/untied.json): same topology/objective/init/SGD, per-position A_t, B_t, emb_t
+16. **Tying adds little qualitatively.** Same early quanta (space+vowel Q1 cos 0.93; byte learning order Spearman 0.81), same direction-card
+    themes, same few-component switch-on (softer: first switch-on 3x wider). Late features are slower, not absent: at the tied checkpoint
+    with matched loss (58k), reset 0.24 / priming 0.08 / non-local 0.22–0.24 = untied final. Differences: (a) positions escape as a wave
+    (first A_out increment 1.75k at position 0 … 22.5k at position 15) vs all at once; (b) positions partly specialise (byte→byte map corr
+    with position 15: 0.71–0.93 vs ≥0.96 tied at matched loss), readout rank grows with position (9→32); (c) the tied-only "anti-copy"
+    effect (writing an arbitrary 2nd letter lowers that letter: -1.03 tied, -0.06 untied) survives at matched loss. Final loss worse
+    untied (positions 8–15: 1.37 vs 1.25 bits/byte). Seed 1 reproduces.
+17. **Dynamics.** Untied keeps exact per-bond charge (≤3e-5) and invariant strata (leak at precision floor vs 0.06–0.19 tied). Still a
+    log(1/eps) clock, 1.6x steeper (5.9k vs 3.6k steps per unit ln(1/eps); R² 0.995); cascade order robust across eps (τ 0.94/0.91).
+    Late eps dependence: memory rate and reset collapse by RESCALE in untied (by shift in tied); non-local gain collapses by SHIFT in both,
+    so the absolute shift is not purely a tied-core fingerprint. Both models are past the edge of stability at the first escape (lr·λ ≈ 3.2);
+    charge drift at bpb 4: tied 0.29, untied ≤0.09 per bond.
+
 ## Open threads
 - Stable synthetic copy run (clipping or lower lr) to measure the copy step's size/sharpness.
 - Clean dependency test (a corpus edit that moves a capital's local quantum).
