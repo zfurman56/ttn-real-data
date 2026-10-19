@@ -1,5 +1,24 @@
 {
- "_notes": [],
+ "_notes": [
+  "Model check: the toy tied/untied MPS equals models.mpslm_apply / mpslm_untied_apply to ~1e-15 (f64); the population loss is an exact sum over V^(n+1) windows. The toy contracts the unnormalised multilinear state, so every gradient includes the log-norm scale paths. (The real model clips the log-norm at +-60; that never binds here.)",
+  "Time is tau = lr*steps. lr halving: canonical t_half 32.28 (lr .05) vs 32.20 (lr .025); natural lag-1 escape t_half 2557.1/2557.3/2557.6 at lr .025/.05/.1 (pointwise deviation during the steep rise 2.5%/7%).",
+  "SGD (batch 512, same lr) adds essentially nothing: canonical t_half 32.35+-0.06 vs GD 32.28; natural small-init escapes: V=2 lag 1 eps .1 2556/2561 vs 2558; V=2 lag 2 eps .2 1542/1532 vs 1541; V=4 lag1+lag2 eps .3 (215, 297) vs (215, 298). Noise neither seeds nor delays these modes; the deterministic flow is the whole story at this batch size.",
+  "Strength s three ways (patterns +-1, unit variance): joint covariance E[phi(x_{t+1-d}) psi(x_{t+1})], conditional deviation (the kernel coefficient), and partial correlation given the intermediate tokens. They coincide for a lone planted mode; with lag 1 + lag 2 they differ (V=2: joint 0.378, cond 0.1, partial 0.1; V=4 S1->S2: joint 0.1, cond 0.1, partial 0.087). The theory's drive is NONE of them exactly: kappa = residual drive E[(r . rho_hat)(write content)] of the CURRENT model. At the V=4 plateau the exact kappa is 0.0121; the data-side formula (fraction of positions x content x s/sqrt V) gives 0.0169 with cond (+39%), 0.0146 with partial (+20%), 0.0123 with the measured model residual (+2%). Partial is the closest data-only proxy; the residual is lower still because the model learned a spurious lag-1 S1->S2 piece during the lag-1 escape that pre-explains part of the lag-2 correlation.",
+  "Canonical regime A (hand-built tied state, carrier c=1 established, write/read seeds 1e-3): the exact slice loss is L0 - kappa a b + Phi/2 a^2 b^2 to quartic order (every other coefficient < 1e-18): tying preserves the two-factor form at a clean saddle. kappa = (n_pos/n) c sqrt(n_u) s_w exactly (0.18183 predicted = measured).",
+  "Seed law: t_half grows by 2.762 per e-fold of 1/f0 vs 1/(2 kappa) = 2.750 (0.4%). Balance (Astra 2): unbalancing a,b at fixed f0 by q=30 shortens t_half by 14.9, predicted 14.9. Readout mobility (Astra 3): rate ~ q^0.48 (theory 0.5). Carrier power (Astra 4): kappa ~ c^1.000, measured rate ~ c^0.96 for c>=1 (one power; for c<=0.5 a competing backbone-modulation mode with kappa'=0.085 takes over).",
+  "Where the fixed-coefficient two-factor ODE fails even on the canonical state: t_half is 11% late (35.8 vs 32.3; a constant 3.5 tau offset for every seed). Cause 1: the 'established' path factors are not fixed: their charges with the write (a^2-c^2, a^2-h0^2, a^2-eta^2, conserved to <=1.4e-3) force carrier, h0 and embedding to grow 14%, 14%, 7.5% during the escape. Cause 2 (tying): the shared core's backbone eigenvalue rho enters position t as rho^(t-lag) and rises transiently 1.00 -> 1.19. Corrected reduced equation: all path factors dynamical with their charges + rho with multiplicity (t-lag) per position, quadratic CE per position: t_half 32.14 vs 32.28 (-0.4%), pointwise max error 3.3% (of which 3% is the quadratic-CE saturation level); the exact 6-coordinate slice (5 path factors + rho) reproduces GD to 1e-4 tau.",
+  "Per-pair charge under tying: conserved on the canonical state (a^2-b^2 drift 3e-4 relative). On natural plateaus the pair charge measured on fixed directions drifts 3-5% (clean plateaus) up to 26-28% (unclean ones): the mode's directions rotate and the bond charge is shared with the in-leg of the next core (w2 -> reset) and with other modes.",
+  "Untied vs tied: canonical untied rate is 1/5.80 of tied (prediction 1/n_pos = 1/6); natural V=4 lag-1 + lag-2: untied t1, t2 1.4-2.2x later than tied at the same eps.",
+  "Regime B (carrier must be grown), canonical with N small factors on one path: ln t vs ln 1/delta slopes 1.13 (N=3; 0.97 between delta .03 and .01), 2.05 (N=4), 3.03 (N=5) = N-2; Fable's t* = delta^-(N-2)/((N-2) kappa_N) with kappa_N measured is within 0.3-3.5%, the corrected chain+rho equation within 0.1%.",
+  "Effective order from a small init is NOT 2 for the first modes: uniform-eps init, ln t vs ln 1/eps -> 2.0 for lag 1 (4 small factors: h0, write, embedding, read) and -> 3 for lag 2 alone (5 small factors; local slopes V=2 3.8->3.1; V=4 2.3->2.7; V=4 chi=4 2.9). The balanced N-factor law with kappa_N computed from the data at theta=0 fits with ONE effective seed constant: x0 = 0.74 eps (lag 1, constant over eps 0.3-0.05), 0.83-0.99 eps (lag 2). With the real report-3 init recipe (h0, B not scaled with eps) slopes are ~1.0 (lag 1) and 1.0-1.8 (lag 2).",
+  "Regime B vs A (dependency): V=4 lag-2 (S1->S2, s=0.1) alone escapes at tau 6106/17622/113211 (eps .3/.2/.1: power law); with lag 1 present it escapes 83/72/88 tau after lag 1 (t2 = 298/630/2534: 20x-45x faster); delay vs eps slope -0.06 (flat). Delay ~ 1/s2 (s2 .05 vs .2: ratio 3.7). In V=2 lag 2 shares lag 1's pattern and co-escapes with it (delay within +-0.7 tau). With spare bond dimension (chi=4) the delay grows like 40 x ln(1/eps) (49/65/93): the extra state direction carries an eps-scaled init seed (Fable seed type 1) instead of an endogenous one.",
+  "Natural late mode (V=4 chi=3, lag 1 learned, lag-2 S1->S2 not): the softest gauge-projected Hessian eigenvector at the plateau is a clean A x B pair (shares ~0.52/0.48), eigenvalue -kappa; seeds are endogenous (set by the lag-1 escape, ~10-15% of the final amplitude, eps-independent). About the mode's zero the slice is near two-factor on clean plateaus (pure curvatures 2-5% of kappa, cubic ab^2 24%), worse on unclean ones (pure curvatures 20-70% of kappa).",
+  "Natural late mode, point by point (coefficients and seeds from theta* only): fixed-coefficient two-factor ODE t_half +15..+18% on clean plateaus (eps .1/.05 uniform), +64..+84% / -16..-21% on unclean ones; frozen-rest exact 2-D slice +9%; FAILURE CAUSE: the stiff background (the learned lag-1 mode, embedding, h0: Hessian eigenvalues > 5 kappa) re-optimises as the mode grows. CORRECTION: slave it adiabatically. As an explicit reduced equation: the two-factor ODE with the adiabatic effective-loss coefficients (kappa unchanged +0.7%, Phi lowered 15%, cubic ab^2 removed): t_half +2.8% / +5.6% / +5.2% / chi=4 +3.3%, pointwise max error 4.3% / 5.1% / 8.3% / 1.9%; with the fitted quartic effective loss +2.3% / +1.1% / +2.1%. Unclean plateaus (eps .3, real recipe; lag 1 still converging at theta*) stay at 14-32% even corrected; chi=4 eps .2 has two near-degenerate channels and no clean plateau (reduction picks one channel and fails).",
+  "Polynomial order (Astra 1): canonical exact two-factor; natural: linear terms vanish at the mode zero, the leading extras are the cubic ab^2 term (~0.24 kappa) and pure-factor curvatures (small on clean plateaus); no third-order leading term for the late mode, i.e. it really is a two-small-factor mode.",
+  "Cancellation mixture (Astra 6): two window populations with lag-2 +-s in proportion p: kappa(p)/kappa(1) = 0.800/0.500/0.200/0.100 for p = .9/.75/.6/.55 = |2p-1| exactly; measured rates within 2% of 2 kappa. At p=1/2 from a grown state the amplitude first decays (0.31 -> 0.016 by tau 100) and then REGROWS to 0.03 as the model learns to tell the populations apart in context (loss drops below ln 2 toward the mixture Bayes 0.686): the two-factor algebraic decay holds only until the conflict-resolving higher-order mode takes over. Pure switch-off (iid data): algebraic decay, late log-log slope -0.95 (theory -1).",
+  "Competition: two orthogonal regime-A channels (canonical, V=4 chi=5): cross-Fisher F12 = 0 exactly at the saddle, yet together they are 3% faster (59.34 vs 61.17) because they share h0 and the backbone; the shared-factor chain model predicts 60.92 -> 59.11 (both -0.4%). Natural small-init pair of orthogonal lag-1 modes (4 small factors each, h0 shared): together 9-24% faster than alone (balanced shared-h0 ODE predicts -17%). Independent logistics with F12 fail by the shared factors, not by Fisher competition.",
+  "Bottom line: the reduced theory closes when (i) every factor on the mode's path (small or not) is a dynamical variable linked by the conserved bond charges, (ii) the tied backbone eigenvalue rho is included with multiplicity (t - lag), (iii) the stiff learned background is slaved adiabatically (renormalised Phi), (iv) the drive kappa is the current model's residual correlation with the carried write content (not the raw/joint data strength), and (v) the order N = number of small factors on the path (2 only once the carrier, embedding and h0 are established). With these the toy is predicted to 0.1-0.4% (canonical) and 2-6% (clean natural plateaus) with no trajectory fitting."
+ ],
  "verify": {
   "V2_chi2_n7": {
    "tied_rel_err": 4.948337098687435e-16,
@@ -4086,6 +4105,89 @@
     "independent_2factor_pred": "equal (F12=0)",
     "note": "h0 and backbone rho shared by both channels; their charges/multiplicity make the channels cooperate"
    }
+  },
+  "natural_small_init_lag1_pair": {
+   "rows": {
+    "0.3": {
+     "a": [
+      385.79502802397747,
+      null
+     ],
+     "a_mfinal": [
+      0.3095197177712981,
+      -4.375607104894824e-09
+     ],
+     "b": [
+      null,
+      449.3062232727997
+     ],
+     "b_mfinal": [
+      4.931972349825098e-06,
+      0.30951932929914144
+     ],
+     "ab": [
+      343.5143368200306,
+      341.51261227062577
+     ],
+     "ab_mfinal": [
+      0.30952007336242715,
+      0.3095209139589716
+     ]
+    },
+    "0.2": {
+     "a": [
+      956.4921303393373,
+      null
+     ],
+     "a_mfinal": [
+      0.30951961055891003,
+      1.2277898766100166e-05
+     ],
+     "b": [
+      null,
+      967.64539760495
+     ],
+     "b_mfinal": [
+      1.929610518087238e-05,
+      0.30951960164273995
+     ],
+     "ab": [
+      830.0977625181115,
+      822.0673586948354
+     ],
+     "ab_mfinal": [
+      0.3095200865286231,
+      0.30952167776167994
+     ]
+    },
+    "0.1": {
+     "a": [
+      4038.5439563642162,
+      null
+     ],
+     "a_mfinal": [
+      0.3095191324117794,
+      2.7325969647753157e-05
+     ],
+     "b": [
+      null,
+      3640.698898202725
+     ],
+     "b_mfinal": [
+      3.2889208285197904e-06,
+      0.3095197174907909
+     ],
+     "ab": [
+      3336.18590096446,
+      3303.9225262007203
+     ],
+     "ab_mfinal": [
+      0.3095201253235642,
+      0.3095222639798899
+     ]
+    }
+   },
+   "setup": "V=4, chi=3, n=5, uniform init; mode a = lag-1 S1->S1 s=0.3, mode b = lag-1 S2->S2 s=0.3; alone vs together"
   }
  },
  "canonical2": {
@@ -4204,8 +4306,9 @@
     "2": 0.43474098798075755,
     "3": 1.1282773545808285,
     "4": 2.045112619093166,
-    "5": NaN
-   }
+    "5": 3.03
+   },
+   "note": "N=5, delta=0.01 did not escape within tau 2e5 (its t_half entries are invalid); N=5 slope from delta 0.1, 0.03. N=2 is a log law (slope of ln t meaningless)."
   },
   "C8_cancellation": {
    "rows": [
@@ -15210,6 +15313,124 @@
       "h0": 0.04021740486007638
      },
      "geo_mean_norm_over_eps": 1.1321534123752377
+    }
+   ]
+  }
+ },
+ "_index": {
+  "verify": "toy forward == models.mpslm_apply / mpslm_untied_apply (rel err ~1e-15), exact-loss enumeration checks",
+  "canonical": "hand-built tied regime-A state (V=2, chi=3, n=7, lag-2 s=0.3): C1 slice polynomial, C2 reduced ODE vs GD, C2b corrected chain+rho, C3 seed law, C4 carrier power, C5 balance (Astra 2), C6 readout mobility (Astra 3)",
+  "canonical2": "C7 regime B (more small factors), C8 cancellation mixture (Astra 6), C9 untied, C10 SGD batch 512, C11 lr",
+  "competition": "canonical two orthogonal regime-A channels (V=4, chi=5) + shared-factor prediction; natural small-init pair of lag-1 modes",
+  "escape": "natural small-init escapes: t_half per mode vs eps, slopes of ln t vs ln 1/eps, lag-2 delay (tied/untied, uniform/real init)",
+  "natural_plateau": "natural late two-factor mode (V=4, lag-1 S1->S1 + lag-2 S1->S2): softest Hessian mode, slice polynomial, frozen/slice/adiabatic reductions, pair charge, effective polynomial, closed-form corrected ODE",
+  "regimeB_seed_check": "balanced N-factor law vs small-init escape times: implied effective seed / eps",
+  "sgd_natural": "SGD batch 512 vs GD for natural escapes",
+  "lr_check_natural_v2_lag1_eps0.1": "lr dependence of a natural escape in tau = lr*steps"
+ },
+ "sgd_natural": {
+  "v2_lag1_eps0.1": {
+   "t_half_gd": [
+    2557.558630366637
+   ],
+   "sgd": [
+    {
+     "seed": 0,
+     "t_half": [
+      2556.1401156653737
+     ],
+     "m_end": [
+      0.5606819091059575
+     ]
+    },
+    {
+     "seed": 1,
+     "t_half": [
+      2560.9935595423212
+     ],
+     "m_end": [
+      0.5434436717386818
+     ]
+    }
+   ]
+  },
+  "v2_lag2_eps0.2": {
+   "t_half_gd": [
+    1540.7456216987578
+   ],
+   "sgd": [
+    {
+     "seed": 0,
+     "t_half": [
+      1541.6918240806624
+     ],
+     "m_end": [
+      0.5372240994806088
+     ]
+    },
+    {
+     "seed": 1,
+     "t_half": [
+      1531.882686896554
+     ],
+     "m_end": [
+      0.5491524084317787
+     ]
+    }
+   ]
+  },
+  "v4_lag12_eps0.3": {
+   "t_half_gd": [
+    215.08085445039148,
+    298.47412705085287
+   ],
+   "sgd": [
+    {
+     "seed": 0,
+     "t_half": [
+      214.84684470904656,
+      296.88504683918984
+     ],
+     "m_end": [
+      0.5601119101722855,
+      0.08917172043647206
+     ]
+    },
+    {
+     "seed": 1,
+     "t_half": [
+      215.77849629760365,
+      296.43580912711803
+     ],
+     "m_end": [
+      0.5505870143955638,
+      0.0899187609465773
+     ]
+    }
+   ]
+  },
+  "v2_lag2_eps0.1": {
+   "t_half_gd": [
+    14920.18126093275
+   ],
+   "sgd": [
+    {
+     "seed": 0,
+     "t_half": [
+      14965.263016599156
+     ],
+     "m_end": [
+      0.5533213792829159
+     ]
+    },
+    {
+     "seed": 1,
+     "t_half": [
+      14917.008082338152
+     ],
+     "m_end": [
+      0.5410891381475367
+     ]
     }
    ]
   }
