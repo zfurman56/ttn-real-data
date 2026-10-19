@@ -1203,6 +1203,12 @@ def analyse():
             out[f"spectral_shape_eps{tag}"] = o
     if os.path.exists(os.path.join(CACHE, "pca", "pca_e01.pkl")):
         out["pca_events"] = an_pca()
+    vf = os.path.join(CACHE, "blind", "verdicts.json")
+    if os.path.exists(vf):
+        out["blind_tsmix"] = json.load(open(vf))
+    sf = os.path.join(CACHE, "blind", "scored.json")
+    if os.path.exists(sf):
+        out["blind_tsmix_scored"] = json.load(open(sf))
     out["_notes"] = notes(out)
     json.dump(r4(out), open(OUT, "w"), indent=1, ensure_ascii=False)
     log("wrote", OUT)
@@ -1355,8 +1361,20 @@ def notes(out):
                      "but the parameter velocity puts <1% of its M_bar change into the colliding pair's eigenframe-rotation generators "
                      "(the minimal-model forecast is >= 50%); localised-unit onset histograms are almost the same for seed 0 and seed 1 despite "
                      "the different event sequences. Eq. (A) needs a lag-resolved residual drive that is not defined on TinyStories; not tested.")
-    N.append("[VERDICT on H-tucker for the slow regime] Number of localised Tucker events found: 0 at <= 0.1 dex (detector power "
-             "~100% at natural sizes for growth, steal, rewiring), 0 specific (Tucker-concentrated) events at 0.3-0.5 dex; the only "
+    if "blind_tsmix_scored" in out:
+        N.append("[BLIND planted-in-TinyStories control, scored] Per-run detectors found no parameter event in any of the 5 runs, i.e. they "
+                 "MISSED the 3 planted runs (A, B, D); the planted runs were identified only from cross-run differences (B, D planted, E twin: "
+                 "correct; A vs C undecided), and the planted object was located correctly (readout columns of the target capitals A-P, "
+                 "embedding rows of the markers and key letters). Unblinded: the planted mode is a readout psi-contrast that grows with the "
+                 "functional timing (t50 43k / 59k / 90k for B / D / A vs functional 38.5k / 53k / 90k) but over 0.84-1.1 dex, spread over many "
+                 "B singular directions (<= 23% in any one) - not a new B singular direction - plus a tiny embedding phi-contrast (|.| 0.04-0.07). "
+                 "Matched injection (B's planted structure, |dtheta| 0.97) into the twin: D3 catches it at 0.1-0.3 dex but not at 0.6 dex unless "
+                 "4x larger. CORRECTION to the power claims above: with a strict rule (the injection must raise D3 >= 1.2x over the uninjected "
+                 "value at its location) TinyStories recovery is growth 12/12, 5/12, 0/12 and steals 4/6, 0/6, 0/6 at 0.1 / 0.3 / 0.5 dex "
+                 "(rewirings 6/6, 6/6, 5/6; shams 0/8). So the natural-TinyStories null excludes narrow (<= 0.1-0.3 dex) natural-size Tucker "
+                 "events, NOT ~0.5-1-dex ones like the planted quantum.")
+    N.append("[VERDICT on H-tucker for the slow regime] Number of localised Tucker events found: 0 at <= 0.1 dex (strict-rule detector power at "
+             "natural sizes: growth 12/12, rewiring 6/6, steal 4/6), 0 specific (Tucker-concentrated) events at 0.3-0.5 dex (where power is low: growth 5/12 and 0/12, steal 0/6 at 0.3 / 0.5 dex); the only "
              "over-threshold structure is a diffuse, all-block bend at 35k-130k. Cumulative ablation of identified events therefore "
              "accounts for 0% of the slow-regime gain (bpb -0.34, gain4 +0.19, reset +0.67, prime +0.27 bits); all of it sits in a smooth "
              "parameter trajectory (cubic in log t reproduces the function to R^2 0.86 on log-probs) whose Tucker spectra grow gradually "

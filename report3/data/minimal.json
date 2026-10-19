@@ -18,9 +18,13 @@
   "Round 4 item 1 (72 last-position impulse-response coefficients, exact F, K = J J^T): raw K_dd falls ~2.5-3x per lag (lag 1 ~7.5, lag 8 0.003-0.02) and grows 6x at lag 8 over the window; conditional mobility of lags 6-8 holding lags 1-4 fixed = 16% -> 34% -> 44% -> 58% of raw (near-collinearity with established responses, decreasing with time; Gram condition 3e5 -> 9e3). Natural residual in the lower half of Q = F^1/2 K F^1/2: 92-96%; in the lowest 10%: 7-10% early, 49% at 124k. BUT the last-position response model does not close: predicted hdot is 700-19000x too large and orthogonal (cos -0.07..+0.06), so Q cannot be read as rates.",
   "Positional conflict: per-output-position gradients cancel, |sum_t g_t| / sum_t |g_t| = 0.106 / 0.035 / 0.032 / 0.014 (tied, 10k-124k); the last position's gradient is 2-14x the total and nearly orthogonal to it. Each per-position loss is gauge-invariant (gauge share 4e-31: no telescoping part). Untied: 0.27 / 0.13 / 0.09 / 0.11 - the conflict comes from the objective (shorter prefixes have different Bayes coefficients) and tying strengthens it ~3-8x.",
   "Round 4 item 2 (white-input squared-loss conditioning rung, chi 16, 8 lags): linear RNN fractional half-times rise 2.5 -> 31 tau from lag 1 to lag 8 (x12 between lags 4 and 8); direct coefficients and response-space Gauss-Newton show no lag disparity (all ~2.5 tau = record resolution; lag 8 2.57 for GN). Conditioning (parametrisation) alone produces the lag-ordered clock; whitening it away removes it.",
-  "DECISIVE ABLATION, positional conflict FALSIFIED as the cause of slowness: training on the full-context (last) position only, with the same 1/n per-position weight, is SLOWER at full context than all-position training. Tied from the 20k checkpoint: gap 5.5e-4 vs 3.3e-4 at 76k (ratio 0.61, declining steadily from 1.0). Additive from init: slower throughout, equal by 165k. Tied from init never escapes on the last position alone (gap 0.4899 through 47k). The cancellation between positions is real, but the extra positions help rather than hold back the full-context fit. (Earlier unweighted last-position runs had an 8x effective lr and are superseded.)",
   "chi=32 (2 seeds, partial to 84k when written): late gap 6.2e-5 / 6.7e-5 vs 9.1e-5 for chi=16 at the same step; loss seed spread / late change 2.5% (chi=16 on the same window 0.8%). The ~10x drop in aggregate seed variance from chi 8 to 16 does NOT continue to 32 (no 1/chi law): the crossover is capacity (chi >= 16 needed to fit the 48 modes), not self-averaging. Runs were still in progress at hand-back.",
-  "BOTTOM LINE: the simplest rung that shows P1 is the tied multiplicative chain at chi 16 (V 4, window 8) on a weak broad spectrum; an additive linear RNN also has a full-context slow regime (slope -0.44, optimisation-limited, floor ~0). The lag-ordered clock reproduces in a white-input squared-loss linear RNN and vanishes under direct-coefficient or response-space Gauss-Newton training: parametrisation conditioning (shared Krylov directions: attenuation ~e^{-1.1 d} plus collinearity with established lags) is sufficient for the lag-ordered slow learning. Falsified in the minimal model: independent two-factor channels, v3's lambda ~ s^2, exceptional-point events, eq. (A), interference-limited transport, slaving of A0 alone, positional conflict. Transport (Mbar spectrum) is slaved, not the clock."
+  "DECISIVE ABLATION, positional conflict FALSIFIED as the cause of slowness: training on the full-context (last) position only, with the same 1/n per-position weight, is SLOWER at full context than all-position training (tied from 20k: gap 5.5e-4 vs 3.3e-4 at 76k; additive from init: slower throughout, equal by 165k). Tied from init never escapes on the last position alone (gap 0.4899 through 47k).",
+  "GAUSS-NEWTON (exact population Fisher over all positions, damped, CG, eta 0.3) REMOVES THE SLOW REGIME AND THE LAG-ORDERED CLOCK in the chi-16 tied MPS. From 20k: gap 5.0e-4 -> 1.7e-5 in 20 GN steps (GD needs 180k more steps to reach 3.8e-5); lag 7/8 usage 0.19/0.21 -> 0.96/0.97 by 100 steps; fractional half-times lags 4-8 = 8/2/5/8/7 GN steps (GD: 57k/9.3k/37k/64k/73k). From init: gap 1.3e-5 after 40 GN steps, half-times 3-14 steps with no lag order (GD from init: 2k (lag 1) -> 76k (lag 8)). GN is limited by an all-position floor (~9.8e-6, a prefix-length compromise) and unconverged CG (median residual 0.96). The slow regime is parametrisation conditioning, not the function-space landscape.",
+  "GN spectrum at 20k (exact 1116x1116): 284 null (gauge/redundant) eigenvalues, 471 below lambda = 4e-6, max 18.6; the gradient's energy sits 96% at eigenvalues 1e-4..1e-2, but the natural-gradient step's energy sits 63% at 4e-6..1e-4 and 27% below lambda - the late progress lives in small-curvature directions that GD moves at lr*lambda ~ 1e-5..1e-6 per step.",
+  "SIMILARITY-TRANSFORM TEST (Astra 3, prospective): an exact GL(16) state-bond similarity (|X| = 0.94) found by ascent on the lag-8 probe's Euclidean mobility raises it 4.24x with logits invariant to 7e-15; the GD probe change ratio (transformed/original) is 4.58 after 50 steps (forecast 4x), decaying to 2.8 (200 steps) and 1.7 (3000) as the kernel evolves; the Gauss-Newton branches differ by only 25% in the probe path (vs 4.6x for GD). Late-lag learning speed is parametrisation-dependent at fixed function.",
+  "ITEM 4 (zero-fit given the measured kernel along the GD path): per-lag rate lr x mean eig(F^1/2 K F^1/2) over the lag-d response coefficients; with the RAW kernel the predicted fractional half-times for lags 5-8 are 1.4k/3.1k/7.3k/13.4k steps (3-12x too fast vs measured 9.3k/37k/64k/73k); with the CONDITIONAL kernel (holding all shorter lags fixed) 4.7k/18.3k/54.9k/85.1k (0.5-1.2x). Collinearity with established responses, not attenuation alone, sets the late clocks. Krylov structure: the M-part of the kernel between lags d, d' is sum_{k,k'} <u M^k, u M^k'> <M^(d-2-k) r, M^(d'-2-k') r> (plus write/read terms), a product of Krylov (Vandermonde in the eigenbasis of Mbar_sub) Grams, so attenuation ~ |mu|^2(d-1) and near-collinearity = near-degenerate Vandermonde columns; the measured Gram condition falls 3e5 -> 9e3 over the late window.",
+  "BOTTOM LINE (revised): the minimal model's slow regime (P1, frontier, log-t gain, lag-ordered clocks) is a CONDITIONING phenomenon of Euclidean GD on the tied multilinear (Prony) parametrisation: Gauss-Newton removes it, a function-preserving similarity transform changes it 4x, a white-input linear RNN shows the same lag disparity which direct coefficients and GN remove, and the conditional (collinearity-corrected) kernel predicts the late per-lag half-times within ~2x with no fit. Falsified in the minimal model: independent two-factor channels, v3's lambda ~ s^2, exceptional-point events, eq. (A), interference-limited transport, A0-only slaving, positional conflict as the cause. The transfer spectrum is slaved, not the clock."
  ],
  "preregistration_transport_front": {
   "written": "2026-10-19 17:05 UTC (before computing tests 1 and 4); minimal.json was accidentally truncated at 17:13 by a scratch script and this identical text restored at 17:14 UTC",
@@ -14542,5 +14546,188 @@
    "[1e-04,1e-02)": 0.09742903834316856,
    "[1e-02,inf)": 3.5071276195060195e-07
   }
+ },
+ "preregistration_item4": {
+  "written": "2026-10-19 22:44 UTC",
+  "plan": "zero-fit (given the measured kernel along the GD path): lambda_d(t) = lr x mean eigenvalue of F_dd^1/2 K_x F_dd^1/2 over the 9 lag-d last-position response coefficients, K_x = raw K_dd block or conditional on all shorter lags; predicted fractional half-time from int lambda_d dt = ln 2 from 20k; compared with the measured GD fractional half-times (lags 4-8: 57k, 9.3k, 37k, 64k, 73k steps).",
+  "caveat": "the last-position response model failed instantaneous closure (item 1), so this prediction is expected to be at best ordinal"
+ },
+ "item4_kernel_halftimes": {
+  "measured_half_steps": {
+   "1": null,
+   "2": null,
+   "3": null,
+   "4": 56564.0,
+   "5": 9333.0,
+   "6": 37404.0,
+   "7": 64281.0,
+   "8": 72776.0
+  },
+  "steps": [
+   19900.0,
+   21908.0,
+   24119.0,
+   26553.0,
+   29233.0,
+   32184.0,
+   35432.0,
+   39008.0,
+   42945.0,
+   47279.0,
+   52050.0,
+   57304.0,
+   63087.0,
+   69454.0,
+   76464.0,
+   84181.0,
+   92676.0,
+   102030.0,
+   112327.0,
+   123664.0,
+   136144.0,
+   149885.0,
+   165012.0,
+   181665.0,
+   200000.0
+  ],
+  "pred_half_steps_raw": {
+   "1": 14.221916534781485,
+   "2": 117.94641637126915,
+   "3": 245.5773836824519,
+   "4": 552.200675142205,
+   "5": 1360.1809400388665,
+   "6": 3100.386180826863,
+   "7": 7299.904891018443,
+   "8": 13415.831919710414
+  },
+  "rate_per_step_raw_start": [
+   0.04862679604286048,
+   0.0058506002125127445,
+   0.0027979526978381773,
+   0.0012383570048297569,
+   0.000496912379156223,
+   0.00021236972889832886,
+   8.55556122626937e-05,
+   4.2216328053775365e-05
+  ],
+  "rate_per_step_raw_end": [
+   0.05540927995598356,
+   0.00720738775110574,
+   0.004013894815217999,
+   0.002133451022969299,
+   0.001072780794942639,
+   0.0005562716883648786,
+   0.00029229316952003,
+   0.00020425544963816413
+  ],
+  "pred_half_steps_cond": {
+   "1": 14.221916534781485,
+   "2": 187.8882949674553,
+   "3": 406.19455412317257,
+   "4": 1300.083328226472,
+   "5": 4670.19457868527,
+   "6": 18329.4306811575,
+   "7": 54858.2211899136,
+   "8": 85118.49973704216
+  },
+  "rate_per_step_cond_start": [
+   0.04862679604286048,
+   0.003670022785791128,
+   0.00167968849643005,
+   0.000515183248546692,
+   0.0001286014656847489,
+   1.6702356443201114e-05,
+   1.0671111937676604e-06,
+   6.632851839262405e-07
+  ],
+  "rate_per_step_cond_end": [
+   0.05540927995598356,
+   0.004718906896473742,
+   0.0028243865841916043,
+   0.0014227156363018267,
+   0.0005867932566560896,
+   0.00020214882852061646,
+   5.645403667592381e-05,
+   2.7719275740306968e-05
+  ]
+ },
+ "preregistration_item5_tinystories_gn": {
+  "written": "2026-10-19 23:30 UTC",
+  "plan": "TinyStories tied MPS chi 64 (results/r3_a2_chi64_eps0.1_lr0.02), from checkpoints 31800 and 100700: damped Gauss-Newton / natural gradient, Hessian-free CG (40 iterations) on exact GN-vector products (softmax Fisher, every-position CE), a FRESH batch of 16384 train windows every step, Levenberg-Marquardt accept/reject on an independent fresh batch; 200 GN steps; held-out metrics every 10 steps with report3/slow.py Evaluator (val bpb on 8000 windows, reset, gain4, prime) + QR-Lyapunov memory length l. GD reference: the same run's own SGD continuation (its checkpoints' metrics from report3/data/_dyn/slow/real and lyap).",
+  "forecast": {
+   "conditioning": "if conditioning explains the TinyStories slow regime, a few hundred GN steps achieve what GD needs ~1e5 steps for (e.g. from 31.8k reach the 100k-400k values of bpb, gain4, prime, l), especially the long-context gains",
+   "data_or_noise_limited": "if TinyStories' slow regime is data- or noise-limited, GN gains little beyond its compromise floor (metrics move by less than GD's next ~10k steps)"
+  }
+ },
+ "chi_ladder_truncated150k": {
+  "chi8": {
+   "aggregate": {
+    "loss": 0.09632040823389336,
+    "gain_ge3": 0.19917410892508064,
+    "mean_lag": 0.14469997674851892,
+    "ell": 0.6284330532431198
+   },
+   "unit_onsets": [
+    {
+     "n_both": 679,
+     "corr_mu": -0.10311887807197573,
+     "median_abs_dmu": 0.21774854358997864
+    }
+   ],
+   "loss_end": [
+    0.9068738249488137,
+    0.9068728888996995
+   ]
+  },
+  "chi16": {
+   "aggregate": {
+    "loss": 0.006604751772994596,
+    "gain_ge3": 0.03104206814846798,
+    "mean_lag": 0.015205118289925924,
+    "ell": 0.07757705925789159
+   },
+   "unit_onsets": [
+    {
+     "n_both": 374,
+     "corr_mu": 0.9782779243135211,
+     "median_abs_dmu": 0.03324379905214414
+    },
+    {
+     "n_both": 388,
+     "corr_mu": 0.978789746236339,
+     "median_abs_dmu": 0.01662189952607207
+    },
+    {
+     "n_both": 425,
+     "corr_mu": 0.9841132563344812,
+     "median_abs_dmu": 0.03324379905214414
+    }
+   ],
+   "loss_end": [
+    0.9061910189044341,
+    0.9061956358954294,
+    0.9061933242004732
+   ]
+  },
+  "chi32": {
+   "aggregate": {
+    "loss": 0.018255198330613565,
+    "gain_ge3": 0.0182887228672842,
+    "mean_lag": 0.016059238104855,
+    "ell": 0.03232465615745353
+   },
+   "unit_onsets": [
+    {
+     "n_both": 347,
+     "corr_mu": 0.9488332392511056,
+     "median_abs_dmu": 0.04670726479619791
+    }
+   ],
+   "loss_end": [
+    0.9061697836608658,
+    0.9061735886840497
+   ]
+  },
+  "note": "all runs truncated at 150k steps for a like-for-like comparison (chi-32 runs were at 150k when computed)"
  }
 }

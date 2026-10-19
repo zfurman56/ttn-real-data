@@ -58,7 +58,8 @@
   "lr branches from identical checkpoints (rho 0.0625 at 30k, 60k; lr 0.02/0.01/0.005/0.0025; matched eta t 240): end amplitudes agree within 6-10%: the slow dynamics are gradient flow given the background; the lr-dependence of from-init runs is entirely the background created by the large-step escape overshoot.",
   "Untied rho=0.25 (lr 0.005) escapes 3.7x later than tied in eta t (rate ratio 3.4 position-averaged, 2.4-8.5 per position), not 13x as n_eff predicts; it escapes as a wave from the late window positions backward.",
   "lr 0.005 interventions (group A): two-factor structure confirmed causally (alpha-independent I1 delay ~200 eta t; linear growth with a frozen read; switch-off decay = read relaxation 2.8e-3 + carrier relaxation 3.0e-3 per eta t, additive). Pre-registered quantitative forecasts: I5-off marginal pass (-30%), I5-up 2x2 fail (-27%), I1 delay fail (2x), freeze-driven pass, read-only relaxation fail (3x).",
-  "I2 (lr 0.005, rho 0.0625): a read boost x10 or write boost x3 injected while the mode shrinks gives a lasting advance (x5.6 / x2.1 after 400 eta t); the non-planted control does nothing. Seeds set the clock; neither factor is fast at this strength; the read-curvature proxy for mu_r fails for weak modes (~20x too large)."
+  "I2 (lr 0.005, rho 0.0625): a read boost x10 or write boost x3 injected while the mode shrinks gives a lasting advance (x5.6 / x2.1 after 400 eta t); the non-planted control does nothing. Seeds set the clock; neither factor is fast at this strength; the read-curvature proxy for mu_r fails for weak modes (~20x too large).",
+  "TinyStories mixture positive control (lag 4, tied, lr 0.02, eps 0.1, 400k): planted channels escape early (t50 59k / 66k / 101k for p 0.03 rho 0.875 / p 0.03 rho 0.5 / p 0.01 rho 0.875) through an existing carrier; functional event: localized exponential lower half (~0.28 dex t10->t50), long upper creep; 10-90% width ~0.6 dex; twins flat; background bpb unchanged (+0.004)."
  ],
  "preregistration_B1_amendment": {
   "written": "2026-10-19 11:00 before inspecting r3_p_b1_r0.125_d4_t / r3_p_b1_r0.0625_d4_t (trained, not yet measured)",
@@ -13628,5 +13629,112 @@
   "design": "TinyStories train with planted episodes <unk> X 'X' 'Q' ';' Y (d=4) inserted after random spaces; X uniform over a-p, Y over A-P with P(y|x) = (1 + rho phi psi)/16 (phi S=7, psi S=11); p = fraction of bytes in episodes; rho=0 twins with identical episodes/marginals. Tied mpslm chi 64, lr 0.02, eps 0.1, batch 512, 400k steps (main-run recipe). Runs: (p 0.03, rho 0.5), (p 0.03, rho 0.875), (p 0.01, rho 0.875), twins (p 0.03, rho 0), (p 0.01, rho 0).",
   "sizing_forecasts": "informative-target fraction W_mix ~ p x 0.135 (4.1e-3 at p 0.03); coupling relative to the pure planted rho 0.25 run: g ratio = (W_mix s)/(0.135 x 0.226) = 0.117 (p .03, rho .875), 0.067 (p .03, rho .5), 0.039 (p .01, rho .875). If critically damped (rate ~ g): rates 2.5e-5 / 1.4e-5 / 0.8e-5 per step -> t50 ~ 3e5 / 6e5 / 1e6 steps (only the first lands inside 400k). If overdamped with a damping comparable to the planted runs (rate ~ g^2): none escapes within 400k. If the TinyStories background provides a ready carrier (cross-word structure) the escape is earlier than both.",
   "background_check": "TinyStories val bpb (clean val text) within 0.02 bits/byte of the main run r3_a2_chi64_eps0.1_lr0.02 at matched steps."
+ },
+ "tsmix_first_group_rates": {
+  "p0.03_r0.875": {
+   "rate_16k_32k": 0.000179,
+   "t_a=0.05": "~27k"
+  },
+  "p0.03_r0.5": {
+   "rate_24k_56k": 0.0001
+  },
+  "p0.01_r0.875": {
+   "rate_32k_80k": 8e-05
+  },
+  "scaling": "lambda ~ rho^1.03 p^0.73 (ready-carrier regime: linear in strength, sub-linear in episode density) - not the rho^2 of the overdamped pure-benchmark regime",
+  "twins": "p 0.03 rho 0: post-escape transient 5e-3 at 15k, then TinyStories-induced drift to 3.4e-3 by 64k; p 0.01 rho 0: |a| <= 1.4e-3 through 104k"
+ },
+ "preregistration_tsmix_weak": {
+  "written": "2026-10-19 21:53 before running, from the measured ready-carrier law lambda = 1.79e-4 (rho/0.875) (p/0.03)^0.73 per step (calibrated on the first mixture group); onset seed a0 ~ 5e-3 at ~20k (post-escape level); forecast quantity = the step at which a reaches 0.05 (exponential regime), t_0.05 = 20k + ln(0.05/a0)/lambda; weak modes may first decay ~10k (as p 0.01 rho 0.875 did), so +-15k tolerance plus +-30% on (t_0.05 - 20k).",
+  "forecasts_t_0.05": {
+   "p0.01_r0.5_d4": 70199.4804504994,
+   "p0.003_r0.875_d4": 89081.64294893619,
+   "p0.03_r0.25_d4": 65022.61355016291,
+   "p0.03_r0.875_d2": "<= 24k (W(d=2)/W(d=4) = 1.73 -> lambda >= 1.79e-4 x 1.73^0.73 = 2.4e-4; shorter transport can only make it faster)",
+   "p0.03_r0_d2 (twin)": "|a| < 5e-3 after the post-escape transient"
+  },
+  "growth_rates": {
+   "p0.01_r0.5_d4": 4.586870366645675e-05,
+   "p0.003_r0.875_d4": 3.333135974626533e-05,
+   "p0.03_r0.25_d4": 5.114285714285714e-05
+  }
+ },
+ "tsmix_first_group_result": {
+  "runs": {
+   "p0.03_r0.875": {
+    "t10": 30487,
+    "t50": 58677,
+    "t90": 138177,
+    "width_dex_10_90": 0.656,
+    "a_400k": 0.975,
+    "a_star": 1.354
+   },
+   "p0.03_r0.5": {
+    "t10": 37939,
+    "t50": 65963,
+    "t90": 155095,
+    "width_dex_10_90": 0.612,
+    "a_400k": 0.355,
+    "a_star": 0.549
+   },
+   "p0.01_r0.875": {
+    "t10": 68756,
+    "t50": 101399,
+    "t90": 251910,
+    "width_dex_10_90": 0.564,
+    "a_400k": 0.824,
+    "a_star": 1.354
+   }
+  },
+  "reference": "t10/t50/t90 relative to the final amplitude (a at 400k); a never reaches the Bayes a* (0.61-0.73 a*)",
+  "shape": "lower half localized (t10 -> t50 ~ 0.28 dex, exponential at 0.8-1.8e-4/step), upper half a long creep (t50 -> t90 ~ 0.37-0.40 dex): total 10-90% width ~0.6 dex, >2x the 0.21-0.27 dex of TinyStories' own early quanta",
+  "twins": "|a| <= 5e-3 throughout (post-escape transient at ~15k, then TinyStories-induced drift <= 3.4e-3)",
+  "background": "clean-text TinyStories bpb at 400k: 1.2827-1.2835 (p 0.03), 1.2784 (p 0.01) vs main run 1.2796: representative (within 0.004)",
+  "forecast_scoring": "pre-registered damped-planted sizing (t50 3e5 / 6e5 / 1e6 or no escape) FAILED; the pre-registered 'ready TinyStories carrier -> earlier' branch held. Escape onsets at ~16-32k right after the early cascade; rate lambda ~ rho^1.0 p^0.73."
+ },
+ "preregistration_lag_ladder": {
+  "written": "2026-10-19 23:35 before running",
+  "runs": "tied chi 64 eps 0.1 lr 0.005 rho 0.125 kappa 0.05: d = 1, 8, 12 and d = 4 with gap 6 (episode density halved: L_ep 12), 400k steps (eta t 2000); d = 4 gap 0 = the existing r3_p_b1_r0.125_d4_t_lr0.005 (growth rate 4.3e-3 per eta t over eta t 800-1400, t50 1678).",
+  "g_measured": "per-byte transport gain of the phi-contrast through the fillers in the rho=0 d=4 lr-0.005 background at eta t 200 (start of the growth phase): gamma_3 = 0.116 -> e^-g = 0.488, g = 0.718",
+  "law_C (conditioning, coordinator/minimal model)": "lambda(d) = lambda(4) [W(d)/W(4)]^q exp(-2 g (d-4)), W(d) = (17-d)/(16 (d+2+gap)) (coherent positions x episode frequency), q = 1 or 2",
+  "law_W (alternative: the mode builds its own carrier, as gamma_d 0.15 -> 0.9 in the d=4 escapes)": "lambda(d) = lambda(4) [W(d)/W(4)]^q, no exponential",
+  "numbers_per_eta_t": {
+   "d=1,gap=0": {
+    "W": 0.3333333333333333,
+    "conditioning_lin_W": 0.7866093478459708,
+    "conditioning_W2": 1.9362691639285436,
+    "W_only_lin": 0.010584615384615385,
+    "W_only_sq": 0.026054437869822488
+   },
+   "d=4,gap=0": {
+    "W": 0.13541666666666666,
+    "conditioning_lin_W": 0.0043,
+    "conditioning_W2": 0.0043,
+    "W_only_lin": 0.0043,
+    "W_only_sq": 0.0043
+   },
+   "d=8,gap=0": {
+    "W": 0.05625,
+    "conditioning_lin_W": 5.71663110059917e-06,
+    "conditioning_W2": 2.374600611018117e-06,
+    "W_only_lin": 0.0017861538461538462,
+    "W_only_sq": 0.000741940828402367
+   },
+   "d=12,gap=0": {
+    "W": 0.022321428571428572,
+    "conditioning_lin_W": 7.2604064097793e-09,
+    "conditioning_W2": 1.1967702873262582e-09,
+    "W_only_lin": 0.0007087912087912089,
+    "W_only_sq": 0.00011683371573481466
+   },
+   "d=4,gap=6": {
+    "W": 0.06770833333333333,
+    "conditioning_lin_W": 0.00215,
+    "conditioning_W2": 0.001075,
+    "W_only_lin": 0.00215,
+    "W_only_sq": 0.001075
+   }
+  },
+  "discriminators": "d=8 and d=12: law C predicts no escape within eta t 2000 (rates <= 1e-5); law W predicts escapes at ~1-6e-3. d=1: law C ~3e2 x faster than d=4, law W 2.5-6x. gap 6 vs gap 0 at d=4: both laws 0.5x (q=1) or 0.25x (q=2): the density test of q (and of the coherent-count factor 17-d, unchanged by the gap)."
  }
 }

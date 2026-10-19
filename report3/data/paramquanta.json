@@ -16,7 +16,8 @@
   "[PCA of the displacement, eps 0.1, 25k-400k, uniform log-t grid] energy shares PC1 0.898, PC2 0.079, PC3 0.016, PC4 0.004. The PC time courses are the generic modes of a smooth curve (PC k has k-1 turning points), with the same energies and C0.3 as the PCs of a quintic-smoothed trajectory (no events by construction). Sigmoid fits do not beat a quadratic for PC2/PC3 (gain -2.07 / -0.04). PC2's turning point sits at a fixed FRACTION of the analysis window (25k-400k: 10^4.82, 25k-250k: 10^4.74, 25k-150k: 10^4.66, 40k-400k: 10^4.99, 60k-400k: 10^5.08) - a window-locked Karhunen-Loeve mode, not an event at a fixed time. The same holds in the raw trained gauge (functional match cos 0.99), at eps 0.03 and for seed 1 (PC2 extremum 0.34-0.37 of their windows).",
   "[units vs PCs] Removing PC1 (the broad 90% component) removes the step of 89% of the 1194 HM-1 localised contexts; PC2 26%, PC3 8%. Units whose onset lies in PC2's most active window are explained by it more often (53% vs 24%), but that window moves with the analysis window, so this is not time-locking to an event.",
   "[byte-averaged transfer M_bar, sub-leading spectrum] eps 0.1: mu_2 is real and its g falls smoothly 0.49 -> 0.22 (25k -> 400k); mu_3 leaves the band near 22k via a complex-pair -> real collision, then collides with mu_4 again (a complex pair with theta ~0.05 at g ~0.7) in 32k-64k and re-splits; afterwards its g falls 0.70 -> 0.45 (64k-200k). The rerun (same seed, different float noise) is identical. Seed 1 has a different sequence (mu_3 dives at 25k-63k, mu_2/mu_3 meet near 100k); eps 0.03 has mu_2/mu_3 near-degenerate from ~80k on. The deeper band (g ~0.9-1.4) does NOT compress: its spread grows and it recedes as mu_2, mu_3 separate. The collision window overlaps D3's diffuse bend (35k-130k), but the parameter velocity puts <1% of its M_bar change into the colliding pair's eigenframe-rotation generators (the minimal-model forecast is >= 50%); localised-unit onset histograms are almost the same for seed 0 and seed 1 despite the different event sequences. Eq. (A) needs a lag-resolved residual drive that is not defined on TinyStories; not tested.",
-  "[VERDICT on H-tucker for the slow regime] Number of localised Tucker events found: 0 at <= 0.1 dex (detector power ~100% at natural sizes for growth, steal, rewiring), 0 specific (Tucker-concentrated) events at 0.3-0.5 dex; the only over-threshold structure is a diffuse, all-block bend at 35k-130k. Cumulative ablation of identified events therefore accounts for 0% of the slow-regime gain (bpb -0.34, gain4 +0.19, reset +0.67, prime +0.27 bits); all of it sits in a smooth parameter trajectory (cubic in log t reproduces the function to R^2 0.86 on log-probs) whose Tucker spectra grow gradually (~1.2-1.5 dex per direction) while frames rotate between spectral neighbours. Same in the trained gauge, a fixed gauge, eps 0.03, and the untied chain (positions 3, 8, 15). Open caveat: untied position 3's weakest in-state directions (I 53-63) put ~60% of their growth in the last 0.3 dex (230k-400k), the onset of a late, still-unfinished tail growth; a longer run would tell whether it completes as a ~0.5-dex logistic."
+  "[BLIND planted-in-TinyStories control, scored] Per-run detectors found no parameter event in any of the 5 runs, i.e. they MISSED the 3 planted runs (A, B, D); the planted runs were identified only from cross-run differences (B, D planted, E twin: correct; A vs C undecided), and the planted object was located correctly (readout columns of the target capitals A-P, embedding rows of the markers and key letters). Unblinded: the planted mode is a readout psi-contrast that grows with the functional timing (t50 43k / 59k / 90k for B / D / A vs functional 38.5k / 53k / 90k) but over 0.84-1.1 dex, spread over many B singular directions (<= 23% in any one) - not a new B singular direction - plus a tiny embedding phi-contrast (|.| 0.04-0.07). Matched injection (B's planted structure, |dtheta| 0.97) into the twin: D3 catches it at 0.1-0.3 dex but not at 0.6 dex unless 4x larger. CORRECTION to the power claims above: with a strict rule (the injection must raise D3 >= 1.2x over the uninjected value at its location) TinyStories recovery is growth 12/12, 5/12, 0/12 and steals 4/6, 0/6, 0/6 at 0.1 / 0.3 / 0.5 dex (rewirings 6/6, 6/6, 5/6; shams 0/8). So the natural-TinyStories null excludes narrow (<= 0.1-0.3 dex) natural-size Tucker events, NOT ~0.5-1-dex ones like the planted quantum.",
+  "[VERDICT on H-tucker for the slow regime] Number of localised Tucker events found: 0 at <= 0.1 dex (strict-rule detector power at natural sizes: growth 12/12, rewiring 6/6, steal 4/6), 0 specific (Tucker-concentrated) events at 0.3-0.5 dex (where power is low: growth 5/12 and 0/12, steal 0/6 at 0.3 / 0.5 dex); the only over-threshold structure is a diffuse, all-block bend at 35k-130k. Cumulative ablation of identified events therefore accounts for 0% of the slow-regime gain (bpb -0.34, gain4 +0.19, reset +0.67, prime +0.27 bits); all of it sits in a smooth parameter trajectory (cubic in log t reproduces the function to R^2 0.86 on log-probs) whose Tucker spectra grow gradually (~1.2-1.5 dex per direction) while frames rotate between spectral neighbours. Same in the trained gauge, a fixed gauge, eps 0.03, and the untied chain (positions 3, 8, 15). Open caveat: untied position 3's weakest in-state directions (I 53-63) put ~60% of their growth in the last 0.3 dex (230k-400k), the onset of a late, still-unfinished tail growth; a longer run would tell whether it completes as a ~0.5-dex logistic."
  ],
  "definitions": "Parameter-first search for the slow regime's quanta (report 3, hypothesis H-tucker of SLOW_PLAN.md).\n\npython report3/paramquanta.py frames RUN            CPU: min-norm gauge (cached dyn_measure gauge) + horizontal orthogonal alignment\n                                                     of consecutive checkpoints + Tucker frames -> _dyn/paramquanta/<run>/frames.npz\npython report3/paramquanta.py track RUN             CPU: tracking, clusters, events -> _dyn/paramquanta/<run>/track.pkl\npython report3/paramquanta.py ablate RUN            GPU: functional reading of each event -> _dyn/paramquanta/<run>/ablate.pkl\npython report3/paramquanta.py analyse               CPU -> report3/data/paramquanta.json\n\nDEFINITIONS\nModel: uniform MPS byte LM (models.mpslm_apply), theta = (A [64, 32, 64], B [64, V], emb [V, 31], h0 [64]); log-loss, so B is\nrow-centred over bytes (its softmax-invisible part removed) before anything else.\nGauge. theta_min(t) = g_t . theta(t), g_t = dyn_measure's warm-started min-norm gauge (state S, affine input leg (T, c)), read from\nthe dyn cache (no re-optimisation). The min-norm set is an orbit of O(64) x O(31) (state rotation, rotation of the 31 embedding\nchannels). Consecutive checkpoints are put in the HORIZONTAL frame: theta~(t) = (O_t, R_t) . theta_min(t) with the rotations chosen\nto minimise |theta~(t) - theta~(t-1)|^2 (L-BFGS on antisymmetric generators, started at the previous rotation). Residual frame\nmotion is then physical (orthogonal to the gauge orbit), not gauge drift.\nTucker frames (HOSVD) of theta~: eigen-decompositions of the mode Gramians of A (in-state leg 'I', input leg 'L' (32 channels incl.\nthe leaf's constant channel 0), out-state leg 'O'), of B B^T ('B', state space) and of the column-centred embedding E_c^T E_c\n('E', 31 channels). ABSOLUTE singular values s = sqrt(eig).\n",
  "frames": {
@@ -41097,6 +41098,407 @@
      ]
     }
    }
+  }
+ },
+ "blind_tsmix": {
+  "_written": "2026-10-19 23:31 UTC (before unblinding; only results/r3_blind_X/ckpt_*.npz read via the alias paths)",
+  "method": "Per run (raw trained gauge, B row-centred, 25k-400k, ~188 checkpoints): D1 (Tucker-frame C0.3: tracked amplitudes, sorted SVs, inter-channel rotations, bands) and D3 (coherent-step matched filter on A, B, emb, h0 and every leg Gram, local-cubic background, quintic+phase-surrogate null) with an injection calibration on the run's own trajectory (24 large events: growth O/B, in-cluster steal, rewiring; 0.1/0.3 dex; 60k/120k/250k): D3 recovered 24/24 in every run, D1 8-17/24. Spectra: per-leg sorted SVs, B bulk-exit count, M_bar sub-leading spectrum (TinyStories unigram weights). Cross-run: all five runs start from the identical init; pairwise parameter differences vs the float-chaos baseline (r3_d_base_rerun vs r3_a2 eps0.1), and lag-L single-byte insertion probes.",
+  "common_to_all_runs": "No localised parameter event in any run: D3 max at <= 0.1 dex is 0.58-0.72 of threshold in every block of every run (injected 0.1-dex events are recovered 24/24). Every run shows the same diffuse all-block bend (D3 1.1-1.34x threshold at 0.3 dex, centred 10^4.59) that the unplanted reference runs show too -> not planted. D1 hits are rotation pairs at the window edges (as in the references). B's bulk-exit count rises smoothly 25-26 -> 38-39 in all runs.",
+  "cross_run_structure": "Two families by trajectory: {A, C} and {B, D, E} (between-family |dA| ~14 at 400k, diverging from ~5k: different data streams). Within each family the runs diverge 3-6x more than float chaos (|dB| 0.5-1.0 vs 0.18 at 400k) and in a concentrated way: the readout difference sits on capital letters D, F, J, K, N, G, E, B (byte participation 13-22 vs 28-45 for chaos) and the embedding difference on the rare symbols X, Q, ';', 'j' (participation 8-20 vs ~50). This is where the planted structure most likely lives (rare marker symbols as inputs, capitals as outputs). The divergence grows smoothly: C0.3 of its growth <= 0.48 for every pair (the most concentrated: B-D readout, centred ~28k, ~0.5 dex). M_bar: family {B,D,E} keeps deepening mu_3 (g 0.86 -> 0.49-0.53 by 400k), family {A,C} keeps mu_3 flat at g ~0.70 and has a real-axis eigenvalue collision at 28k-50k (10^4.45-4.70) that {B,D,E} lacks. The probes show the marker bigrams (X->Q, Q->';', <unk>->X at lag 2) in all five runs, but no single-byte trigger at lag 4 separates runs within a family.",
+  "verdicts": {
+   "A": {
+    "localised_parameter_event": false,
+    "event": null,
+    "object": null,
+    "planted_guess": "one of {A, C} is planted and the other its twin; I cannot tell which from parameters (50/50)",
+    "confidence_no_event": 0.85,
+    "confidence_planted_identity": 0.15
+   },
+   "B": {
+    "localised_parameter_event": false,
+    "event": "closest candidate: readout divergence from D/E rising at ~2.5e4-3.6e4 (centre ~28k, ~0.5 dex), concentrated on capital-letter readout columns and rare-symbol embedding rows",
+    "object": "readout B columns (capitals) + embedding rows (X, Q, ;, j); smooth, not a Tucker event",
+    "planted_guess": "planted, learned EARLY (diverges from D/E from ~8-10k; strongest within-family difference)",
+    "confidence_no_event": 0.75,
+    "confidence_planted_identity": 0.4
+   },
+   "C": {
+    "localised_parameter_event": false,
+    "event": null,
+    "object": null,
+    "planted_guess": "see A (50/50 with A)",
+    "confidence_no_event": 0.85,
+    "confidence_planted_identity": 0.15
+   },
+   "D": {
+    "localised_parameter_event": false,
+    "event": null,
+    "object": "if planted: same bytes as B; smooth growth 20k-400k; deepest late mu_3 (g 0.49)",
+    "planted_guess": "planted, learned LATER than B (D-E divergence grows from ~20k, centre ~10^4.7) -- or the twin; weakly favoured planted",
+    "confidence_no_event": 0.85,
+    "confidence_planted_identity": 0.3
+   },
+   "E": {
+    "localised_parameter_event": false,
+    "event": null,
+    "object": null,
+    "planted_guess": "weakly favoured as the rho=0 twin of the {B,D,E} family",
+    "confidence_no_event": 0.85,
+    "confidence_planted_identity": 0.3
+   }
+  },
+  "self_assessment": "The parameter-side detectors make a confident NEGATIVE statement (no localised event in any run). They do not identify which runs are planted: the only discriminating signals are cross-run differences, which I report with low confidence."
+ },
+ "blind_tsmix_scored": {
+  "key": {
+   "A": "p 0.01 episodes, rho 0.875 (planted)",
+   "B": "p 0.03, rho 0.875 (planted)",
+   "C": "p 0.01, rho 0 (twin of A)",
+   "D": "p 0.03, rho 0.5 (planted)",
+   "E": "p 0.03, rho 0 (twin of B, D)",
+   "generator": "episodes '<unk> x X Q ; Y' after random spaces, x in a-p, Y in A-P, P(y|x) = (1 + rho phi_x psi_y)/16 (+-1 Walsh), lag 4",
+   "functional_timing_planted_agent": {
+    "B": "t10 30k t50 59k t90 138k (0.66 dex)",
+    "D": "38k/66k/155k (0.61 dex)",
+    "A": "69k/101k/252k (0.56 dex)"
+   }
+  },
+  "scores": {
+   "families": "correct: my two trajectory families {A,C} / {B,D,E} = episode density p 0.01 / 0.03 (different data streams).",
+   "localised_parameter_event_<=0.3dex": "verdict 'none' in all 5 runs: correct under the <=0.3-dex definition (no planted run has a parameter event that narrow), but as a DETECTION task the per-run detectors MISSED all three planted runs: no per-run parameter signature distinguishes A, B, D from their twins (D3 ratios at the event equal the twin's, e.g. B-block 1.28 vs 1.28).",
+   "planted_identity": "B planted: correct (stated conf 0.4). D planted: correct (0.3), 'learned later than B': correct (t50 59k vs 66k). E = rho 0 twin: correct (0.3). A vs C: no information (50/50) -- A is planted, C the twin. 3 of 4 calls correct, 1 abstention; all from cross-run comparisons, none from single-run detectors.",
+   "object": "correct: planted structure located in readout columns of capital letters (the targets A-P) and in embedding rows of rare symbols X, Q, ';' and the key letters (e.g. 'j' in a-p) -- found from the within-family differences, before unblinding.",
+   "timing": "partly: my most concentrated cross-run candidate (B-D readout divergence, centre ~28k, ~0.5 dex) sits at B's functional onset (t10 30k), not at its t50 (59k agent metric / 38.5k logit-contrast metric). No timing was given for D or A."
+  },
+  "planted_mode_in_parameter_space": {
+   "walsh_patterns_from_final_B_episode_logits": {
+    "phi(a..p)": [
+     -1,
+     1,
+     1,
+     -1,
+     1,
+     -1,
+     -1,
+     1,
+     -1,
+     1,
+     1,
+     -1,
+     1,
+     -1,
+     -1,
+     1
+    ],
+    "psi(A..P)": [
+     -1,
+     1,
+     1,
+     -1,
+     -1,
+     1,
+     1,
+     -1,
+     1,
+     -1,
+     -1,
+     1,
+     1,
+     -1,
+     -1,
+     1
+    ],
+    "note": "rank-1 part of the key->target logit matrix; identical patterns recovered from A and D, absent in C and E"
+   },
+   "functional_amplitude_logit_contrast_fit": {
+    "A": {
+     "t50_k": 90.1,
+     "width_dex": 0.39,
+     "final_contrast": 1.12
+    },
+    "B": {
+     "t50_k": 38.5,
+     "width_dex": 0.44,
+     "final_contrast": 1.144
+    },
+    "C": {
+     "t50_k": 24.5,
+     "width_dex": 0.14,
+     "final_contrast": 0.001
+    },
+    "D": {
+     "t50_k": 52.9,
+     "width_dex": 0.57,
+     "final_contrast": 0.444
+    },
+    "E": {
+     "t50_k": 117.6,
+     "width_dex": 0.16,
+     "final_contrast": -0.002
+    }
+   },
+   "readout_psi_mode_planted_minus_twin_fit": {
+    "B-E": {
+     "t50_k": 42.8,
+     "width_dex": 0.96,
+     "final_norm": 0.869
+    },
+    "D-E": {
+     "t50_k": 58.9,
+     "width_dex": 1.09,
+     "final_norm": 0.615
+    },
+    "A-C": {
+     "t50_k": 90.1,
+     "width_dex": 0.84,
+     "final_norm": 0.729
+    }
+   },
+   "embedding_phi_mode_planted_minus_twin_fit": {
+    "B-E": {
+     "t50_k": 34.6,
+     "width_dex": 0.5,
+     "final_norm": 0.074
+    },
+    "D-E": {
+     "t50_k": 50.2,
+     "width_dex": 1.09,
+     "final_norm": 0.037
+    },
+    "A-C": {
+     "t50_k": 76.8,
+     "width_dex": 0.44,
+     "final_norm": 0.038
+    }
+   },
+   "marker_rows_planted_minus_twin_fit": {
+    "B-E": {
+     "t50_k": 65.5,
+     "width_dex": 1.41,
+     "final_norm": 0.213
+    },
+    "D-E": {
+     "t50_k": 117.6,
+     "width_dex": 1.82,
+     "final_norm": 0.14
+    },
+    "A-C": {
+     "t50_k": 100.2,
+     "width_dex": 0.84,
+     "final_norm": 0.196
+    }
+   },
+   "is_it_a_new_B_singular_direction": {
+    "A": {
+     "share_of_readout_mode_in_single_B_singular_component_at_400k": 0.23,
+     "dominant_component_index_at_400k": 11
+    },
+    "B": {
+     "share_of_readout_mode_in_single_B_singular_component_at_400k": 0.18,
+     "dominant_component_index_at_400k": 7
+    },
+    "C": {
+     "share_of_readout_mode_in_single_B_singular_component_at_400k": 0.11,
+     "dominant_component_index_at_400k": 29
+    },
+    "D": {
+     "share_of_readout_mode_in_single_B_singular_component_at_400k": 0.23,
+     "dominant_component_index_at_400k": 12
+    },
+    "E": {
+     "share_of_readout_mode_in_single_B_singular_component_at_400k": 0.11,
+     "dominant_component_index_at_400k": 25
+    }
+   }
+  },
+  "matched_injection_calibration": {
+   "setup": "the actual planted structure of B (B-minus-E at 400k restricted to target columns A-P and to key+marker embedding rows; |dtheta| 0.97, of which readout 0.92) injected into the twin E's trajectory with a logistic in log t centred at 59k; D3/D1 run blind with E's own thresholds",
+   "rows": [
+    {
+     "scale": 1,
+     "width_dex": 0.1,
+     "block": "B",
+     "ratio_inj": 4.1,
+     "ratio_real": 1.28,
+     "detected_strict(inj>=1.2x real and >1)": true,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": true,
+      "d3": true
+     }
+    },
+    {
+     "scale": 1,
+     "width_dex": 0.3,
+     "block": "gram_B",
+     "ratio_inj": 1.56,
+     "ratio_real": 1.17,
+     "detected_strict(inj>=1.2x real and >1)": true,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": true,
+      "d3": true
+     }
+    },
+    {
+     "scale": 1,
+     "width_dex": 0.6,
+     "block": "emb",
+     "ratio_inj": 1.14,
+     "ratio_real": 1.14,
+     "detected_strict(inj>=1.2x real and >1)": false,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": true,
+      "d3": true
+     }
+    },
+    {
+     "scale": 1,
+     "width_dex": 1.0,
+     "block": "emb",
+     "ratio_inj": 1.14,
+     "ratio_real": 1.14,
+     "detected_strict(inj>=1.2x real and >1)": false,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": false,
+      "d3": false
+     }
+    },
+    {
+     "scale": 2,
+     "width_dex": 0.1,
+     "block": "gram_B",
+     "ratio_inj": 10.83,
+     "ratio_real": 1.17,
+     "detected_strict(inj>=1.2x real and >1)": true,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": true,
+      "d3": true
+     }
+    },
+    {
+     "scale": 2,
+     "width_dex": 0.3,
+     "block": "gram_B",
+     "ratio_inj": 4.1,
+     "ratio_real": 1.17,
+     "detected_strict(inj>=1.2x real and >1)": true,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": true,
+      "d3": true
+     }
+    },
+    {
+     "scale": 2,
+     "width_dex": 0.6,
+     "block": "gram_B",
+     "ratio_inj": 1.38,
+     "ratio_real": 1.17,
+     "detected_strict(inj>=1.2x real and >1)": false,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": false,
+      "d3": true
+     }
+    },
+    {
+     "scale": 2,
+     "width_dex": 1.0,
+     "block": "emb",
+     "ratio_inj": 1.14,
+     "ratio_real": 1.14,
+     "detected_strict(inj>=1.2x real and >1)": false,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": false,
+      "d3": false
+     }
+    },
+    {
+     "scale": 4,
+     "width_dex": 0.1,
+     "block": "gram_B",
+     "ratio_inj": 28.28,
+     "ratio_real": 1.17,
+     "detected_strict(inj>=1.2x real and >1)": true,
+     "recovered_by_lenient_rule": {
+      "d1": true,
+      "d2": false,
+      "d3": true
+     }
+    },
+    {
+     "scale": 4,
+     "width_dex": 0.3,
+     "block": "gram_B",
+     "ratio_inj": 10.54,
+     "ratio_real": 1.17,
+     "detected_strict(inj>=1.2x real and >1)": true,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": false,
+      "d3": true
+     }
+    },
+    {
+     "scale": 4,
+     "width_dex": 0.6,
+     "block": "gram_B",
+     "ratio_inj": 2.46,
+     "ratio_real": 1.17,
+     "detected_strict(inj>=1.2x real and >1)": true,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": false,
+      "d3": true
+     }
+    },
+    {
+     "scale": 4,
+     "width_dex": 1.0,
+     "block": "A",
+     "ratio_inj": 1.19,
+     "ratio_real": 1.19,
+     "detected_strict(inj>=1.2x real and >1)": false,
+     "recovered_by_lenient_rule": {
+      "d1": false,
+      "d2": false,
+      "d3": false
+     }
+    }
+   ]
+  },
+  "power_correction_strict_rule": {
+   "rule": "an injected event counts as detected only if, within +-0.2 dex of its centre, some block's D3 ratio exceeds the threshold AND is >= 1.2x the uninjected value there (the earlier 'lenient' rule also accepted any filter crossing threshold near the centre, which a negligible perturbation can do)",
+   "tinystories_eps0.1_recovery_by_width": {
+    "growth": {
+     "0.1": "12/12",
+     "0.3": "5/12",
+     "0.5": "0/12"
+    },
+    "steal": {
+     "0.1": "4/6",
+     "0.3": "0/6",
+     "0.5": "0/6"
+    },
+    "rewire": {
+     "0.1": "6/6",
+     "0.3": "6/6",
+     "0.5": "5/6"
+    },
+    "sham_3dex": "0/8"
+   },
+   "planted_structure_matched (B's, |dtheta| 0.97, injected into twin E at 59k)": {
+    "0.1 dex": "detected (x1, x2, x4)",
+    "0.3 dex": "detected (x1: 1.56 vs 1.17)",
+    "0.6 dex": "NOT detected at x1 or x2; detected at x4 (gram_B 2.46 vs 1.17)",
+    "1.0 dex": "not detected at any scale"
+   },
+   "what_the_null_excludes": "Single-direction growth or in-cluster steals of natural size narrower than ~0.1-0.3 dex, and large rewirings up to ~0.5 dex. It does NOT exclude ~0.5-1 dex events of natural size: the planted lag-4 mode itself (functional width 0.4-0.6 dex, readout-mode growth 0.84-1.1 dex, |dtheta| ~1) is invisible to the per-run detectors; it would need ~4x the amplitude at 0.6 dex."
   }
  }
 }
