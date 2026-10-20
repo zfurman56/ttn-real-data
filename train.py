@@ -38,6 +38,12 @@ saved cfgs of old-style runs are unchanged):
                       measured from the provided parameters.
   resume=True         save results/<name>/partial.json at every checkpoint and, if it exists, continue from the last checkpoint
                       (same batch sequence; charge drift still measured from the step-0 init).
+  teacher=path        (text, mpslm students) student-teacher data (report3/stuteach.py): every training batch is a FRESH sample
+                      of 16+1-byte windows from the tied MPS LM in that parameter file (leaf order of ckpt_*.npz), i.e. infinite
+                      data; models.mpslm_sample, first byte from the TinyStories train unigram. Drawn with the step's data key,
+                      so the stream is replayed exactly by the key chain (resume / start_step). cfg "teacher_temp" (default 1)
+                      divides the teacher's logits; cfg "teacher_markov": m makes every conditional use only the last m bytes
+                      (models.mpslm_sample_markov: a controlled-memory teacher). Eval sets are fixed-key teacher samples (val / test keys 10^6 + 1 / 2).
   x64=True            train in float64 (CPU single-thread: 2.4x slower at chi=16, batch 256; on the A10 GPU float64
                       throughput is ~1/32 of float32, so use it only for small CPU tests such as the stratum-invariance runs).
 """
@@ -99,7 +105,34 @@ def fixed_subset(cfg, size):
     return np.sort(rng.choice(size, min(int(N), size), replace=False))
 
 
+def teacher_task(cfg):
+    """cfg "teacher": fresh windows sampled from a fixed MPS LM teacher every step (see the module docstring)."""
+    arrs, meta = D.load_text()
+    V, n = len(meta["vocab"]), cfg["n"]
+    z = np.load(cfg["teacher"])
+    tp = {k: jnp.asarray(z[str(i)], jnp.float32) for i, k in enumerate(("A", "B", "emb", "h0"))}
+    unigram = np.bincount(arrs["train"], minlength=V) / len(arrs["train"])
+    x1l = jnp.asarray(np.where(unigram > 0, np.log(np.maximum(unigram, 1e-300)), -1e9), jnp.float32)
+    temp = float(cfg.get("teacher_temp", 1.0))
+
+    mk = cfg.get("teacher_markov")  # optional: conditionals use only the last mk bytes (models.mpslm_sample_markov)
+    draw = (lambda k, B: M.mpslm_sample_markov(tp, k, B, n, x1l, int(mk), temp)) if mk else (lambda k, B: M.mpslm_sample(tp, k, B, n, x1l, temp))
+
+    def sample(key, B):
+        w = draw(key, B)
+        return w[:, :n], w[:, n]
+
+    def evset(split, count):
+        w = jax.jit(lambda k: draw(k, count))(jax.random.PRNGKey(10 ** 6 + {"val": 1, "test": 2}[split]))
+        w = np.asarray(w, np.int32)
+        return w[:, :n], w[:, n]
+
+    return dict(V=V, C=V, sample=sample, evset=evset, unigram=unigram, meta=meta, ctx_len=n)
+
+
 def text_task(cfg):
+    if cfg.get("teacher"):
+        return teacher_task(cfg)
     arrs, meta = load_corpus(cfg["corpus"]) if cfg.get("corpus") else D.load_text()
     V = len(meta["vocab"])
     n = cfg["n"]

@@ -59,7 +59,10 @@
   "Untied rho=0.25 (lr 0.005) escapes 3.7x later than tied in eta t (rate ratio 3.4 position-averaged, 2.4-8.5 per position), not 13x as n_eff predicts; it escapes as a wave from the late window positions backward.",
   "lr 0.005 interventions (group A): two-factor structure confirmed causally (alpha-independent I1 delay ~200 eta t; linear growth with a frozen read; switch-off decay = read relaxation 2.8e-3 + carrier relaxation 3.0e-3 per eta t, additive). Pre-registered quantitative forecasts: I5-off marginal pass (-30%), I5-up 2x2 fail (-27%), I1 delay fail (2x), freeze-driven pass, read-only relaxation fail (3x).",
   "I2 (lr 0.005, rho 0.0625): a read boost x10 or write boost x3 injected while the mode shrinks gives a lasting advance (x5.6 / x2.1 after 400 eta t); the non-planted control does nothing. Seeds set the clock; neither factor is fast at this strength; the read-curvature proxy for mu_r fails for weak modes (~20x too large).",
-  "TinyStories mixture positive control (lag 4, tied, lr 0.02, eps 0.1, 400k): planted channels escape early (t50 59k / 66k / 101k for p 0.03 rho 0.875 / p 0.03 rho 0.5 / p 0.01 rho 0.875) through an existing carrier; functional event: localized exponential lower half (~0.28 dex t10->t50), long upper creep; 10-90% width ~0.6 dex; twins flat; background bpb unchanged (+0.004)."
+  "TinyStories mixture positive control (lag 4, tied, lr 0.02, eps 0.1, 400k): planted channels escape early (t50 59k / 66k / 101k for p 0.03 rho 0.875 / p 0.03 rho 0.5 / p 0.01 rho 0.875) through an existing carrier; functional event: localized exponential lower half (~0.28 dex t10->t50), long upper creep; 10-90% width ~0.6 dex; twins flat; background bpb unchanged (+0.004).",
+  "TinyStories mixture, weaker set (400k): t50 = 39k (lag 2), 90k (p .03 rho .25), 141k (p .01 rho .5), 265k (p .003 rho .875); 10-90% widths 0.33-0.76 dex (the latest event is the narrowest); growth rates match the pre-registered ready-carrier law within 6-25%; onset seeds not predicted.",
+  "Lag ladder (lr 0.005, rho 0.125): d=1 immediate, d=4 rate 4.1e-3/eta t, d=8 and d=12 no escape through eta t 2000 (carrier gamma_d contracting 0.11 -> 0.03): the pre-registered conditioning law (W x exp(-2 g (d-1)), g = 0.72 from the rho=0 background) is consistent, the W-only law fails; halving the episode density at fixed lag halves the rate (q = 1, -12%).",
+  "B2 (4 planted modes in one generator, lr 0.005): the strongest mode escapes as if alone (t50 660-700 vs 616); the rho 0.125 mode is suppressed (loses amplitude x6.6 while the strong one switches on, a = 2e-4 at eta t 2000 vs t50 1678 alone): competition, not independence or a shared carrier; carriers are pattern-specific."
  ],
  "preregistration_B1_amendment": {
   "written": "2026-10-19 11:00 before inspecting r3_p_b1_r0.125_d4_t / r3_p_b1_r0.0625_d4_t (trained, not yet measured)",
@@ -13736,5 +13739,327 @@
    }
   },
   "discriminators": "d=8 and d=12: law C predicts no escape within eta t 2000 (rates <= 1e-5); law W predicts escapes at ~1-6e-3. d=1: law C ~3e2 x faster than d=4, law W 2.5-6x. gap 6 vs gap 0 at d=4: both laws 0.5x (q=1) or 0.25x (q=2): the density test of q (and of the coherent-count factor 17-d, unchanged by the gap)."
+ },
+ "tsmix_weak_interim_scores (136k)": {
+  "p0.01_r0.5": {
+   "rate_measured": 4e-05,
+   "rate_forecast": 4.6e-05,
+   "t_0.05": "~98k",
+   "t_0.05_forecast": "70k (+-30k band)",
+   "verdict": "rate PASS (-13%), timing borderline PASS"
+  },
+  "p0.003_r0.875": {
+   "rate_measured": 3.1e-05,
+   "rate_forecast": 3.3e-05,
+   "t_0.05": "~160k (projected; a = 0.030 at 136k)",
+   "t_0.05_forecast": "89k",
+   "verdict": "rate PASS (-6%), timing FAIL: the post-escape seed first decays to 1.1e-4 at 40k (50x below the assumed 5e-3)"
+  },
+  "p0.03_r0.25": {
+   "rate_measured": 6.4e-05,
+   "rate_forecast": 5.1e-05,
+   "t_0.05": "~77k",
+   "t_0.05_forecast": "65k",
+   "verdict": "rate PASS (+25%), timing PASS; saturates near 0.095 (a* 0.255)"
+  },
+  "p0.03_r0.875_d2": {
+   "rate_measured": 0.00039,
+   "ratio_to_lag4": 2.2,
+   "t_0.05": "~16k",
+   "forecast": "<= 24k, rate >= 2.4e-4",
+   "verdict": "PASS"
+  },
+  "p0.03_r0_d2 (twin)": {
+   "max|a|": 0.003,
+   "verdict": "PASS"
+  },
+  "summary": "the ready-carrier rate law lambda = 1.79e-4 (rho/0.875)(p/0.03)^0.73 predicts the growth rates of three new strength/density combinations within 6-25% with no refit; the onset seed (post-escape transient decay) is not predicted and controls the timing of the weakest channel."
+ },
+ "tsmix_weak_final": {
+  "runs (t10/t50/t90 relative to a at 400k; width = log10 t90/t10)": {
+   "p0.01_r0.5": {
+    "t10": 79031,
+    "t50": 140865,
+    "t90": 267194,
+    "width_dex": 0.529,
+    "a_400k": 0.267,
+    "a_star": 0.549
+   },
+   "p0.003_r0.875": {
+    "t10": 163805,
+    "t50": 264920,
+    "t90": 351586,
+    "width_dex": 0.332,
+    "a_400k": 0.507,
+    "a_star": 1.354
+   },
+   "p0.03_r0.25": {
+    "t10": 41222,
+    "t50": 90040,
+    "t90": 163769,
+    "width_dex": 0.599,
+    "a_400k": 0.125,
+    "a_star": 0.255
+   },
+   "p0.03_r0.875_d2": {
+    "t10": 18127,
+    "t50": 38836,
+    "t90": 104952,
+    "width_dex": 0.763,
+    "a_400k": 1.037,
+    "a_star": 1.354
+   }
+  },
+  "twin_d2": "max |a| 6.9e-3",
+  "background": "clean-text bpb at 400k: 1.2771-1.2825 for d=4 runs (main 1.2796); 1.2905-1.2906 for the lag-2 pair (+0.011: 1.15M episodes, denser)",
+  "events_span": "t50 from 39k to 265k; widths 0.33-0.76 dex (later events are narrower in dex)"
+ },
+ "lag_ladder_result": {
+  "runs": {
+   "d1": {
+    "a_eta_t_500_1000_2000": [
+     0.114,
+     0.119,
+     0.118
+    ],
+    "a_star": 0.123,
+    "note": "learned within ~eta t 300 after the skeleton (rate not resolvable)"
+   },
+   "d4 (reference r3_p_b1_r0.125_d4_t_lr0.005)": {
+    "rate": 0.00411,
+    "t_0.05a*": 1220,
+    "gamma_d": [
+     0.123,
+     0.777
+    ]
+   },
+   "d8": {
+    "a_eta_t_500_1000_2000": [
+     3.87e-05,
+     2.24e-05,
+     2.25e-05
+    ],
+    "rate": "~0 (flat)",
+    "gamma_d": [
+     0.108,
+     0.029
+    ]
+   },
+   "d12": {
+    "a_eta_t_500_1000_2000": [
+     1.96e-05,
+     9.8e-06,
+     8.86e-06
+    ],
+    "rate": "~0 (flat)",
+    "gamma_d": [
+     0.079,
+     0.018
+    ]
+   },
+   "d4_gap6": {
+    "rate": 0.00189,
+    "a_eta_t_500_1000_2000": [
+     1.93e-05,
+     6.86e-05,
+     0.000347
+    ]
+   }
+  },
+  "verdicts": {
+   "law C (conditioning: W x exp(-2 g (d-4)), g = 0.72)": "consistent: d = 8, 12 do not escape within eta t 2000 (forecast rates <= 6e-6); d = 1 learned immediately",
+   "law W (no exponential)": "FAIL for q = 1 and q = 2: forecast 0.7-1.8e-3 (d=8) and 1.2-7.1e-4 (d=12) per eta t, i.e. x4-40 growth by eta t 2000; measured flat or decaying",
+   "density (gap 6, W halved at fixed coherent count)": "rate 1.89e-3 vs q=1 forecast 2.15e-3 (-12%) PASS; q=2 forecast 1.08e-3 FAIL: the data weight enters linearly",
+   "caveat": "the d = 8, 12 test is an absence of growth (rates <= ~1e-4 per eta t would be invisible at these amplitudes over eta t 2000); the exponential factor itself is not measured, only bounded. The carrier gamma_d of the long-lag runs keeps contracting (0.11 -> 0.03), so conditioning worsens with time."
+  },
+  "correction": {
+   "measured_initial_transport (eta t 200, mode still at seed level)": {
+    "1": {
+     "gamma_200": 1.0,
+     "per_step": []
+    },
+    "4": {
+     "gamma_200": 0.12293315689830749,
+     "per_step": [
+      0.328,
+      0.603,
+      0.634
+     ]
+    },
+    "8": {
+     "gamma_200": 0.10764562613186487,
+     "per_step": [
+      0.415,
+      0.751,
+      0.89,
+      0.885,
+      0.804,
+      0.82,
+      0.671
+     ]
+    },
+    "12": {
+     "gamma_200": 0.07881699385526442,
+     "per_step": [
+      0.41,
+      0.712,
+      0.81,
+      0.743,
+      0.784,
+      0.84,
+      0.969,
+      0.957,
+      0.93,
+      0.884,
+      0.927
+     ]
+    },
+    "4gap6": {
+     "gamma_200": 0.10811201768779055,
+     "per_step": [
+      0.38,
+      0.578,
+      0.498
+     ]
+    }
+   },
+   "reading": "the initial carrier shows almost no exponential lag penalty (per-filler factors ~0.3 for the first step, then 0.6-0.8): gamma_d(200) = 0.123 (d4), 0.108 (d8), 0.079 (d12). With the measured gamma, the conditioning factor (gamma_d/gamma_4)^2 = 0.77 (d8), 0.41 (d12) would predict escapes (rates 1.3e-3, 2.8e-4 per eta t) that did NOT happen. The uniform g = 0.72 law fitted the outcome for the wrong reason. The d = 8, 12 failure is DYNAMIC: their carriers contract (0.108 -> 0.029, 0.079 -> 0.018) while the d = 4 mode builds its own (0.12 -> 0.78)."
+  }
+ },
+ "preregistration_B2": {
+  "written": "2026-10-20 04:39 before inspecting (B2 group training)",
+  "runs": "r3_p_b2_d4: K=4 modes in one generator, (phi S, psi S) = (7,3), (11,5), (13,9), (14,15) with rho = .25/.125/.0625/.03125; r3_p_b2_d4_perm: same patterns with strengths reversed; tied lr 0.005, eta t 2000, kappa 0.05.",
+  "single_mode_references (lr 0.005, d 4)": {
+   "rho 0.25": "t50 616",
+   "rho 0.125": "t50 1678",
+   "rho 0.0625": "no t50 by eta t 1600 (a 1.5e-4)",
+   "rho 1/32": "no escape by eta t 2000 (a 2.5e-5)"
+  },
+  "H_independent": "each mode follows its single-mode trajectory: t50 within +-20% for rho .25 and .125; .0625 and 1/32 do not reach 0.05 a* by eta t 2000",
+  "H_shared_carrier (dependency)": "the strong mode builds the shared filler transport (gamma_d 0.12 -> 0.8 in its escape), so the weaker modes accelerate: rho .125 t50 < 1300; rho .0625 and/or 1/32 reach 0.05 a* within eta t 2000",
+  "H_competition": "weaker modes slower than alone (t50 of rho .125 > 2000) or lose amplitude when the strong one switches on",
+  "perm_control": "outcome is by strength, not by pattern: the perm run reproduces the same strength-ordered times within +-20%"
+ },
+ "preregistration_lag56": {
+  "written": "2026-10-20 04:39 before running",
+  "runs": "d = 5, 6, rho 0.125, tied lr 0.005, eta t 3000 (600k steps)",
+  "forecast_rates_per_eta_t": {
+   "d5": {
+    "W_ratio": 0.7912087912087912,
+    "uniform_g0.72": 0.0007704578280133349,
+    "last_step_factor_0.63 (d4 background, eta t 200)": 0.0012906664615384617,
+    "measured_gamma_rule": "lam4 * W(d)/W(4) * (gamma_d(200)/0.123)^2, gamma_d(200) read from the run itself before growth"
+   },
+   "d6": {
+    "W_ratio": 0.6346153846153847,
+    "uniform_g0.72": 0.0001464145746767992,
+    "last_step_factor_0.63 (d4 background, eta t 200)": 0.000410879634698077,
+    "measured_gamma_rule": "lam4 * W(d)/W(4) * (gamma_d(200)/0.123)^2, gamma_d(200) read from the run itself before growth"
+   }
+  },
+  "dynamic_alternative": "escape iff the mode builds its carrier faster than the background contracts it; the long-lag carriers contracted at -d ln gamma/d eta t ~ 1e-3 (d8); a mode escapes if its initial net growth beats that contraction",
+  "bridge_to_TinyStories": "mixture lag-2 vs lag-4 rate ratio 2.2 at fixed p, rho; data-weight ratio W(2)/W(4) = 1.73; with the measured p-exponent 0.73 the residual per-lag factor is (2.2/1.73^0.73)^(1/2) = 1.22 per lag (g_eff = 0.10); with W^1: 1.13 per lag (g_eff = 0.06); with no W correction: 1.48 per lag (g_eff = 0.20). Compare with the planted per-step background transport: first step ~0.3, later steps 0.6-0.8 (g 0.2-0.5)."
+ },
+ "B2_result": {
+  "ordered (rho .25/.125/.0625/.03125 on patterns 0..3)": {
+   "mode0 rho .25": {
+    "t50": 660,
+    "single_mode_t50": 616
+   },
+   "mode1 rho .125": {
+    "a_eta_t_500_1000_1500_2000": [
+     0.00032,
+     4.85e-05,
+     9.27e-05,
+     0.000213
+    ],
+    "single_mode_a_2000": 0.09
+   },
+   "mode2 rho .0625": {
+    "a_2000": 0.000162
+   },
+   "mode3 rho 1/32": {
+    "a_2000": 2.53e-05
+   },
+   "gamma_d_pattern0": [
+    0.13,
+    1.034,
+    1.037
+   ]
+  },
+  "perm (strengths reversed)": {
+   "mode3 rho .25": {
+    "t50": 700
+   },
+   "mode2 rho .125": {
+    "a_eta_t_500_1000_1500_2000": [
+     5.2e-05,
+     7.43e-05,
+     0.000255,
+     0.0011
+    ]
+   },
+   "mode1 rho .0625": {
+    "a_2000": 1.19e-05
+   },
+   "mode0 rho 1/32": {
+    "a_2000": 3.65e-05
+   },
+   "gamma_d_pattern0 (weak here)": [
+    0.11,
+    0.074,
+    0.068
+   ]
+  },
+  "verdicts": {
+   "H_independent": "PASS for the strongest mode (t50 +7% / +14%), FAIL for the rho .125 mode (not learned by eta t 2000, alone t50 1678)",
+   "H_shared_carrier": "FAIL: the transport is pattern-specific (gamma_d of the strong pattern -> 1.03, of a weak pattern stays 0.07); no acceleration of weaker modes",
+   "H_competition": "PASS: the rho .125 mode loses amplitude while the rho .25 mode switches on (3.2e-4 -> 4.9e-5 between eta t 500 and 1000) and is strongly delayed afterwards",
+   "perm_control": "PASS: outcomes by strength, not by pattern"
+  }
+ },
+ "tsmix_widths_final (every checkpoint; relative to a at 400k)": {
+  "r3_p_ts_p0.03_r0.875": {
+   "t10": 30823,
+   "t50": 57513,
+   "t90": 128637,
+   "width_dex": 0.62
+  },
+  "r3_p_ts_p0.03_r0.5": {
+   "t10": 37729,
+   "t50": 66398,
+   "t90": 153811,
+   "width_dex": 0.61
+  },
+  "r3_p_ts_p0.01_r0.875": {
+   "t10": 68989,
+   "t50": 103328,
+   "t90": 249975,
+   "width_dex": 0.559
+  },
+  "r3_p_ts_p0.01_r0.5": {
+   "t10": 79031,
+   "t50": 140865,
+   "t90": 267194,
+   "width_dex": 0.529
+  },
+  "r3_p_ts_p0.003_r0.875": {
+   "t10": 163805,
+   "t50": 264920,
+   "t90": 351586,
+   "width_dex": 0.332
+  },
+  "r3_p_ts_p0.03_r0.25": {
+   "t10": 41222,
+   "t50": 90040,
+   "t90": 163769,
+   "width_dex": 0.599
+  },
+  "r3_p_ts_p0.03_r0.875_d2": {
+   "t10": 18127,
+   "t50": 38836,
+   "t90": 104952,
+   "width_dex": 0.763
+  }
  }
 }
