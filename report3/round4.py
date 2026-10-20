@@ -272,3 +272,64 @@ def closure(tag="s2_v4n8_chi16", steps_at=(10000, 30000, 60000, 120000), horizon
 
 if __name__ == "__main__" and sys.argv[1] == "closure":
     closure()
+
+
+def kernel_halftimes(tag="s2_v4n8_chi16", s0=19900):
+    """Item 4 (zero-fit, given the measured kernel): per-lag rate lambda_d(t) = lr * mean eig of F_LL^1/2 K_x F_LL^1/2 for the
+    9 coefficients of lag d (K_x = raw K_LL or the conditional K_LL - K_LE K_EE^+ K_EL with E = all shorter lags), from the
+    exact last-position response Jacobian and Fisher at every checkpoint after s0; predicted half-time: int lambda_d dt = ln 2.
+    Also the Krylov structure: K_dd vs the Prony factor sum_k |u Mbar^k|^2 |Mbar^(d-2-k) r|^2 scale e^{-2g(d-1)}."""
+    r = load(tag)
+    cfg = json.loads(str(r["cfg"]))
+    V, n, lr = cfg["V"], cfg["n"], cfg["lr"]
+    pmodes = [tuple(x) for x in cfg["modes"]]
+    Pm = prefix_marginals(window_probs(V, max(x[0] for x in pmodes), pmodes, n + 1), V, n)
+    like = init_params(jax.random.PRNGKey(0), V, cfg["chi"], 0.1)
+    cfa, amodes = all_pairs_cfg(cfg)
+    afn = a_lin_fn(cfa)
+    hfn = jax.jit(lambda v: afn(unflat_j(v, like))[:, -1])
+    jfn = jax.jit(jax.jacrev(hfn))
+    idx = np.array(np.unravel_index(np.arange(V ** n), (V,) * n))
+    Fm = jnp.asarray(np.stack([walsh(a, V)[idx[n - d]][:, None] * walsh(b, V)[None, :] for d, _, a, b in amodes]))
+    lags = np.array([d for d, *_ in amodes])
+    st = r["steps"]
+    sel = [i for i in range(len(st)) if st[i] >= s0]
+    rates = {"raw": [], "cond": []}
+    T = []
+    for i in sel:
+        v0 = jnp.asarray(r["theta"][i])
+        f = prefix_logits(unflat_j(v0, like), n)[-1]
+        Ln = lambda c: -jnp.sum(Pm[n] * jax.nn.log_softmax(f + jnp.einsum("m,mcy->cy", c, Fm), -1)) / n
+        F = np.asarray(jax.hessian(Ln)(jnp.zeros(len(amodes))))
+        J = np.asarray(jfn(v0)); K = J @ J.T
+        rr, rc = [], []
+        for d in range(1, n + 1):
+            Lm = lags == d; E = lags < d
+            KLL = K[np.ix_(Lm, Lm)]
+            Kc = KLL - (K[np.ix_(Lm, E)] @ np.linalg.pinv(K[np.ix_(E, E)], rcond=1e-10) @ K[np.ix_(E, Lm)] if E.any() else 0)
+            wF, UF = np.linalg.eigh(F[np.ix_(Lm, Lm)]); Fh = UF @ np.diag(np.sqrt(np.maximum(wF, 0))) @ UF.T
+            rr.append(lr * float(np.mean(np.linalg.eigvalsh(Fh @ KLL @ Fh))))
+            rc.append(lr * float(np.mean(np.linalg.eigvalsh(Fh @ (0.5 * (Kc + Kc.T)) @ Fh))))
+        rates["raw"].append(rr); rates["cond"].append(rc); T.append(float(st[i]))
+    T = np.array(T)
+    m = load_meas(tag)
+    import gn as GN
+    meas = GN.frac_half(m["steps"], m["usage"] / m["usage_bayes"], s0=s0)
+    out = dict(measured_half_steps=meas, steps=T.tolist())
+    for k, R in rates.items():
+        R = np.array(R)  # [T, n]
+        cum = np.concatenate([np.zeros((1, n)), np.cumsum(0.5 * (R[1:] + R[:-1]) * np.diff(T)[:, None], 0)])
+        pred = {}
+        for d in range(n):
+            j = np.where(cum[:, d] >= np.log(2))[0]
+            pred[d + 1] = float(np.interp(np.log(2), cum[:, d], T) - T[0]) if len(j) else float("nan")
+        out[f"pred_half_steps_{k}"] = pred
+        out[f"rate_per_step_{k}_start"] = R[0].tolist()
+        out[f"rate_per_step_{k}_end"] = R[-1].tolist()
+    log("kernel_halftimes", {k: v for k, v in out.items() if k.startswith(("pred", "measured"))})
+    save("item4_kernel_halftimes", out)
+    return out
+
+
+if __name__ == "__main__" and sys.argv[1] == "item4":
+    kernel_halftimes()

@@ -27,7 +27,10 @@
   "BOTTOM LINE (revised): the minimal model's slow regime (P1, frontier, log-t gain, lag-ordered clocks) is a CONDITIONING phenomenon of Euclidean GD on the tied multilinear (Prony) parametrisation: Gauss-Newton removes it, a function-preserving similarity transform changes it 4x, a white-input linear RNN shows the same lag disparity which direct coefficients and GN remove, and the conditional (collinearity-corrected) kernel predicts the late per-lag half-times within ~2x with no fit. Falsified in the minimal model: independent two-factor channels, v3's lambda ~ s^2, exceptional-point events, eq. (A), interference-limited transport, A0-only slaving, positional conflict as the cause. The transfer spectrum is slaved, not the clock.",
   "chi=32 (full 200k, 2 seeds): P1 holds (long-lag gain R2 0.96, +24%; frontier 4 -> 8; memory 1.92 -> 2.88), final gap 1.76e-5 (chi 16: 3.8e-5), frontier slope 1.24 lags/e-fold; aggregate seed spread / late change 1.5-2.4% (chi 16: 0.6-5%), units deterministic (onset corr 0.96, |dmu| 0.05 dex). Seed variance does not fall from chi 16 to 32: no 1/chi law; the chi 8 -> 16 drop is capacity.",
   "Gauss-Newton at chi=32 (from 20k): gap 4.7e-4 -> 5.3e-6 in 20 steps, 3.9e-7 after 100 (GD at 200k: 1.8e-5); per-lag fractional half-times lags 4-8 = 6/2/5/8/7 GN steps vs GD 37k/9.3k/32k/50k/64k: the conditioning result holds at chi 32.",
-  "Item 5 (TinyStories chi-64, GN from 31.8k, 16384 fresh windows/step, CG 40) first attempt: in 60 accepted GN steps val bpb 1.4928 -> 1.4835, gain4 0.175 -> 0.180, prime 0.028 -> 0.044, reset 0.016 -> 0.024, memory 2.48 -> 2.52 - about what GD gains in ~2-3k steps (GD 34.4k: bpb 1.479, gain4 0.179, prime 0.027, reset 0.033), except prime (GD reaches 0.044 only at ~40k). Then the accept/reject damping ran away (lambda 1e26: an f32 equality test), so the run was stopped; rerun with a bounded LM ratio rule queued on GPU (batch 16384) and running on CPU (batch 8192)."
+  "Finite-batch GN calibration (minimal chi-16 model, from 20k, fresh sampled windows): with a bounded LM accept rule GN stalls at 1k-16k windows (damping pinned at its cap, population gap unchanged at 5.0e-4); with FIXED small damping, every step taken, 30 GN steps reach gap 2.8e-4 at 16k windows (= 27k GD steps), 1.2e-4 at 65k (= 57k GD steps), vs 1.7e-5 in 20 steps for the exact population. Actual/predicted reduction on a fresh batch: 0.02-0.03 (16k), 0.05-0.08 (65k). At small batches the long lags lag behind (lag-8 usage 0.47 at 16k) while shorter lags overshoot (usage up to 1.2): the slow directions are low-curvature AND low per-batch SNR (conditioning x estimation).",
+  "SGD (batch 512, lr 0.1) in the minimal model has the same per-lag clock as exact GD (half-times 2.0k..93k vs 2.0k..76k steps) and the same long-lag gain at 200k (0.0418 vs 0.0411); only the loss floor differs (gap 1.7e-4 vs 3.8e-5).",
+  "ITEM 5, TinyStories chi-64 (138k params), Gauss-Newton with FIXED damping (lambda = 1e-2 tr/P), 65,536 fresh windows per step, CG 40: from 31.8k, 60 GN steps take val bpb 1.4928 -> 1.3158, reset 0.016 -> 0.431, gain4 0.175 -> 0.248, prime 0.028 -> 0.156, memory l 2.48 -> 3.17 - the GD run needs 98k (bpb), 87k (gain4), 138k (prime), 132k (reset), 103k (l) steps to reach these values. Median actual/predicted reduction 0.054 (the minimal model gives 0.054 at the same batch size). The TinyStories slow regime, long-context gains included, is largely parametrisation conditioning, exploitable with large batches and small fixed damping. With a bounded LM accept rule at batch 16k, 200 GN steps bought only 1-10k GD steps (damping pinned at its cap by the noisy ratio) - the earlier 'GN gains little' was an artefact of the accept rule.",
+  "ITEM 5 completed (TinyStories chi 64, fixed-damping GN): (i) 31.8k, batch 65k, lambda 1e-4 tr: identical to lambda 1e-2 (bpb 1.3166, gain4 0.248, prime 0.157, reset 0.431, l 3.19 after 60 steps; GD equivalents 98k / 87k / 143k / 133k / 119k) - truncated CG sets the effective damping. (ii) 31.8k, batch 131k, 40 steps: bpb 1.3225, gain4 0.247, prime 0.130, reset 0.347, l 3.04 (GD equivalents 93k / 87k / 101k / 87k / 87k); actual/predicted ratio rises with batch: 0.025 (16k) -> 0.054 (65k) -> 0.131 (131k). (iii) 100.7k, batch 65k, 60 steps: bpb 1.3148 -> 1.2901, gain4 0.251 -> 0.282, prime 0.131 -> 0.231, reset 0.380 -> 0.516, l 3.16 -> 3.50 - the GD run needs 151k / 207k / 236k / 225k / 186k steps to reach these. So 60 GN steps compress 50-135k GD steps of the late TinyStories regime, long-context features most of all: conditioning x estimation, as in the minimal model."
  ],
  "preregistration_transport_front": {
   "written": "2026-10-19 17:05 UTC (before computing tests 1 and 4); minimal.json was accidentally truncated at 17:13 by a scratch script and this identical text restored at 17:14 UTC",
@@ -16725,6 +16728,404 @@
      "prime": 0.04312544283823354,
      "ell": 2.521166516433707,
      "lam": 1.0734820010628726e+26
+    }
+   ]
+  },
+  "gn_ts_31800_fixed1e-2_b65536": {
+   "ckpt": 31800,
+   "batch": 65536,
+   "gn_start": {
+    "step": 0,
+    "bpb": 1.4928349131901255,
+    "reset": 0.01539193615823381,
+    "gain4": 0.1749980538691266,
+    "prime": 0.02782832471212808,
+    "ell": 2.483008282768745,
+    "lam": 0.0002964233669860072
+   },
+   "gn_end": {
+    "step": 60,
+    "bpb": 1.3157723340790113,
+    "reset": 0.431176935061635,
+    "gain4": 0.24798607439699338,
+    "prime": 0.15614856483762982,
+    "ell": 3.1700681122595458,
+    "lam": 0.0002964233669860072
+   },
+   "gd_equivalent_step_for_gn_end_value": {
+    "bpb": 98050,
+    "gain4": 87450,
+    "prime": 137800,
+    "reset": 132500,
+    "ell": 103350
+   },
+   "n_gn_steps": 60,
+   "n_accepted": 54,
+   "median_rho": 0.053915870379693615,
+   "median_lam_over_trace": 0.01,
+   "gd_at_400k": {
+    "bpb": 1.2490016044551686,
+    "gain4": 0.3123016514372676,
+    "prime": 0.3120886735699871,
+    "reset": 0.5859445991668307
+   },
+   "trajectory": [
+    {
+     "step": 0,
+     "bpb": 1.4928349131901255,
+     "reset": 0.01539193615823381,
+     "gain4": 0.1749980538691266,
+     "prime": 0.02782832471212808,
+     "ell": 2.483008282768745,
+     "lam": 0.0002964233669860072
+    },
+    {
+     "step": 10,
+     "bpb": 1.4072708019171403,
+     "reset": 0.17124935560931712,
+     "gain4": 0.1884008642906841,
+     "prime": 0.07802453097993789,
+     "ell": 2.791322232661435,
+     "lam": 0.0002964233669860072
+    },
+    {
+     "step": 20,
+     "bpb": 1.3696581735579962,
+     "reset": 0.2712308750301172,
+     "gain4": 0.215247173899852,
+     "prime": 0.10094573864863966,
+     "ell": 2.9271266961118134,
+     "lam": 0.0002964233669860072
+    },
+    {
+     "step": 30,
+     "bpb": 1.3459416688042145,
+     "reset": 0.32690284443267126,
+     "gain4": 0.2267469797270324,
+     "prime": 0.14829194285680058,
+     "ell": 3.0120011429587414,
+     "lam": 0.0002964233669860072
+    },
+    {
+     "step": 40,
+     "bpb": 1.3352805072128953,
+     "reset": 0.37685683611471565,
+     "gain4": 0.22742630200718114,
+     "prime": 0.15072282993985692,
+     "ell": 3.073521011801838,
+     "lam": 0.0002964233669860072
+    },
+    {
+     "step": 50,
+     "bpb": 1.3253833386450993,
+     "reset": 0.3971905969886453,
+     "gain4": 0.23960356187518625,
+     "prime": 0.16202036774918593,
+     "ell": 3.1573354762657,
+     "lam": 0.0002964233669860072
+    },
+    {
+     "step": 60,
+     "bpb": 1.3157723340790113,
+     "reset": 0.431176935061635,
+     "gain4": 0.24798607439699338,
+     "prime": 0.15614856483762982,
+     "ell": 3.1700681122595458,
+     "lam": 0.0002964233669860072
+    }
+   ]
+  },
+  "gn_ts_31800_fixed1e-4_b65536": {
+   "ckpt": 31800,
+   "batch": 65536,
+   "gn_start": {
+    "step": 0,
+    "bpb": 1.4928349131901255,
+    "reset": 0.01539193615823381,
+    "gain4": 0.1749980538691266,
+    "prime": 0.02782832471212808,
+    "ell": 2.483008282768745,
+    "lam": 2.964233669860072e-06
+   },
+   "gn_end": {
+    "step": 60,
+    "bpb": 1.3165730587796582,
+    "reset": 0.43109304405781057,
+    "gain4": 0.24790488964325974,
+    "prime": 0.15685556119256933,
+    "ell": 3.1928379761570103,
+    "lam": 2.964233669860072e-06
+   },
+   "gd_equivalent_step_for_gn_end_value": {
+    "bpb": 98050,
+    "gain4": 87450,
+    "prime": 143100,
+    "reset": 132500,
+    "ell": 119250
+   },
+   "n_gn_steps": 60,
+   "n_accepted": 57,
+   "median_rho": 0.057017051767800475,
+   "median_lam_over_trace": 0.0001,
+   "gd_at_400k": {
+    "bpb": 1.2490016044551686,
+    "gain4": 0.3123016514372676,
+    "prime": 0.3120886735699871,
+    "reset": 0.5859445991668307
+   },
+   "trajectory": [
+    {
+     "step": 0,
+     "bpb": 1.4928349131901255,
+     "reset": 0.01539193615823381,
+     "gain4": 0.1749980538691266,
+     "prime": 0.02782832471212808,
+     "ell": 2.483008282768745,
+     "lam": 2.964233669860072e-06
+    },
+    {
+     "step": 10,
+     "bpb": 1.4063947563530026,
+     "reset": 0.17329959006636067,
+     "gain4": 0.18965290873275084,
+     "prime": 0.08394094776133271,
+     "ell": 2.792538320227898,
+     "lam": 2.964233669860072e-06
+    },
+    {
+     "step": 20,
+     "bpb": 1.3693851110043613,
+     "reset": 0.2728891774225112,
+     "gain4": 0.2173818679041057,
+     "prime": 0.0990752961570818,
+     "ell": 2.9282547169267064,
+     "lam": 2.964233669860072e-06
+    },
+    {
+     "step": 30,
+     "bpb": 1.3463924769484772,
+     "reset": 0.327478130514872,
+     "gain4": 0.2277643843683316,
+     "prime": 0.14952300220168174,
+     "ell": 3.0267960263071507,
+     "lam": 2.964233669860072e-06
+    },
+    {
+     "step": 40,
+     "bpb": 1.3347284039329228,
+     "reset": 0.3787783373958191,
+     "gain4": 0.23204045455866587,
+     "prime": 0.1489228049065086,
+     "ell": 3.0719119456874058,
+     "lam": 2.964233669860072e-06
+    },
+    {
+     "step": 50,
+     "bpb": 1.3248200325012782,
+     "reset": 0.3988843446380558,
+     "gain4": 0.23916920718234427,
+     "prime": 0.16422007063592856,
+     "ell": 3.15701974939605,
+     "lam": 2.964233669860072e-06
+    },
+    {
+     "step": 60,
+     "bpb": 1.3165730587796582,
+     "reset": 0.43109304405781057,
+     "gain4": 0.24790488964325974,
+     "prime": 0.15685556119256933,
+     "ell": 3.1928379761570103,
+     "lam": 2.964233669860072e-06
+    }
+   ]
+  },
+  "gn_ts_31800_fixed1e-2_b131072": {
+   "ckpt": 31800,
+   "batch": 131072,
+   "gn_start": {
+    "step": 0,
+    "bpb": 1.4928349131901255,
+    "reset": 0.01539193615823381,
+    "gain4": 0.1749980538691266,
+    "prime": 0.02782832471212808,
+    "ell": 2.483008282768745,
+    "lam": 0.0003235951889109589
+   },
+   "gn_end": {
+    "step": 40,
+    "bpb": 1.3225102501060793,
+    "reset": 0.3471113520578791,
+    "gain4": 0.24738944116976738,
+    "prime": 0.13017995258023649,
+    "ell": 3.0430229189800317,
+    "lam": 0.0003235951889109589
+   },
+   "gd_equivalent_step_for_gn_end_value": {
+    "bpb": 92750,
+    "gain4": 87450,
+    "prime": 100700,
+    "reset": 87450,
+    "ell": 87450
+   },
+   "n_gn_steps": 40,
+   "n_accepted": 40,
+   "median_rho": 0.1308198949313316,
+   "median_lam_over_trace": 0.01,
+   "gd_at_400k": {
+    "bpb": 1.2490016044551686,
+    "gain4": 0.3123016514372676,
+    "prime": 0.3120886735699871,
+    "reset": 0.5859445991668307
+   },
+   "trajectory": [
+    {
+     "step": 0,
+     "bpb": 1.4928349131901255,
+     "reset": 0.01539193615823381,
+     "gain4": 0.1749980538691266,
+     "prime": 0.02782832471212808,
+     "ell": 2.483008282768745,
+     "lam": 0.0003235951889109589
+    },
+    {
+     "step": 10,
+     "bpb": 1.3907538294729298,
+     "reset": 0.18747549633206795,
+     "gain4": 0.20278993626934033,
+     "prime": 0.08190396924411257,
+     "ell": 2.791269996406177,
+     "lam": 0.0003235951889109589
+    },
+    {
+     "step": 20,
+     "bpb": 1.3553104739506279,
+     "reset": 0.27103355027233217,
+     "gain4": 0.22581973286938115,
+     "prime": 0.10626748869423255,
+     "ell": 2.8798467267341596,
+     "lam": 0.0003235951889109589
+    },
+    {
+     "step": 30,
+     "bpb": 1.3350040598969222,
+     "reset": 0.31760190826681356,
+     "gain4": 0.23419841940076028,
+     "prime": 0.12189365460157486,
+     "ell": 2.997550756099764,
+     "lam": 0.0003235951889109589
+    },
+    {
+     "step": 40,
+     "bpb": 1.3225102501060793,
+     "reset": 0.3471113520578791,
+     "gain4": 0.24738944116976738,
+     "prime": 0.13017995258023649,
+     "ell": 3.0430229189800317,
+     "lam": 0.0003235951889109589
+    }
+   ]
+  },
+  "gn_ts_100700_fixed1e-2_b65536": {
+   "ckpt": 100700,
+   "batch": 65536,
+   "gn_start": {
+    "step": 0,
+    "bpb": 1.3148209504761963,
+    "reset": 0.37995756337071507,
+    "gain4": 0.25110877046812785,
+    "prime": 0.13061334116955242,
+    "ell": 3.1575626951244016,
+    "lam": 0.0003594592523955067
+   },
+   "gn_end": {
+    "step": 60,
+    "bpb": 1.2901445901400808,
+    "reset": 0.5156961151149568,
+    "gain4": 0.2817547586097348,
+    "prime": 0.23102140996923531,
+    "ell": 3.4989302372867286,
+    "lam": 0.0003594592523955067
+   },
+   "gd_equivalent_step_for_gn_end_value": {
+    "bpb": 151050,
+    "gain4": 206700,
+    "prime": 235850,
+    "reset": 225250,
+    "ell": 185500
+   },
+   "n_gn_steps": 60,
+   "n_accepted": 47,
+   "median_rho": 0.018124397629055093,
+   "median_lam_over_trace": 0.01,
+   "gd_at_400k": {
+    "bpb": 1.2490016044551686,
+    "gain4": 0.3123016514372676,
+    "prime": 0.3120886735699871,
+    "reset": 0.5859445991668307
+   },
+   "trajectory": [
+    {
+     "step": 0,
+     "bpb": 1.3148209504761963,
+     "reset": 0.37995756337071507,
+     "gain4": 0.25110877046812785,
+     "prime": 0.13061334116955242,
+     "ell": 3.1575626951244016,
+     "lam": 0.0003594592523955067
+    },
+    {
+     "step": 10,
+     "bpb": 1.319839708460255,
+     "reset": 0.403270144271316,
+     "gain4": 0.23012301959151962,
+     "prime": 0.14198956389032896,
+     "ell": 3.2686197548103313,
+     "lam": 0.0003594592523955067
+    },
+    {
+     "step": 20,
+     "bpb": 1.3139653150327997,
+     "reset": 0.43685278022115315,
+     "gain4": 0.25322541525565445,
+     "prime": 0.1528933925139645,
+     "ell": 3.364533066443448,
+     "lam": 0.0003594592523955067
+    },
+    {
+     "step": 30,
+     "bpb": 1.306763897474932,
+     "reset": 0.4514915047870455,
+     "gain4": 0.2587459023308377,
+     "prime": 0.17649383944872063,
+     "ell": 3.415220859657942,
+     "lam": 0.0003594592523955067
+    },
+    {
+     "step": 40,
+     "bpb": 1.302179997494974,
+     "reset": 0.48137341117393323,
+     "gain4": 0.24230644753383862,
+     "prime": 0.2041711544357444,
+     "ell": 3.425611752759522,
+     "lam": 0.0003594592523955067
+    },
+    {
+     "step": 50,
+     "bpb": 1.2957475226705475,
+     "reset": 0.48854114359207407,
+     "gain4": 0.2603188878281352,
+     "prime": 0.19747630381778827,
+     "ell": 3.495217235033531,
+     "lam": 0.0003594592523955067
+    },
+    {
+     "step": 60,
+     "bpb": 1.2901445901400808,
+     "reset": 0.5156961151149568,
+     "gain4": 0.2817547586097348,
+     "prime": 0.23102140996923531,
+     "ell": 3.4989302372867286,
+     "lam": 0.0003594592523955067
     }
    ]
   }

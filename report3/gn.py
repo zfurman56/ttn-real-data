@@ -4,7 +4,7 @@ import sys, os, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from minimal import *  # noqa: F401,F403  (pins to one core, f64)
 
-REF = "s2_v4n8_chi16"
+REF = os.environ.get("GN_REF", "s2_v4n8_chi16")
 
 
 def setup(start):
@@ -65,7 +65,7 @@ def usage_last(v, like, Pm, n, V, uB):
 
 
 def run(start, eta, lam_rel, steps, cg_iters=60, tag=None):
-    tag = tag or f"gn_{start}_eta{eta}_lam{lam_rel}"
+    tag = tag or (f"gn_{start}_eta{eta}_lam{lam_rel}" + ("" if REF == "s2_v4n8_chi16" else "_" + REF))
     fn = os.path.join(CACHE, tag + ".npz")
     r, cfg, Pm, like, v = setup(start)
     V, n = cfg["V"], cfg["n"]
@@ -206,3 +206,75 @@ def spectrum(start="20000", batch=48):
 
 if __name__ == "__main__" and sys.argv[1] == "spectrum":
     spectrum(sys.argv[2] if len(sys.argv) > 2 else "20000")
+
+
+def run_sampled(start, batch, steps=100, eta=0.3, cg_iters=40, lam_rel=1.0, seed=0, tag=None, fixed=False):
+    """GN on FINITE batches of windows sampled from the exact process (fresh batch each step; LM ratio measured on an
+    independent fresh batch, bounded damping as in report3/gn_ts.py). Progress evaluated on the exact population."""
+    tag = tag or f"gnS_{start}_b{batch}"
+    fn = os.path.join(CACHE, tag + ".npz")
+    r, cfg, Pm, like, v = setup(start)
+    V, n = cfg["V"], cfg["n"]
+    modes = [tuple(x) for x in cfg["modes"]]
+    Pw = window_probs(V, max(x[0] for x in modes), modes, n + 1)
+    Xall = jnp.asarray(np.array(np.unravel_index(np.arange(V ** (n + 1)), (V,) * (n + 1))).T)
+    cdf = jnp.asarray(np.cumsum(Pw) / np.sum(Pw))
+    Lpop, _, _ = make_ops(Pm, like, n)
+
+    def bl(w, X):
+        return batch_loss(unflat_j(w, like), X)
+    gB = jax.jit(jax.grad(bl))
+    lB = jax.jit(bl)
+
+    @jax.jit
+    def gnvpB(w, X, x):
+        f = lambda u: window_logits(unflat_j(u, like), X[:, :-1])
+        z, jv = jax.jvp(f, (w,), (x,))
+        p = jax.nn.softmax(z, -1)
+        uu = (p * jv - p * jnp.sum(p * jv, -1, keepdims=True)) / (z.shape[0] * z.shape[1])
+        _, vjp = jax.vjp(f, w)
+        return vjp(uu)[0]
+    key = jax.random.PRNGKey(seed)
+    draw = jax.jit(lambda k: Xall[jnp.minimum(jnp.searchsorted(cdf, jax.random.uniform(k, (batch,))), cdf.shape[0] - 1)])  # inverse-CDF sampling
+    m = load_meas(REF); uB = m["usage_bayes"]
+    bay_n = bayes_loss(Pm, n)[-1]; bay = bayes_loss(Pm, n).mean()
+    key, k1 = jax.random.split(key)
+    X = draw(k1)
+    z = jnp.asarray(np.random.default_rng(0).choice([-1.0, 1.0], size=v.shape[0]))
+    tr = float(jnp.vdot(z, gnvpB(v, X, z))) / v.shape[0]
+    lam, lam_floor, lam_cap = lam_rel * tr, 1e-3 * tr, 1e3 * tr
+    rec = dict(step=[], loss_gap=[], last_gap=[], usage=[], rho=[], lam=[])
+    t0 = time.time()
+    for s in range(steps + 1):
+        if s % 5 == 0 or s < 10:
+            U, b0 = usage_last(v, like, Pm, n, V, uB)
+            rec["step"].append(s); rec["loss_gap"].append(float(Lpop(v)) - bay); rec["last_gap"].append(b0 - bay_n); rec["usage"].append(U)
+        if s == steps:
+            break
+        key, k1, k2 = jax.random.split(key, 3)
+        X, Xc = draw(k1), draw(k2)
+        g = gB(v, X)
+        x, res = cg(lambda y: gnvpB(v, X, y), g, jnp.zeros_like(v), cg_iters, lam)
+        dx = -eta * x
+        pred = -(float(jnp.vdot(g, dx)) + 0.5 * float(jnp.vdot(dx, gnvpB(v, X, dx))))
+        actual = float(lB(v, Xc) - lB(v + dx, Xc))
+        rho = actual / pred if pred > 0 else -1.0
+        if fixed:  # fixed damping, every step taken (no accept/reject): isolates estimation noise from the LM rule
+            v = v + dx
+        else:
+            if np.isfinite(rho) and rho > 0:
+                v = v + dx
+            lam = min(lam * 2.0, lam_cap) if rho < 0.25 else (max(lam / 1.5, lam_floor) if rho > 0.75 else lam)
+        rec["rho"].append(rho); rec["lam"].append(lam / tr)
+        if s % 20 == 0:
+            log(tag, s, "gap %.3e last %.3e rho %.3f lam/tr %.1e" % (rec["loss_gap"][-1], rec["last_gap"][-1], rho, lam / tr), "U", np.round(rec["usage"][-1][3:], 2), f"{time.time() - t0:.0f}s")
+    np.savez(fn, **{k: np.array(v_) for k, v_ in rec.items()}, batch=batch)
+    log(tag, "done")
+    return fn
+
+
+if __name__ == "__main__" and sys.argv[1] == "sampled":
+    run_sampled(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 100)
+if __name__ == "__main__" and sys.argv[1] == "sampled_fixed":
+    b, lr_ = int(sys.argv[3]), float(sys.argv[5])
+    run_sampled(sys.argv[2], b, int(sys.argv[4]), lam_rel=lr_, fixed=True, tag=f"gnSF_{sys.argv[2]}_b{b}_lam{lr_}")

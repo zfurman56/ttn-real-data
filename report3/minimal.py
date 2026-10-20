@@ -268,13 +268,13 @@ def train(cfg, tag):
         step = lambda q, k: (jax.tree_util.tree_map(lambda a, b: a - lr * b, q, g(q)), k)
     else:
         Xall = jnp.asarray(np.array(np.unravel_index(np.arange(V ** (n + 1)), (V,) * (n + 1))).T)
-        lg = jnp.log(jnp.asarray(Pw) + 1e-300)
+        cdf = jnp.asarray(np.cumsum(Pw) / np.sum(Pw))
         gb = jax.grad(lambda q, X: batch_loss(q, X, ut, var))
         bs = cfg.get("batch", 512)
 
         def step(q, k):
             k, k1 = jax.random.split(k)
-            X = Xall[jax.random.categorical(k1, lg, shape=(bs,))]
+            X = Xall[jnp.minimum(jnp.searchsorted(cdf, jax.random.uniform(k1, (bs,))), cdf.shape[0] - 1)]  # inverse-CDF sampling
             return jax.tree_util.tree_map(lambda a, b: a - lr * b, q, gb(q, X)), k
     runs = {}
 
