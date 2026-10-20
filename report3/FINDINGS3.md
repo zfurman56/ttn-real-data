@@ -106,7 +106,7 @@ parameter tensors per checkpoint. Final loss 1.25 bits/byte (= Adam). Charge dri
     - **A function-preserving similarity transform changes GD's late-lag speed** ×4.6 (forecast 4×), and barely changes GN's.
     - **Zero-fit clock prediction:** the conditional kernel (late lags with shorter lags held fixed, i.e. Krylov/Vandermonde collinearity) predicts lag 5–8 half-times to 0.5–1.2×. The raw kernel is 3–12× too fast.
     - **The slow directions are low-curvature AND low-SNR per batch.** Finite-batch GN collapses below ~4k windows per step and is worth ~900 GD steps per GN step at 16k (fresh-batch ratio 0.025, the same as TinyStories at 16k), more at 65k.
-    - **TinyStories:** 200 GN steps at batch 16k ≈ 1–3k GD steps (the estimation-limited outcome). Larger-batch tests are queued.
+    - **TinyStories, the BRIDGE:** with fixed damping (λ = 1e-2·tr/P) at batch 65k, 60 GN steps from 31.8k reproduce GD at 100.7k (~69k steps) in bpb, gain4 and ℓ; reset and priming overshoot. It uses ~9× fewer training windows than GD over that stretch. The earlier batch-16k failure was the Levenberg–Marquardt accept rule pinning the damping at its cap (calibrated in the minimal model). So the TinyStories slow regime, long-context gains included, is largely parametrisation conditioning.
     - **SGD noise does not change the clock** in the minimal model.
 20. **Falsified along the way:**
     - per-channel Saxe laws (v2/v3);

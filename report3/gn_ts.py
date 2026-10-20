@@ -32,6 +32,7 @@ import data as D  # noqa: E402
 import slow as SL  # noqa: E402
 
 RUN = "r3_a2_chi64_eps0.1_lr0.02"
+FIXED_LAM = float(os.environ["GN_FIXED_LAM"]) if os.environ.get("GN_FIXED_LAM") else None
 OUTD = os.path.join(HERE, "data", "_gn_ts")
 os.makedirs(OUTD, exist_ok=True)
 KEYS = ("A", "B", "emb", "h0")
@@ -61,7 +62,32 @@ def make_ops():
         u = (pr * jv - pr * jnp.sum(pr * jv, -1, keepdims=True)) / (z.shape[0] * z.shape[1])
         _, vjp = jax.vjp(f, p)
         return vjp(u)[0]
-    return jax.jit(loss), jax.jit(jax.grad(loss)), jax.jit(gnvp)
+    CH = int(os.environ.get("GN_CHUNK", "16384"))
+    lj, gj, vj = jax.jit(loss), jax.jit(jax.grad(loss)), jax.jit(gnvp)
+
+    def chunks(X):
+        return [X[i:i + CH] for i in range(0, X.shape[0], CH)]
+
+    def loss_c(p, X):  # equal-size chunks: the mean of chunk means is the batch mean
+        cs = chunks(X)
+        return sum(lj(p, c) for c in cs) / len(cs)
+
+    def grad_c(p, X):
+        cs = chunks(X)
+        out = None
+        for c in cs:
+            g = gj(p, c)
+            out = g if out is None else {k: out[k] + g[k] for k in KEYS}
+        return {k: v / len(cs) for k, v in out.items()}
+
+    def gnvp_c(p, X, v):
+        cs = chunks(X)
+        out = None
+        for c in cs:
+            g = vj(p, c, v)
+            out = g if out is None else {k: out[k] + g[k] for k in KEYS}
+        return {k: w / len(cs) for k, w in out.items()}
+    return loss_c, grad_c, gnvp_c
 
 
 def cg(Av, b, iters, lam):
@@ -97,7 +123,7 @@ def memory_length(p, seq):
     return float(1.0 / (ly[0] - ly[1]))
 
 
-def run(ckpt, n_steps, batch, cg_iters, tag=None, eta=1.0, lam_rel=1e-3, eval_every=10, test=False):
+def run(ckpt, n_steps, batch, cg_iters, tag=None, eta=1.0, lam_rel=1.0, eval_every=10, test=False):
     tag = tag or f"gn_ts_{ckpt}_b{batch}_cg{cg_iters}"
     fn = os.path.join(OUTD, tag + ".json")
     p = SL.load_params(RUN, ckpt)
@@ -117,8 +143,8 @@ def run(ckpt, n_steps, batch, cg_iters, tag=None, eta=1.0, lam_rel=1e-3, eval_ev
     X = draw()
     v_ = jax.tree_util.tree_map(lambda a: jnp.asarray(rng.choice([-1.0, 1.0], size=a.shape), a.dtype), p)
     tr = float(tree_dot(v_, gnvp(p, X, v_))) / sum(a.size for a in jax.tree_util.tree_leaves(p))
-    lam = lam_rel * tr
-    lam_floor = lam
+    lam = lam_rel * tr if FIXED_LAM is None else FIXED_LAM * tr
+    lam_floor = 1e-3 * tr
     rec = dict(cfg=dict(ckpt=ckpt, batch=batch, cg_iters=cg_iters, eta=eta, lam_rel=lam_rel, trace_over_P=tr), steps=[])
 
     def evaluate(s):
@@ -128,21 +154,26 @@ def run(ckpt, n_steps, batch, cg_iters, tag=None, eta=1.0, lam_rel=1e-3, eval_ev
         log(tag, row)
         json.dump(rec, open(fn, "w"))
     evaluate(0)
+    lam_cap = 1e3 * tr
+    rec["accept"] = []
     for s in range(1, n_steps + 1):
         X = draw()
         g = gL(p, X)
-        Xc = draw()  # LM acceptance on an independent batch (guards against fitting the step batch)
-        L0 = float(loss(p, Xc))
-        for attempt in range(5):
-            x, res = cg(lambda v: gnvp(p, X, v), g, cg_iters, lam)
-            pn = tree_axpy(-eta, x, p)
-            Ln = float(loss(pn, Xc))
-            if np.isfinite(Ln) and Ln <= L0:
-                break
-            lam *= 10.0
-        if np.isfinite(Ln) and Ln <= L0:
+        Xc = draw()  # independent batch: actual reduction measured off the step batch (guards against fitting it)
+        x, res = cg(lambda v: gnvp(p, X, v), g, cg_iters, lam)
+        dx = {k: -eta * x[k] for k in KEYS}
+        pred = -(float(tree_dot(g, dx)) + 0.5 * float(tree_dot(dx, gnvp(p, X, dx))))  # GN-model predicted reduction
+        pn = tree_axpy(1.0, dx, p)
+        actual = float(loss(p, Xc) - loss(pn, Xc))
+        rho = actual / pred if pred > 0 else -1.0
+        if FIXED_LAM is not None:  # fixed damping, every step taken (comparison with the minimal-model finite-batch test)
             p = pn
-            lam = max(lam / 3.0, lam_floor)
+        else:
+            if np.isfinite(rho) and rho > 0:
+                p = pn
+            # Levenberg-Marquardt on the ratio, bounded: no runaway damping
+            lam = min(lam * 2.0, lam_cap) if rho < 0.25 else (max(lam / 1.5, lam_floor) if rho > 0.75 else lam)
+        rec["accept"].append(dict(step=s, rho=float(rho), pred=pred, actual=actual, lam=lam, cg_res=res))
         if s % eval_every == 0 or s == n_steps:
             evaluate(s)
     return fn
@@ -171,11 +202,12 @@ def gd_reference():
 def analyse():
     ref = gd_reference()
     res = {}
-    for ck in (31800, 100700):
-        fn = os.path.join(OUTD, f"gn_ts_{ck}_b16384_cg40.json")
+    for tagx in ("gn_ts_31800_v2", "gn_ts_100700_v2", "gn_ts_31800_b16384_cg40", "gn_ts_31800_fixed1e-2_b65536", "gn_ts_31800_fixed1e-4_b65536", "gn_ts_31800_fixed1e-2_b131072", "gn_ts_100700_fixed1e-2_b65536"):
+        fn = os.path.join(OUTD, tagx + ".json")
         if not os.path.exists(fn):
             continue
         d = json.load(open(fn))
+        ck = d["cfg"]["ckpt"]
         rows = d["steps"]
         first, last = rows[0], rows[-1]
         # GD-equivalent step: the GD checkpoint step at which each metric first reaches the GN end value
@@ -187,10 +219,13 @@ def analyse():
             eq[k] = int(st[idx[0]]) if len(idx) else f"> {int(st[-1])} (not reached by GD)"
         y = ref["ell"]; st = ref["ell_steps"]; idx = np.where((y >= last["ell"]) & (st >= ck))[0]
         eq["ell"] = int(st[idx[0]]) if len(idx) else f"> {int(st[-1])}"
-        res[str(ck)] = dict(gn_start=first, gn_end=last, gd_equivalent_step_for_gn_end_value=eq, n_gn_steps=last["step"],
+        acc = d.get("accept", [])
+        res[tagx] = dict(ckpt=ck, batch=d["cfg"]["batch"], gn_start=first, gn_end=last, gd_equivalent_step_for_gn_end_value=eq, n_gn_steps=last["step"],
+                            n_accepted=int(sum(1 for a in acc if a["rho"] > 0)), median_rho=float(np.median([a["rho"] for a in acc])) if acc else None,
+                            median_lam_over_trace=float(np.median([a["lam"] for a in acc]) / d["cfg"]["trace_over_P"]) if acc else None,
                             gd_at_400k={k: float(ref[k][-1]) for k in ("bpb", "gain4", "prime", "reset")},
                             trajectory=rows)
-        log(ck, json.dumps({k: v for k, v in res[str(ck)].items() if k != "trajectory"}, default=str))
+        log(tagx, json.dumps({k: v for k, v in res[tagx].items() if k != "trajectory"}, default=str))
     sys.path.insert(0, HERE)
     import minimal as MNL
     MNL.save("item5_tinystories_gauss_newton", res)
