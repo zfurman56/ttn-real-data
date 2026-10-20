@@ -62,7 +62,9 @@
   "TinyStories mixture positive control (lag 4, tied, lr 0.02, eps 0.1, 400k): planted channels escape early (t50 59k / 66k / 101k for p 0.03 rho 0.875 / p 0.03 rho 0.5 / p 0.01 rho 0.875) through an existing carrier; functional event: localized exponential lower half (~0.28 dex t10->t50), long upper creep; 10-90% width ~0.6 dex; twins flat; background bpb unchanged (+0.004).",
   "TinyStories mixture, weaker set (400k): t50 = 39k (lag 2), 90k (p .03 rho .25), 141k (p .01 rho .5), 265k (p .003 rho .875); 10-90% widths 0.33-0.76 dex (the latest event is the narrowest); growth rates match the pre-registered ready-carrier law within 6-25%; onset seeds not predicted.",
   "Lag ladder (lr 0.005, rho 0.125): d=1 immediate, d=4 rate 4.1e-3/eta t, d=8 and d=12 no escape through eta t 2000 (carrier gamma_d contracting 0.11 -> 0.03): the pre-registered conditioning law (W x exp(-2 g (d-1)), g = 0.72 from the rho=0 background) is consistent, the W-only law fails; halving the episode density at fixed lag halves the rate (q = 1, -12%).",
-  "B2 (4 planted modes in one generator, lr 0.005): the strongest mode escapes as if alone (t50 660-700 vs 616); the rho 0.125 mode is suppressed (loses amplitude x6.6 while the strong one switches on, a = 2e-4 at eta t 2000 vs t50 1678 alone): competition, not independence or a shared carrier; carriers are pattern-specific."
+  "B2 (4 planted modes in one generator, lr 0.005): the strongest mode escapes as if alone (t50 660-700 vs 616); the rho 0.125 mode is suppressed (loses amplitude x6.6 while the strong one switches on, a = 2e-4 at eta t 2000 vs t50 1678 alone): competition, not independence or a shared carrier; carriers are pattern-specific.",
+  "Lags 5/6 (lr 0.005, rho 0.125): d5 escapes late (0.05 a* at eta t 2800, rate 1.3e-3 -> 2.5e-3 as it builds its carrier), d6 grows slowly (5-7e-4, a ~5e-5 at eta t 3000). Per-lag rate factor ~0.4-0.75 (g ~ 0.15-0.46): the background's later-step transport (0.63^2) predicts it, the uniform g = 0.72 does not; TinyStories' per-lag penalty (g_eff 0.06-0.20) is of the same order but shallower.",
+  "lr 0.005 extension: rho 0.0625 (d4) grows steadily at ~1e-3 per eta t from eta t 1600 to 4000 (a 1.5e-4 -> 1.5e-3, carrier gamma_d 0.09 -> 0.18), ~0.24x the rho 0.125 rate (~rho^2); rho 0 control flat."
  ],
  "preregistration_B1_amendment": {
   "written": "2026-10-19 11:00 before inspecting r3_p_b1_r0.125_d4_t / r3_p_b1_r0.0625_d4_t (trained, not yet measured)",
@@ -14061,5 +14063,68 @@
    "t90": 104952,
    "width_dex": 0.763
   }
+ },
+ "lag56_result": {
+  "d5": {
+   "a_eta_t_1000_2000_3000": [
+    0.000297,
+    0.00109,
+    0.0139
+   ],
+   "rate_1000_2000": 0.00131,
+   "rate_2000_3000": 0.00245,
+   "t_0.05a*": 2800,
+   "gamma_d": {
+    "200": 0.163,
+    "600": 0.091,
+    "2200": 0.163,
+    "3000": 0.38
+   }
+  },
+  "d6": {
+   "a_eta_t_1000_2000_3000": [
+    1.62e-05,
+    2.99e-05,
+    5.08e-05
+   ],
+   "rate_1000_2000": 0.00074,
+   "rate_2000_3000": 0.0005,
+   "gamma_d": {
+    "200": 0.073,
+    "3000": 0.053
+   }
+  },
+  "scores_vs_preregistration_lag56": {
+   "uniform g 0.72 (7.7e-4 / 1.5e-4)": "FAIL: d5 1.7-3.2x faster, d6 3.4-5x faster",
+   "last-step background factor 0.63 (1.29e-3 / 4.1e-4)": "PASS: d5 matches eta t 1000-2000 (then accelerates 1.9x as its carrier is built), d6 within 20-45%",
+   "measured-gamma rule (5.7e-3 / 9.2e-4)": "d5 FAIL (2.3-4.4x too fast), d6 marginal (-35..-46%)",
+   "dynamic carrier picture": "consistent: d5 builds its carrier (gamma_d 0.09 -> 0.38) and accelerates; d6's carrier stays at 0.05 (not yet built); d8/12 carriers contract"
+  },
+  "per_lag_factor": "after the W(d) correction the measured per-lag rate factor is ~0.40-0.75 (g ~ 0.15-0.46 per byte), matching the background's later-step transport (0.63^2 = 0.40), steeper than the TinyStories-mixture residual (g_eff 0.06-0.20) but of the same order"
+ },
+ "lr0.005_extension_result": {
+  "rho0.0625_d4": {
+   "a_eta_t_1600_2000_3000_4000": [
+    0.00015,
+    0.000205,
+    0.000538,
+    0.00151
+   ],
+   "rates_per_eta_t": {
+    "1600-2400": 0.000886,
+    "2400-3200": 0.000967,
+    "3200-4000": 0.00105
+   },
+   "gamma_d": {
+    "1600": 0.087,
+    "4000": 0.178
+   },
+   "t_0.05a*": "not reached by eta t 4000 (extrapolated ~4700)"
+  },
+  "rho0_d4 (control)": {
+   "max|a| after eta t 1000": 3e-05,
+   "gamma_d_4000": 0.039
+  },
+  "reading": "after the post-escape shrink and turn (eta t ~500), the weak mode grows as a slow steady exponential (~1e-3 per eta t), building its carrier slowly; rate ratio to rho 0.125 (4.1e-3) = 0.24 ~ (rho ratio)^2 = 0.25, consistent with the overdamped-read rho^2 scaling (different eta t windows)."
  }
 }
