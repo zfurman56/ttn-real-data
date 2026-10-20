@@ -98,6 +98,32 @@ parameter tensors per checkpoint. Final loss 1.25 bits/byte (= Adam). Charge dri
     so the absolute shift is not purely a tied-core fingerprint. Both models are past the edge of stability at the first escape (lr·λ ≈ 3.2);
     charge drift at bpb 4: tied 0.29, untied ≤0.09 per bond.
 
+## Slow regime: mechanism program, status 2026-10-20 (details: SLOW_PLAN.md, theory/, data/{minimal,planted,stuteach,paramquanta,toy}.json)
+18. **Exact minimal model reproduces the slow regime.** Tied MPS V=4, window 8, χ=16/32, exact GD, a log-linear Markov chain with a broad weak spectrum: log-t long-lag gain, a frontier at ~1 lag per e-fold, gradient flow (lr collapse <0.1%). It needs a weak broad spectrum and χ ≥ 16 (capacity).
+19. **Mechanism: parametrisation conditioning × estimation.**
+    - **Exact Gauss–Newton removes the slow regime and the lag clock.** Per-lag half-times are 2–8 GN steps vs 9k–73k GD steps; the gap reaches 1e-5 in 40 steps. The initial plateau vanishes too.
+    - **The same in a white-input linear RNN:** lag disparity ×12, which disappears for direct coefficients or GN.
+    - **A function-preserving similarity transform changes GD's late-lag speed** ×4.6 (forecast 4×), and barely changes GN's.
+    - **Zero-fit clock prediction:** the conditional kernel (late lags with shorter lags held fixed, i.e. Krylov/Vandermonde collinearity) predicts lag 5–8 half-times to 0.5–1.2×. The raw kernel is 3–12× too fast.
+    - **The slow directions are low-curvature AND low-SNR per batch.** Finite-batch GN collapses below ~4k windows per step and is worth ~900 GD steps per GN step at 16k (fresh-batch ratio 0.025, the same as TinyStories at 16k), more at 65k.
+    - **TinyStories:** 200 GN steps at batch 16k ≈ 1–3k GD steps (the estimation-limited outcome). Larger-batch tests are queued.
+    - **SGD noise does not change the clock** in the minimal model.
+20. **Falsified along the way:**
+    - per-channel Saxe laws (v2/v3);
+    - exceptional-point events;
+    - interference-limited transport (reweighting, slaving, additive tests);
+    - positional conflict as the cause;
+    - a frozen-kernel regime;
+    - l as the slow variable;
+    - a 1/χ mean-field law.
+    
+    The transfer spectrum is slaved: perturbations are restored within ~6.6k steps.
+21. **Events.** No sharp (≤0.1–0.3 dex) parameter events of natural size exist in the TinyStories slow regime. But the blind planted-in-TinyStories control shows that real ~0.5-dex functional quanta, carried by about one unit of parameter change spread over the readout, are INVISIBLE to single-run detectors (only twin contrasts reveal them). So late quantisation is not excluded.
+    - Planted-in-TinyStories modes follow the rate law λ ∝ ρ·p^0.73 (pre-registered, 6–25%). Their timing is set by the post-cascade seed, and later events are narrower (0.76 → 0.33 dex).
+22. **Student–teacher proxy.**
+    - **Realisable teacher:** the seed-1 student shows a TS-like slow regime ~1.2× slower; the seed-0 student re-converges to its own run's endpoint (basin confound).
+    - **Unrealisable χ=128 teacher:** loss tail, l(t), gain4 and priming match TS closely; the early cascade matches (τ 0.99). The space reset is lower (the teacher carries more cross-space information).
+
 ## Open threads
 - Stable synthetic copy run (clipping or lower lr) to measure the copy step's size/sharpness.
 - Clean dependency test (a corpus edit that moves a capital's local quantum).
