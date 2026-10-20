@@ -2,17 +2,33 @@
 plain SGD lr 0.02, batch 512, small balanced init) on FRESH windows sampled every step from a fixed teacher MPS LM, so the data
 distribution is known exactly (per-sample teacher conditionals; infinite data).
 
-python report3/stuteach.py validate T [N]        CPU: sampler == mpslm_apply logits; empirical log-loss on own samples == mean entropy
-python report3/stuteach.py stats T               CPU: exact-teacher statistics (entropy by position, lag MI / correlation operator,
-                                                  conditional n-gram decrements, Lyapunov spectra, Tucker spectra) -> _dyn/stuteach/stats_T.json
-python report3/stuteach.py sets T                CPU: evaluation sets built from teacher samples (same definitions as slow.py /
-                                                  slow_hmany.py on TinyStories) -> _dyn/stuteach/sets_T.npz
-python report3/stuteach.py eval RUN [W K]        CPU: metrics at every checkpoint of RUN (worker K of W) -> _dyn/stuteach/eval/RUN.*.json
-python report3/stuteach.py analyse               CPU -> report3/data/stuteach.json
+All subcommands are CPU jobs (single-threaded; launch them pinned with report3/stuteach_cpu.sh CORE LOG args...):
+python report3/stuteach.py validate T [N]        sampler == mpslm_apply logits; empirical log-loss on own samples == mean entropy
+python report3/stuteach.py pool T SHARD NSH N    N teacher windows + exact per-step entropies -> _dyn/stuteach/pool_T_SHARD.npz
+python report3/stuteach.py stats T               teacher statistics (entropy by position, lag MI / canonical correlations, window n-gram
+                                                  decrements, Lyapunov spectra, Tucker spectra trained / min-norm); T = TS for TinyStories
+python report3/stuteach.py eval RUN T [W K]      per checkpoint: KL(teacher || model) and CE by position on teacher samples and on TS val
+                                                  windows, Lyapunov exponents (TS stream, as slow.py; own windows) -> _dyn/stuteach/eval/
+python report3/stuteach.py slowreal RUN          slow.py Evaluator metrics (bpb, reset, gain4, prime) at ~45 log-spaced checkpoints
+python report3/stuteach.py pair RUN_A RUN_B      KL(A || B) and per-byte bits at matched checkpoints on TS val windows
+python report3/stuteach.py dyncpu RUN W K [TMAX TMIN]   dyn_measure.py pickles on CPU for a chunk (helps the GPU pass; W=1 assembles)
+python report3/stuteach.py quanta TAG R0 R1 ..   quanta.py analyse + cross_eps (R0 = reference; TS eps-0.1 thresholds)
+python report3/stuteach.py unsup TAG R0,R1 A:B   unsup_quanta.py analyse_run + cross_eps
+python report3/stuteach.py nonlocal TAG R ..     nonlocal.py analyse with R appended to its SGD runs -> _dyn/stuteach/nonlocal_TAG.json
+python report3/stuteach.py hmany TAG R0 [R1]     slow_hmany.py units (+ seed jitter), margin_v3, tracked Tucker -> hmany_TAG.json
+python report3/stuteach.py hmexact TAG R T       HM-1 on the exact per-context excess loss KL(p_T || q)
+python report3/stuteach.py ctxprof T             teacher law on the 5,000 nonlocal contexts + information beyond k bytes (d*)
+python report3/stuteach.py step5 R T TLO REF     per-context learning times vs the teacher's exact dependency profile
+python report3/stuteach.py eps TAG [--nl F] R0 ..   P4: shift vs rescale of gain4 and l(t) across eps
+python report3/stuteach.py analyse               -> report3/data/stuteach.json (summaries, proxy_table, _notes)
+GPU (lock-free measurement battery, one job at a time): report3/stuteach_measure.sh RUN (dyn_measure, nonlocal eval, copymech
+sweep/traj/mech, unsup_quanta eval). Trainings (under /tmp/r3_gpu.lock, one per lock): report3/stuteach_train.sh RUN ...
+CPU post-processing chain per student: report3/stuteach_post.sh RUN TWIN TEACHER.
 
 Teachers (report3/data/_dyn/stuteach/teachers/):
   T1  final state (400k) of r3_a2_chi64_eps0.1_lr0.02: tied chi 64, the student recipe itself (realisable).
   T2  txt_mps_chi128_ce_lr0.001: tied chi 128, Adam, every-position CE, copy init (40k steps; 1.10 bits/byte on TinyStories).
+  T1m4 / T1m8  T1 with every conditional restricted to the last 4 / 8 bytes (models.mpslm_sample_markov; train.py teacher_markov).
 A teacher defines the law of a 17-byte window: x_1 ~ TinyStories train unigram (the model never predicts the first byte of a
 window), then x_{t+1} ~ softmax(z_t) with z_t the teacher's logits after x_1..x_t (models.mpslm_sample). The student's every-
 position CE then equals E[H_teacher] + KL(teacher || student) averaged over positions, with exact per-prefix teacher entropies.
@@ -866,6 +882,8 @@ def dyn_cpu(run, nw, wk, tmax=None, tmin=0):
     chunks = np.array_split(np.array(st), nw)
     mine = [int(x) for x in chunks[wk]]
     DM.ckpt_list = lambda name: mine
+    if nw > 1:  # chunk workers only write pickles; never assemble a partial report3/data/dyn/RUN.json over the full one
+        DM.assemble = lambda name, cfg, steps: None
     log("dyn_cpu", run, wk, len(mine), mine[:1], mine[-1:])
     DM.measure_run(run)
 
@@ -944,6 +962,7 @@ STUDENTS = {  # student -> (teacher, matching TinyStories run, label)
     "r3_st_T1_eps0.1": ("T1", TS_RUNS["0.1"], "T1 eps0.1"),
     "r3_st_T1_eps0.1_s1": ("T1", "r3_d_base_s1", "T1 eps0.1 seed1"),  # same-init TS twin; quanta/unsup/nonlocal vs TS seed 0 (no dyn for r3_d_base_s1)
     "r3_st_T2_eps0.1": ("T2", TS_RUNS["0.1"], "T2 eps0.1"),
+    "r3_st_T2_eps0.1_s1": ("T2", "r3_d_base_s1", "T2 eps0.1 seed1"),
     "r3_st_T1_eps0.03": ("T1", TS_RUNS["0.03"], "T1 eps0.03"),
     "r3_st_T1_eps0.01": ("T1", TS_RUNS["0.01"], "T1 eps0.01"),
     "r3_st_T1m4_eps0.1": ("T1m4", TS_RUNS["0.1"], "T1m4 eps0.1"),
@@ -1138,6 +1157,8 @@ def student_summary(st):
     o["slow_ts_twin"] = _safe(slow_summary, ts)
     if os.path.exists(os.path.join(CACHE, f"hmany_{st}.json")):
         o["hmany"] = _safe(hmany_summary, st, st)
+    if os.path.exists(os.path.join(CACHE, f"hmany_{ts}.json")):
+        o["hmany_ts_twin"] = _safe(hmany_summary, ts, ts)
     sfn = os.path.join(CACHE, f"step5_{st}.json")
     if os.path.exists(sfn):
         o["step5"] = json.load(open(sfn))
@@ -1178,16 +1199,103 @@ def analyse():
             out[fam] = json.load(open(fn))
     out["ts_reference"]["hmany"] = out["ts_reference"]["hmany"]
     out["proxy_table"] = build_table(_strip(out), VERDICTS)
-    json.dump(_strip(out), open(OUT, "w"), indent=1, ensure_ascii=False)
+    final = {"_notes": list(NOTES), **_strip(out)}  # (_strip drops private '_' keys, so the notes go in afterwards)
+    json.dump(final, open(OUT, "w"), indent=1, ensure_ascii=False)
     log("wrote", OUT, os.path.getsize(OUT) // 1024, "KB")
 
 
-NOTES = []
+NOTES = [
+    "[setup] Student-teacher proxy for the TinyStories (TS) slow regime. Teacher = a fixed tied MPS LM defining the law of 17-byte windows (first byte ~ TS train unigram, then the teacher's own conditionals; models.mpslm_sample). Students = the r3_a2 recipe (tied chi 64, d 32, plain SGD lr 0.02, batch 512, small balanced init, every-position CE, 400k steps, same checkpoint grid) on FRESH teacher samples every step (train.py cfg 'teacher'; opt-in, defaults unchanged; the stream is replayed exactly by the data-key chain). Every TS-side measurement is the existing code (dyn_measure, quanta, unsup_quanta, nonlocal, copymech, slow, slow_hmany) run on the student checkpoints, i.e. evaluated on the same TinyStories probe windows; exact-data quantities (KL to the teacher, per-context exact excess loss) are added.",
+    "[sampler] Validated: on its own samples the teacher's empirical log-loss equals its mean entropy within 0.0007 +- 0.0008 bits (T1, 200k windows) and 0.0005 +- 0.0005 (T2, 400k); the sampler's per-step distributions equal mpslm_apply's to 1e-5. CPU sampling: 200k windows in 26 s single-threaded.",
+    "[teachers] T1 = final r3_a2_chi64_eps0.1_lr0.02 (chi 64, realisable). Entropy at the last position 1.256 bits/byte (exact), mean over positions 1.573. Versus TinyStories (same 10M-window estimators): pairwise MI at lags 1/2/4/8/16 = 1.110/0.642/0.173/0.035/0.008 vs 1.120/0.653/0.183/0.044/0.013 bits, i.e. within 1-6% up to lag 4 and weaker beyond (TS keeps a flat ~0.17 top canonical correlation at lags 8-16, T1 0.07-0.13); conditional n-gram decrements decay faster (kappa(k=3..6) 0.74 vs 0.58 nats/byte); T1 uses ~0.32 bits from context older than 4 bytes (TS data offers >= 0.39); Lyapunov gap 0.261, l 3.83 bytes. Teacher samples are more diverse than TS (2x more distinct 4-9-grams), so high-order n-gram estimates are data-starved for the teacher.",
+    "[teachers] T2 = txt_mps_chi128_ce_lr0.001 (tied chi 128, Adam, copy init; 1.10 bits/byte on TS). Entropy at the last position 1.118; pairwise MI between T1 and TS at every lag (lag 8: 0.041, lag 16: 0.010); gap 0.107 nats/byte, l 9.4 bytes (much longer memory than any chi-64 model). Controlled-memory teachers T1m4 / T1m8 = T1 with every conditional restricted to the last 4 / 8 bytes: exact gain beyond 4 bytes for T1m4 = 0.009 bits (estimator floor), entropy at the last position 1.643.",
+]
+NOTES += [
+    "[T1 seed 0 = basin case] r3_st_T1_eps0.1 starts from (within ~1-3% of) the init of the TS run whose endpoint IS the teacher. It retraces that run almost exactly early: plateau to ~7.5k, escape at 7.75k vs 8.0k; 229 of 233 rank increments shared, Kendall tau 0.989, time ratio 1.00 (q10-q90 0.96-1.09; first increments 3-5% earlier); Q1-Q4 = space+vowel 35% / capital 10% / newline+quote 16% / quote+other 5% (TS 37/10/13/22%; segment cosines 0.99/0.94/0.98/0.89); per-byte t50 Spearman 0.96; label-free components cos 0.85/0.92/0.84; card scores |corr| 0.99; balanced-gauge spectra within 1-2% from 15k on; charge drift at the first escape 0.27 vs 0.29. Function distance to the TS run 0.03-0.05 bits through 200k (a reseeded TS run sits at 0.11-0.13). Late it CONVERGES on the teacher instead of creeping: KL(T1||student) 0.039/0.0098/0.0051 bits at 100k/200k/400k (slope -1.4), l(t) rises fast (3.2 bytes/decade over 40-100k) and saturates at the teacher's 3.87 by ~150k, gain4/priming freeze at the teacher's values after ~200k. Final model = teacher: readout/input byte subspaces overlap 0.99, spectra log-corr >= 0.998, gap 0.258 vs 0.261.",
+    "[T1 seed 1 = the honest proxy test] r3_st_T1_eps0.1_s1 (seed 1: other init and stream; its same-init TS twin is r3_d_base_s1). Early: identical cascade to its twin (tau 0.983, first-20 time ratio 0.97, same Q1-Q4 labels 'space+consonant 35-39% / comma / broad / quote', segment cosines 0.99/0.89/0.93/0.89 vs 0.96/0.40/0.76/0.65 between the two TS seeds), per-byte t50 Spearman 0.99 (TS seed0 vs seed1 0.85), label-free components cos 0.94/0.86/0.84 (TS seeds 0.56/0.63/0.81), cards 0.99 (TS seeds 0.78), per-context early t50 Spearman 0.92 (TS seeds 0.70). So the early quanta are set by the init and the low-order data statistics, which T1 shares with TinyStories. Late: TS-like slow regime, ~1.2x slower than its twin: rank increments after 30k at time ratio 1.20 (TS seeds 0.97), SV sums -5%/-7% at 100k/400k; KL(T1||student) 0.112/0.082/0.044 bits at 100k/200k/400k (slope -0.64, no saturation); l(t) 3.04/3.27/3.57 at 100k/200k/400k (0.89 bytes/decade vs twin 1.10); gain4 0.232/0.254/0.270 vs 0.288/0.304/0.303; priming 0.03/0.10/0.23 vs 0.11/0.15/0.19 (rises later but overtakes); reset 0.24/0.47 at 100k/400k vs 0.40/0.61. The function drifts away from its twin late (KL 0.019/0.077/0.112 at 20k/100k/400k) because the twin converges to its own TS minimum (KL(T1||TS s1) plateaus at 0.17).",
+    "[T2 = unrealisable teacher] r3_st_T2_eps0.1 (chi-128 teacher, seed 0 init). A persistent residual restores the TinyStories-like tail: KL(T2||student) 0.166/0.137/0.120 bits at 100k/200k/400k (slope -0.21 over 100-400k; the TS run's own KL to T2: slope -0.13); l(t) 2.89/3.37/3.82 (1.28 bytes/decade, log-t, unsaturated; TS 3.14/3.45/3.83, 1.18); gain4 0.255/0.280/0.304 vs TS 0.251/0.278/0.312; priming 0.08/0.19/0.30 vs 0.13/0.19/0.31; nonlocal gain_mix_4 final 0.303 vs 0.321, copy cost d=4/5/6 0.36/0.73/0.29 vs 0.42/0.78/0.32. Exception: the space reset is weaker and saturates (0.32/0.34/0.36 vs 0.38/0.49/0.59; space step factor 0.63 vs 0.53): the chi-128 teacher carries more information across spaces (long memory, l_T2 = 9.4 bytes), consistent with FINDINGS item 5 (reset is caused by the data's lack of cross-space information). The anti-copy binding effect is weaker (-0.59 vs -1.03). Early cascade = TS run (tau 0.992, Q1-Q4 labels identical, label-free cos 0.99/0.99/0.98, cards 0.996), late Tucker growth slightly lags (SV sums -2.5%/-5.6% at 100k/400k), function distance to the TS run 0.024/0.042/0.065 bits at 10k/100k/400k.",
+    "[HM-1, P2b, P5 are reproduced by every student] Per-context steps (slow_hmany units on the 5,000 TS contexts): localised contexts 1326/1063/1296 (T1s0/T1s1/T2) vs TS 1194, median width 0.23/0.21/0.21 dex vs 0.21, onset IQR 0.42/0.55/0.51 vs 0.50 dex. On the EXACT per-context excess loss KL(p_T||q) (no sampled-target noise) the steps persist (1205 localised for T1s1, median width 0.23 dex; 1501 / 0.30 for T1s0), so they are not a sampling artefact. Margins decelerate into the step exactly as on TS: acceleration ratio median 1.05/1.17/1.41 vs 1.12 (> 1/5 in 88/91/92% vs 90.5%), d ln|m'|/dt x t_c -3.3/-2.6/-3.9 vs -3.8. Tracked Tucker amplitudes stay broad (T1s1 A_out: 10 big, widths >= 1.3 dex; TS 13 big, >= 2.2). P3 seed jitter: between the two T1 students corr(mu) 0.46, median |d mu| 0.18 dex (TS seeds 0.30 / 0.21 dex); between T1s1 and its same-init TS twin corr(mu) 0.52 / 0.13 dex: unit timing is partly fixed by the init, partly by the data.",
+    "[exploiting the exact data: what is learned when] (1) Per-lag clocks: for every student and both TS seeds, the time to learn the gain from context older than k bytes (nonlocal gain_mix_k t50 / t90, k = 1..4) grows by x1.32 / x1.42 per byte of k (d ln t50/dk = 0.25-0.31, d ln t90/dk = 0.21-0.39; fits over k = 1..4), while the gain itself halves per byte (d ln gain/dk = -0.71 in every run). So t90 ~ strength^(-0.29...-0.55) (T1s0 -0.29, T1s1 -0.51, T2 -0.55, TS s0 -0.44, TS s1 -0.49): much shallower than a Saxe clock (t ~ 1/s, exponent -1) or Theory v3's overdamped lambda ~ g^2 per lag (per-byte factor e^{2(g_c+kappa)} ~ 5.6 predicted vs 1.3-1.4 measured). Consistent with the minimal model's 'conditioning' picture: per-lag clocks are set by the kernel's conditional mobility, not by the dependency strength. (2) Per context (exact KL_c(t), t50 from 30k): the late excess loss is concentrated in contexts whose teacher prediction needs > 6 bytes (d* >= 7: 0.27 bits at 100k vs 0.02-0.05 for d* <= 4, T1s1); median t50 grows from 32-34k (d* = 1) to 48k (d* >= 7); Spearman(log t50, d*) 0.24-0.25, with teacher entropy 0.14-0.46, with the 4-gram information I_4 0.15-0.18 - real but weak predictors. Per-context late timing agrees with the same-init TS twin (Spearman 0.42-0.51) far more than between TS seeds (0.10): the init sets much of the unit order.",
+    "[pre-registered predictions, scored] P-early (cascade matches TS, tau >= 0.9, escape within 20%): CONFIRMED for every student (tau 0.98-0.99 vs its same-init twin). P-memory (v3: T1 student's l slope 0.85-0.95x TS because T1's dependencies decay faster): seed 0 WRONG (fast rise then saturation); seed 1 0.89 bytes/decade vs twin 1.10 = 0.81x, roughly right in direction and size, but v3's per-lag law itself fails (see per-lag clocks). P-late (slow regime appears for T1, KL power law, HM-1 and P2b reproduce): CONFIRMED for seed 1 and T2; for seed 0 only until ~150k. P-T2 (finite KL floor, more TS-like tail): CONFIRMED.",
+]
+NOTES += [
+    "[eps family, T1, seed 0] Students at eps 0.1 / 0.03 / 0.01 (same seed-0 init direction as the TS eps runs). log(1/eps) clock of the cascade reproduced: increment-time ratio (abs rule, 227 common increments) 1.70 / 2.17 vs predicted 1.52 / 2.00 (TS 1.61 / 2.00), per-byte t50 ratio 1.54 / 2.00 (TS 1.53 / 1.91), order kept (Kendall tau 0.957 / 0.954 vs TS 0.967 / 0.960). Against their own TS eps twins: tau 0.978 (eps 0.03), Q1-Q4 labels the same, per-byte t50 Spearman 0.995, cards 0.99. Like the eps-0.1 seed-0 student, the eps-0.03 and eps-0.01 students CONVERGE on T1 (KL 0.0066 bits at 400k / 0.006 at 600k), although their TS twins end 0.15 bits from T1: T1 is reachable from every init along the seed-0 direction.",
+    "[P4, eps shift vs rescale] TinyStories: the non-local gain collapses across eps by an absolute SHIFT (gain4 best shift 10.75k / 15k, rms 0.004 / 0.011 vs rescale rms 0.015 / 0.025; FINDINGS 17 / E7 reproduced). T1 students: by a RESCALE instead (best factor 1.51 / 1.80, rms 0.014 / 0.011 vs shift rms 0.018 / 0.025), and l(t) too (factor 1.64 / 2.09 ~ the log(1/eps) ratios 1.52 / 2.0; shift rms 0.26 / 0.36 vs rescale 0.13 / 0.18). The converging (realisable, basin) students keep the whole trajectory on the log(1/eps) seed clock; on TinyStories the late regime has its own clock and only inherits a shift. Qualitatively different for P4.",
+]
+NOTES += [
+    "[T1m4 = no dependence beyond 4 bytes] r3_st_T1m4_eps0.1 (teacher T1 restricted to its last 4 bytes; seed 0). The long-lag parts of the slow regime are ABSENT, as they must be: non-local gain ~0 (gain4 0.006/0.013/0.010 at 30k/100k/400k; gain_mix_4 0.014), name priming ~0 (0.007), copy cost ~0 (d=4/5/6: 0.06/0.05/-0.02), and the memory length SHRINKS instead of growing (l 1.68 -> 1.61 -> 1.40 -> 1.34 at 15k/30k/100k/400k). But several 'slow-regime' signatures persist without any long-lag structure: a slow power-law tail of the excess loss (KL(T1m4||student) 0.153/0.047/0.032/0.026 at 30k/100k/200k/400k, slope -0.45 over 100-400k), per-context steps (785 localised contexts, median width 0.23 dex, onset IQR 0.34 dex), margins decelerating into the step (ratio median 1.67, > 1/5 in 93%, d ln|m'|/dt x t_c -3.8), and the space reset (0.37/0.55 at 100k/400k, t50 42k / t90 156k ~ TS 43k / 198k; space step factor 0.46). The cascade is the same early (first increments identical to T1s0, Q1 space 34%) but late rank growth is much slower (common increments 202, late time ratio 2.1, A_out SV sum -17% at 400k): the model needs less bond capacity. So the slow regime is not only the slow learning of long-lag dependencies: per-unit steps, decelerating margins, the reset and a power-law KL tail arise from within-4-byte structure alone; the log-t memory growth, the non-local gain and priming are the parts that need long-lag data.",
+]
+NOTES += [
+    "[T1m8 = no dependence beyond 8 bytes] r3_st_T1m8_eps0.1 (seed 0). The 4-8-byte parts of the slow regime are present: gain4 0.141/0.241/0.283/0.285 at 30k/100k/200k/400k (TS 0.157/0.251/0.278/0.312), gain_mix_4 final 0.291, priming 0.11/0.21/0.23 at 100k/200k/400k, copy cost d=4/5/6 0.30/0.56/0.23, reset 0.32/0.54 at 100k/400k. KL tail slope -0.68 (100-400k). But the memory length grows only to a cap: l = 1.96/2.31/2.44/2.61/2.72/2.71 at 15k/30k/60k/100k/200k/400k (0.33 bytes/decade over 40-400k, flat after 200k), and gain4 stops rising after 200k. With T1m4 (l shrinks) and T1/T2 (l grows ~log t to 3.6-3.9), this dials the memory law: the log-t growth of l is driven by dependencies longer than 8 bytes; truncating the data's dependency range at m bytes caps l and stops the late gain growth once the m-byte structure is learned.",
+    "[overall verdict] How good is student-teacher as a proxy for TinyStories training? (1) Early dynamics (plateau, escape, rank-0->1 escape, increment cascade order and log(1/eps) timing, Q1-Q4 byte signatures, label-free switch-on components, parameter cards, per-byte learning order, Tucker spectra to ~30k): SAME for every teacher, and closer to the same-init TS twin than a reseeded TS run is - the early regime is set by the init and the low-order statistics, which every teacher shares with TinyStories. (2) Late regime: depends on the teacher. Unrealisable chi-128 teacher (T2, both seeds): the best proxy - loss tail, log-t memory growth, non-local gain, priming, copy, HM-1 steps and decelerating margins all match within ~10-20%; only the space reset is weaker and saturating (T2 carries more cross-space information). Realisable T1 teacher: seed 1 gives a TS-like but ~1.2x slower slow regime; seed 0 (and eps 0.03 / 0.01 along the same init direction) re-converge on the teacher (KL -> 0.005-0.009 bits) with saturating memory and an eps RESCALE instead of the TS shift. Controlled-memory teachers dial the long-lag features off (T1m4) or cap them (T1m8) while the per-unit steps, decelerating margins, reset and power-law KL tail remain. (3) Exact-data findings: per-lag clocks scale as strength^(-0.3...-0.55) in every run (not Saxe, not v3); the late excess loss sits in contexts needing > 6 bytes; per-context timing is partly init-determined (same-init Spearman 0.42-0.51 vs 0.10 across seeds).",
+    "[proxy_table] One row per item (1x loss, 2x Tucker / charges, 3x early quanta, 4x late regime, 5x interpretability, 6 final structure vs the teacher). Columns TS_s0 / TS_s1 / TS_e0.03 / TS_e0.01 are the TinyStories runs (r3_a2 eps 0.1 / 0.03 / 0.01 seed 0 and r3_d_base_s1 seed 1) read from each student's twin fields; each student column is measured with the same code and compared with its own same-init TS twin ('[vs twin: ...]' where a direct comparison exists). The quanta / unsup / nonlocal references are the twin runs (T1 seed 1 and T2 seed 1: r3_d_base_s1). Verdicts: same / quantitatively different / qualitatively different / absent.",
+    "[caveats] (a) Every TS-side probe (reset, gain4, priming, HM contexts, quanta bytes) is evaluated on TinyStories windows, which are off-distribution for the student by the teacher's KL to TinyStories (T1 1.25 bits/byte on TS = its entropy rate; T2 1.10). (b) The seed-0 students share the init direction of the TS run whose endpoint is T1, which explains their re-convergence; seed 1 is the clean test. (c) HM-1 / margin statistics for eps 0.01 runs are contaminated by early units in the 20k+ window (as noted for TS in report 3). (d) Teacher n-gram estimates above order 6 are data-starved (teacher samples are ~2x more diverse than TS); I_k for k >= 7 and d* = 7 are upper bounds.",
+]
+
 PROXY_TABLE = []
-VERDICTS = {}
+SAME, QD, QL, ABS = "same", "quantitatively different", "qualitatively different", "absent"
+VERDICTS = {
+    "1a": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "1b": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "1c": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "1d": dict(T1_s0=SAME + " (closer than TS seed noise)", T1_s1=SAME + " to 100k; drifts to seed-noise level by 400k", T2=SAME, T2_s1=SAME),
+    "1e": dict(T1_s0=QL + ": converges (KL ~ t^-1.4 to 0.005 bits)", T1_s1=QD + ": slow power-law tail (t^-0.64), not yet converged", T2=SAME + ": slow tail to a floor (t^-0.21)", T2_s1=SAME + " (t^-0.22)"),
+    "1f": dict(T1_s0="realised (0.007 bits)", T1_s1="0.06 bits left at 400k", T2="finite floor (0.18 bits)", T2_s1="finite floor (0.19 bits)"),
+    "2a": dict(T1_s0=SAME, T1_s1=QD + " late (-5/-7% SV sums)", T2=QD + " late (-2.5/-5.6%)", T2_s1=QD + " late (-2.6/-5.7%)"),
+    "2b": dict(T1_s0=SAME, T1_s1=QD + " late", T2=SAME, T2_s1=SAME),
+    "2c": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "3a": dict(T1_s0=SAME + " (3-5% earlier)", T1_s1=SAME + " (0-5% earlier)", T2=SAME, T2_s1=SAME),
+    "3b": dict(T1_s0=SAME, T1_s1=SAME + " early; " + QD + " late (x1.2 slower)", T2=SAME, T2_s1=SAME),
+    "3c": dict(T1_s0=SAME + " (Q4 split)", T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "3d": dict(T1_s0=SAME, T1_s1=SAME + " early components; late ones differ", T2=SAME, T2_s1=SAME + " early; late ones differ"),
+    "3e": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "4a": dict(T1_s0=SAME + " to 200k, then frozen", T1_s1=QD + " (weaker, later)", T2=QL + ": weaker and saturating", T2_s1=QL + ": weaker and saturating"),
+    "4b": dict(T1_s0=SAME, T1_s1=QD + " (space/sentence factors larger)", T2=QD + " (space factor 0.63 vs 0.53)", T2_s1=QD),
+    "4c": dict(T1_s0=SAME + " to 200k, then frozen", T1_s1=QD + " (~0.03-0.05 bits lower)", T2=SAME, T2_s1=SAME),
+    "4d": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "4e": dict(T1_s0=QL + ": fast rise then saturation (not log t)", T1_s1=SAME + " law, slope 0.8x", T2=SAME + " (log t, 1.28 vs 1.18)", T2_s1=SAME + " law, slope 0.8x"),
+    "4f": dict(T1_s0=SAME, T1_s1=QD + " (later onset, catches up)", T2=SAME, T2_s1=QD + " (later onset)"),
+    "4g": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "4h": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "4i": dict(T1_s0=QD + " (saturation makes plateaus)", T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "5a": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "5b": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "5c": dict(T1_s0=SAME, T1_s1=SAME, T2=SAME, T2_s1=SAME),
+    "6": dict(T1_s0="converges to the teacher", T1_s1="approaching the teacher", T2="stays chi-64-like (gap 0.26 vs teacher 0.107)", T2_s1="stays chi-64-like"),
+}
+_E = {  # eps 0.03 / 0.01 seed-0 students vs their TS eps twins; T1m4 vs TS eps 0.1
+    "1a": dict(e3=SAME, e1=SAME, m4=SAME), "1b": dict(e3=SAME, e1=SAME, m4=QL + ": plateaus at 1.62 bits (data entropy 1.64)"),
+    "1c": dict(e3=SAME, e1=SAME, m4=QD), "1d": dict(e3=SAME + " to 100k; drifts to seed-noise level", e1=SAME + " to 100k; drifts", m4=QL),
+    "1e": dict(e3=QL + ": converges to T1", e1=QL + ": converges to T1", m4=SAME + ": slow tail t^-0.45"),
+    "1f": dict(e3="realised (0.009)", e1="realised", m4="0.03 bits left"),
+    "2a": dict(e3=QD + " (late -3..-4%)", e1=QD, m4=QD + " (A_out -17% at 400k)"), "2b": dict(e3=SAME, e1=SAME, m4=QD),
+    "2c": dict(e3=SAME, e1=SAME, m4=SAME), "3a": dict(e3=SAME, e1=SAME, m4=SAME), "3b": dict(e3=SAME, e1=SAME, m4=SAME + " early; late x2.1 slower"),
+    "3c": dict(e3=SAME, e1=SAME, m4=SAME + " (Q1-Q4 present)"), "3d": dict(e3=SAME, e1=SAME, m4=QD), "3e": dict(e3=SAME, e1=SAME, m4=SAME),
+    "4a": dict(e3=SAME, e1=SAME, m4=SAME), "4b": dict(e3=SAME, e1=SAME, m4=QD + " (letter 0.79: forgets everything)"),
+    "4c": dict(e3=SAME, e1=SAME, m4=ABS), "4d": dict(e3=SAME, e1=SAME, m4=ABS),
+    "4e": dict(e3=QL + ": rescale + saturation", e1=QL + ": rescale + saturation", m4=QL + ": memory shrinks"),
+    "4f": dict(e3=SAME, e1=SAME, m4=ABS), "4g": dict(e3=SAME, e1=SAME, m4=SAME + " (fewer units)"), "4h": dict(e3=SAME, e1=SAME, m4=SAME),
+    "4i": dict(e3=SAME, e1=SAME, m4=SAME), "5a": dict(e3=SAME, e1=SAME, m4=SAME), "5b": dict(e3=SAME, e1=SAME, m4=SAME), "5c": dict(e3=SAME, e1=SAME, m4=SAME),
+    "6": dict(e3="converges to the teacher", e1="converges to the teacher", m4="near teacher (KL 0.026); far shorter memory than T1"),
+}
+for k, v in _E.items():
+    VERDICTS.setdefault(k, {}).update({"T1_e0.03": v["e3"], "T1_e0.01": v["e1"], "T1m4": v["m4"]})
+VERDICTS["4j"] = {"T1_s0": "-", "T1_e0.03": QL + ": rescale (TS: shift)", "T1_e0.01": QL + ": rescale (TS: shift)"}
+_M8 = {"1a": SAME, "1b": SAME, "1c": SAME, "1d": SAME + " (closer than seed noise)", "1e": SAME + ": tail t^-0.68", "1f": "0.028 bits left",
+       "2a": QD + " late (-5%)", "2b": SAME, "2c": SAME, "3a": SAME, "3b": SAME, "3c": SAME, "3d": SAME + " early components", "3e": SAME,
+       "4a": SAME, "4b": SAME, "4c": SAME + " to 200k, then flat", "4d": SAME, "4e": QL + ": capped at 2.7 bytes", "4f": SAME + " (slightly lower)",
+       "4g": SAME, "4h": SAME, "4i": QD + " (more localised directions)", "5a": SAME, "5b": SAME, "5c": SAME, "6": "near the teacher (KL 0.016)"}
+for k, v in _M8.items():
+    VERDICTS.setdefault(k, {})["T1m8"] = v
+VERDICTS["4a"].update({"T1_e0.03": QD + " (later: t50 63k vs 57k)", "T1_e0.01": QD + " (later)"})
+VERDICTS["4c"].update({"T1_e0.03": QD + " (0.03-0.05 bits lower)", "T1_e0.01": QD + " (0.03-0.05 bits lower)"})
+VERDICTS["4h"].update({"T1_e0.01": SAME + " caveat (window contaminated by early units, as on TS eps 0.01)"})
+VERDICTS["4g"].update({"T1_e0.01": SAME + " caveat (window contaminated)"})
+VERDICTS["4j"].update({"T1_s0": "-"})
 
 
-COLS = [("T1_s0", "r3_st_T1_eps0.1"), ("T1_s1", "r3_st_T1_eps0.1_s1"), ("T2", "r3_st_T2_eps0.1"), ("T1_e0.03", "r3_st_T1_eps0.03"),
+
+COLS = [("T1_s0", "r3_st_T1_eps0.1"), ("T1_s1", "r3_st_T1_eps0.1_s1"), ("T2", "r3_st_T2_eps0.1"), ("T2_s1", "r3_st_T2_eps0.1_s1"), ("T1_e0.03", "r3_st_T1_eps0.03"),
         ("T1_e0.01", "r3_st_T1_eps0.01"), ("T1m4", "r3_st_T1m4_eps0.1"), ("T1m8", "r3_st_T1m8_eps0.1")]
 
 
@@ -1209,118 +1317,112 @@ def _fmt(x, nd=3):
 
 
 def build_table(d, verdicts=None):
-    """Proxy-quality table: one row per item, value strings per column (TinyStories run at the student's eps / seed twin, and each
-    student), plus verdicts (filled from VERDICTS after reading the numbers)."""
-    ref = d.get("ts_reference", {})
+    """Proxy-quality table. One row per item; columns: TS_s0 / TS_s1 (the TinyStories runs, seed 0 = r3_a2 eps 0.1 and seed 1 =
+    r3_d_base_s1, read from the twin fields of the seed-0 / seed-1 T1 students), then every student (compared with its own TS twin:
+    same seed, same eps). Verdicts (same / quantitatively different / qualitatively different / absent) from VERDICTS."""
     S = d.get("students", {})
+    ref = d.get("ts_reference", {})
     rows = []
+    early = lambda s, who: _g(s, "early", s.get("pair_reference") if who == "twin" else s.get("_name"))
+    unsup = lambda s, who: _g(s, "unsup", s.get("pair_reference") if who == "twin" else s.get("_name"))
+    late = lambda s, who: _g(s, "late_ts_twin" if who == "twin" else "late")
+    loss = lambda s, who: _g(s, "loss_ts_twin" if who == "twin" else "loss")
+    slow = lambda s, who: _g(s, "slow_ts_twin" if who == "twin" else "slow")
+    for nm in S:
+        S[nm]["_name"] = nm
+    f = _fmt
+    join = lambda xs: "/".join(f(x) for x in xs)
 
-    def row(item, ts_val, fn):
-        r = dict(item=item, TinyStories=ts_val)
+    def row(item, fn, cross=None):
+        """fn(summary, who) -> string for who in ('twin', 'student'); cross(summary) -> student-vs-twin comparison string."""
+        r = dict(item=item)
+        for col, st in (("TS_s0", "r3_st_T1_eps0.1"), ("TS_s1", "r3_st_T1_eps0.1_s1"), ("TS_e0.03", "r3_st_T1_eps0.03"), ("TS_e0.01", "r3_st_T1_eps0.01")):
+            r[col] = (fn(S[st], "twin") or "-") if st in S else "-"
         for c, st in COLS:
-            r[c] = fn(S[st]) if st in S and "error" not in S[st] else "-"
-        r["verdict"] = (verdicts or {}).get(item, {})
+            if st in S and "error" not in S[st]:
+                v = fn(S[st], "student") or "-"
+                if cross:
+                    v += f"  [vs twin: {cross(S[st])}]"
+                r[c] = v
+            else:
+                r[c] = "not run"
+        r["verdict"] = (verdicts or {}).get(item.split(" ")[0], {})
         rows.append(r)
 
-    kl = lambda s, t: _fmt(_g(s, "loss", "kl_teacher_mean_bits", t))
-    row("1a plateau at uniform; escape step (bpb<6 on TS text)", f"6.19; {_fmt(_g(ref, 'loss', 'escape_bpb_lt6'))}",
-        lambda s: f"{_fmt(_g(s, 'loss', 'plateau_bpb'))}; {_fmt(_g(s, 'loss', 'escape_bpb_lt6'))} (twin {_fmt(_g(s, 'loss_ts_twin', 'escape_bpb_lt6'))})")
-    row("1b drop shape: bpb on TS text at 10k/30k/100k/400k",
-        "/".join(_fmt(_g(ref, "loss", "bpb_ts_text", t)) for t in ("10k", "30k", "100k", "400k")),
-        lambda s: "/".join(_fmt(_g(s, "loss", "bpb_ts_text", t)) for t in ("10k", "30k", "100k", "400k")))
-    row("1c function distance KL(TS twin || student) at 20k/100k/400k, bits (seed-noise baseline TS s0 vs s1)",
-        "/".join(_fmt(_g(ref, "ts_seed_pairs", "r3_d_base_s1", "kl_bits", t)) for t in ("20k", "100k", "400k")),
-        lambda s: "/".join(_fmt(_g(s, "function_distance_to_ts_twin", "kl_bits", t)) for t in ("20k", "100k", "400k")))
-    row("1d per-byte learning times: Spearman t50 vs TS twin; median ratio",
-        f"s0 vs s1: {_fmt(_g(ref, 'ts_seed_pairs', 'r3_d_base_s1', 'byte_t50', 'spearman'))}; {_fmt(_g(ref, 'ts_seed_pairs', 'r3_d_base_s1', 'byte_t50', 'median_ratio'))}",
-        lambda s: f"{_fmt(_g(s, 'function_distance_to_ts_twin', 'byte_t50', 'spearman'))}; {_fmt(_g(s, 'function_distance_to_ts_twin', 'byte_t50', 'median_ratio'))}")
-    row("1e excess loss KL(teacher || student) at 10k/30k/100k/400k (TS: KL(T1 || TS run))",
-        "/".join(_fmt(_g(ref, "loss", "kl_teacher_mean_bits", t)) for t in ("10k", "30k", "100k", "200k")) + " (to its own endpoint)",
-        lambda s: "/".join(kl(s, t) for t in ("10k", "30k", "100k", "400k")) + f"; slope 100-400k {_fmt(_g(s, 'loss', 'kl_teacher_loglog_slope_100k_400k'))}")
-    row("1f final gap KL at the last position (bits)", "unknown (TS entropy unknown)",
-        lambda s: _fmt(_g(s, "loss", "kl_teacher_last_bits", "400k")))
-    row("2a Tucker spectra (trained) vs TS twin: SV-sum ratio A_out at 15k/100k/400k",
-        "TS s1/s0: " + "/".join(_fmt(_g(ref, "increments_ts0_vs_ts1", "sv_sum_ratio_b_over_a", t, "A_out")) for t in ("15k", "100k", "400k")),
-        lambda s: "/".join(_fmt(_g(s, "increments_quick_vs_ts_twin", "sv_sum_ratio_b_over_a", t, "A_out")) for t in ("15k", "100k", "400k")))
-    row("2b balanced (min-norm) spectra vs reference: median |log ratio| A_out / B at 100k",
-        "-", lambda s: f"{_fmt(_g(s, 'spectra_vs_ts_twin', 'spec_min', 'A_out', '100k', 'median_abs_log_ratio'))} / {_fmt(_g(s, 'spectra_vs_ts_twin', 'spec_min', 'B', '100k', 'median_abs_log_ratio'))}")
-    row("2c charge drift at bpb<=4 (state, input leg)", _fmt(_g(S, "r3_st_T1_eps0.1", "early", TS_RUNS["0.1"], "charge_rel_when_bpb_le4")),
-        lambda s: _fmt(_g(s, "early", s.get("label") and list(s["early"].keys())[1], "charge_rel_when_bpb_le4")))
-    row("3a first increments B / A_in / A_out / A_leg / emb_c (steps, edge1.5)",
-        _fmt(_g(S, "r3_st_T1_eps0.1", "early", TS_RUNS["0.1"], "first_increment")),
-        lambda s: _fmt(_g(s, "early", list(s["early"].keys())[1], "first_increment")) if "early" in s else "-")
-    row("3b cascade vs TS twin: n common, Kendall tau, median time ratio (first 20 / after 30k)",
-        "TS s0 vs s1: " + _fmt(_g(ref, "increments_ts0_vs_ts1", "abs", "n_common")) + ", " + _fmt(_g(ref, "increments_ts0_vs_ts1", "abs", "kendall_tau")) +
-        ", " + _fmt(_g(ref, "increments_ts0_vs_ts1", "abs", "median_ratio_first20")) + "/" + _fmt(_g(ref, "increments_ts0_vs_ts1", "abs", "median_ratio_after30k")),
-        lambda s: ", ".join(_fmt(_g(s, "increments_quick_vs_ts_twin", "abs", k)) for k in ("n_common", "kendall_tau")) + ", " +
-        _fmt(_g(s, "increments_quick_vs_ts_twin", "abs", "median_ratio_first20")) + "/" + _fmt(_g(s, "increments_quick_vs_ts_twin", "abs", "median_ratio_after30k")))
-    row("3d early quanta Q1-Q4 (labels, % of drop)",
-        "; ".join(f"{q['label'][:22]} {100 * q['frac_bpb']:.0f}%" for q in (_g(S, "r3_st_T1_eps0.1", "early", TS_RUNS["0.1"], "quanta") or [])[:4]),
-        lambda s: "; ".join(f"{q['label'][:22]} {100 * q['frac_bpb']:.0f}%" for q in (_g(s, "early", list(s["early"].keys())[1], "quanta") or [])[:4]) if "early" in s else "-")
-    row("3e label-free switch-on: variance explained by 1 / 6 sigmoids; matched-component cosines (first 3)",
-        _fmt(_g(S, "r3_st_T1_eps0.1", "unsup", TS_RUNS["0.1"], "explained", f=lambda v: f"{v[0]}/{v[5]}")),
-        lambda s: (_fmt(_g(s, "unsup", list(s["unsup"].keys())[1], "explained", f=lambda v: f"{v[0]}/{v[5]}")) + "; cos " +
-                   "/".join(_fmt(p_[2]) for p_ in (_g(s, "unsup", "cross", "sigmoid_pairs") or [])[:3])) if "unsup" in s else "-")
-    row("3f parameter cards: increment-direction context-score |corr| with reference (first 40)", "-",
-        lambda s: _fmt(_g(s, "unsup", "cross", "increments", "median_abs_score_corr_first40")))
-    row("4a space reset final; t50/t90 (quanta features)",
-        _fmt(_g(S, "r3_st_T1_eps0.1", "early", TS_RUNS["0.1"], "reset_space", f=lambda r: f"{r['final']}; {r['t50']}/{r['t90']}")),
-        lambda s: _fmt(_g(s, "early", list(s["early"].keys())[1], "reset_space", f=lambda r: f"{r['final']}; {r['t50']}/{r['t90']}")) if "early" in s else "-")
-    row("4b step factors final (letter/space/newline/sentence/comma)",
-        _fmt(_g(S, "r3_st_T1_eps0.1", "late_ts_twin", "step_factor_final", f=lambda v: "/".join(f"{x:.2f}" for x in v.values()))),
-        lambda s: _fmt(_g(s, "late", "step_factor_final", f=lambda v: "/".join(f"{x:.2f}" for x in v.values()))))
-    row("4c non-local gain (gain_mix_4) final; t50/t90",
-        _fmt(_g(S, "r3_st_T1_eps0.1", "late_ts_twin", f=lambda L: f"{L['nonlocal_final']['gain_mix_4']}; {L['nonlocal_timing']['gain_mix_4']['t50']}/{L['nonlocal_timing']['gain_mix_4']['t90']}")),
-        lambda s: _fmt(_g(s, "late", f=lambda L: f"{L['nonlocal_final']['gain_mix_4']}; {L['nonlocal_timing']['gain_mix_4']['t50']}/{L['nonlocal_timing']['gain_mix_4']['t90']}")))
-    row("4d memory length l at 30k/100k/400k; slope 40-400k (bytes/decade)",
-        "/".join(_fmt(_g(ref, "loss", "ell_ts_stream", t)) for t in ("30k", "100k", "400k")) + "; " + _fmt(_g(ref, "loss", "ell_slope_bytes_per_decade_40k_400k")),
-        lambda s: "/".join(_fmt(_g(s, "loss", "ell_ts_stream", t)) for t in ("30k", "100k", "400k")) + "; " + _fmt(_g(s, "loss", "ell_slope_bytes_per_decade_40k_400k")))
-    row("4e name priming (P_break) final; copy cost d=4/5/6",
-        _fmt(_g(S, "r3_st_T1_eps0.1", "late_ts_twin", f=lambda L: f"{L['priming_P_break_dbits']}; {L['copy_cost_by_d_final']['4']}/{L['copy_cost_by_d_final']['5']}/{L['copy_cost_by_d_final']['6']}")),
-        lambda s: _fmt(_g(s, "late", f=lambda L: f"{L['priming_P_break_dbits']}; {L['copy_cost_by_d_final']['4']}/{L['copy_cost_by_d_final']['5']}/{L['copy_cost_by_d_final']['6']}")))
-    row("4g HM-1 units: localised contexts; median width (dex); onset IQR (dex)",
-        _fmt(_g(ref, "hmany", "context", f=lambda h: f"{h['n_localised']}; {h['width_dex_quantiles_localised'][2]}; {h['onset_spread_iqr_dex']:.2f}")),
-        lambda s: _fmt(_g(s, "hmany", "context", f=lambda h: f"{h['n_localised']}; {h['width_dex_quantiles_localised'][2]}; {h['onset_spread_iqr_dex']:.2f}")))
-    row("4h P2b margins: acceleration ratio median; frac > 1/5; d ln|m'|/dt x t_c median", "1.12; 0.905; -3.8",
-        lambda s: _fmt(_g(s, "hmany", "margin_context", f=lambda m: f"{m['ratio_quantiles'][2]}; {m['frac_ratio_gt_0p2']:.3f}; {m['dlnmdot_dt_times_tc_quantiles'][1]}")))
-    row("4i P5 parameter smoothness: tracked A_out directions big / localised; width q50 (dex)",
-        _fmt(_g(ref, "hmany", "tucker_tracked", "out", f=lambda t: f"{t['n_big']}/{t['n_localised']}; {t['width_dex_quantiles_big'][2]}")),
-        lambda s: _fmt(_g(s, "hmany", "tucker_tracked", "out", f=lambda t: f"{t['n_big']}/{t['n_localised']}; {t['width_dex_quantiles_big'][2]}")))
-    row("5b readout byte-subspace overlap with TS twin (top 1/4/16)", "TS e0.1 vs e0.03: 0.99/0.89/0.79",
-        lambda s: _fmt(_g(s, "final_vs_ts_twin", "readout_byte_overlap", f=lambda v: f"{v['1']:.2f}/{v['4']:.2f}/{v['16']:.2f}")))
-    row("5c input-map byte-subspace overlap with TS twin (top 1/4/16)", "TS e0.1 vs e0.03: 0.94/0.89/0.88",
-        lambda s: _fmt(_g(s, "final_vs_ts_twin", "input_byte_overlap", f=lambda v: f"{v['1']:.2f}/{v['4']:.2f}/{v['16']:.2f}")))
-    row("6 final vs teacher: KL; gap (teacher/student); readout / input overlap top 4; A_out spectrum log-corr", "-",
-        lambda s: f"{_fmt(_g(s, 'loss', 'kl_teacher_mean_bits', '400k'))}; {_fmt(_g(s, 'final_vs_teacher', 'gap_a'))}/{_fmt(_g(s, 'final_vs_teacher', 'gap_b'))}; "
-                  f"{_fmt(_g(s, 'final_vs_teacher', 'readout_byte_overlap', '4'))}/{_fmt(_g(s, 'final_vs_teacher', 'input_byte_overlap', '4'))}; "
-                  f"{_fmt(_g(s, 'final_vs_teacher', 'tucker_rel', 'A_out', 'corr_log'))}")
+    row("1a plateau (bpb) and its end (first step with bpb<6, TS text)",
+        lambda s, w: f"{f(_g(loss(s, w), 'plateau_bpb'))}; {f(_g(loss(s, w), 'escape_bpb_lt6'))}")
+    row("1b drop shape: bpb on TS text at 10k/30k/100k/400k", lambda s, w: join(_g(loss(s, w), "bpb_ts_text", t) for t in ("10k", "30k", "100k", "400k")))
+    row("1c per-byte learning: t50 of 44 bytes", lambda s, w: None if w == "twin" else "",
+        cross=lambda s: f"Spearman {f(_g(s, 'function_distance_to_ts_twin', 'byte_t50', 'spearman'))}, ratio {f(_g(s, 'function_distance_to_ts_twin', 'byte_t50', 'median_ratio'))}"
+        f" (TS s0 vs s1: {f(_g(ref, 'ts_seed_pairs', 'r3_d_base_s1', 'byte_t50', 'spearman'))})")
+    row("1d function distance KL(TS twin || student), bits, at 20k/100k/400k (TS s0 vs s1 = seed noise)",
+        lambda s, w: join(_g(ref, "ts_seed_pairs", "r3_d_base_s1", "kl_bits", t) for t in ("20k", "100k", "400k")) if w == "twin" else
+        join(_g(s, "function_distance_to_ts_twin", "kl_bits", t) for t in ("20k", "100k", "400k")))
+    row("1e excess loss over the floor: KL(teacher || model) at 30k/100k/200k/400k; log-log slope 100-400k (TS: distance to its own endpoint)",
+        lambda s, w: (join(_g(loss(s, w), "kl_teacher_mean_bits", t) for t in ("30k", "100k", "200k")) + " (to T1 = its endpoint)") if w == "twin" else
+        (join(_g(s, "loss", "kl_teacher_mean_bits", t) for t in ("30k", "100k", "200k", "400k")) + f"; {f(_g(s, 'loss', 'kl_teacher_loglog_slope_100k_400k'))}"))
+    row("1f final gap: KL at the last position, 400k (bits)", lambda s, w: "unknown (TS entropy)" if w == "twin" else f(_g(s, "loss", "kl_teacher_last_bits", "400k")))
+    row("2a Tucker spectra (trained gauge): SV-sum ratio student/twin at 15k/100k/400k (A_out; B)", lambda s, w: "TS s1/s0: " + join(_g(ref, "increments_ts0_vs_ts1", "sv_sum_ratio_b_over_a", t, "A_out") for t in ("15k", "100k", "400k")) if w == "twin" else
+        join(_g(s, "increments_quick_vs_ts_twin", "sv_sum_ratio_b_over_a", t, "A_out") for t in ("15k", "100k", "400k")) + "; " + join(_g(s, "increments_quick_vs_ts_twin", "sv_sum_ratio_b_over_a", t, "B") for t in ("15k", "100k", "400k")))
+    row("2b balanced (min-norm) spectra: median |log SV ratio| vs twin at 15k/100k/400k (A_out)", lambda s, w: None if w == "twin" else
+        join(_g(s, "spectra_vs_ts_twin", "spec_min", "A_out", t, "median_abs_log_ratio") for t in ("15k", "100k", "400k")))
+    row("2c conserved-charge drift at bpb<=4 (state bond, input leg)", lambda s, w: f(_g(early(s, w), "charge_rel_when_bpb_le4")))
+    row("3a first rank increments (edge1.5): B / A_in / A_out / A_leg / emb_c",
+        lambda s, w: _g(early(s, w), "first_increment", f=lambda v: "/".join(f(v[k]) for k in ("B", "A_in", "A_out", "A_leg", "emb_c"))))
+    row("3b rank-increment cascade vs twin: n common, Kendall tau, time ratio first 20 / after 30k (TS s0 vs s1 = seed noise)",
+        lambda s, w: (", ".join(f(_g(ref, "increments_ts0_vs_ts1", "abs", k)) for k in ("n_common", "kendall_tau", "median_ratio_first20", "median_ratio_after30k")) if w == "twin" else
+                      ", ".join(f(_g(s, "increments_quick_vs_ts_twin", "abs", k)) for k in ("n_common", "kendall_tau", "median_ratio_first20", "median_ratio_after30k"))))
+    row("3c early quanta Q1-Q4 (byte label, % of the loss drop)",
+        lambda s, w: "; ".join(f"{q['label'].split(' {')[0][:28]} {100 * q['frac_bpb']:.0f}%" for q in (_g(early(s, w), "quanta") or [])[:4]),
+        cross=lambda s: "segment cos " + "/".join(f(x[2]) for x in (_g(s, "early", "segment_match", "first6") or [])[:4]))
+    row("3d label-free switch-on components: variance explained by 1 / 6 sigmoids; widths of S0-S2 (dex)",
+        lambda s, w: _g(unsup(s, w), f=lambda u: f"{u['explained'][0]}/{u['explained'][5]}; " + "/".join(f(c[2]) for c in u["sigmoid_components"][:3])),
+        cross=lambda s: "cos " + "/".join(f(p_[2]) for p_ in (_g(s, "unsup", "cross", "sigmoid_pairs") or [])[:4]))
+    row("3e parameter cards: increment-direction context scores vs twin (median |corr|, first 40)", lambda s, w: None if w == "twin" else
+        f(_g(s, "unsup", "cross", "increments", "median_abs_score_corr_first40")))
+    row("4a space reset: value at 100k / 400k; t50/t90 (steps)",
+        lambda s, w: f"{f(_g(slow(s, w), 'reset', '100k'))}/{f(_g(slow(s, w), 'reset', '400k'))}; " + _g(early(s, w), "reset_space", f=lambda r: f"{f(r['t50'])}/{f(r['t90'])}") if early(s, w) else None)
+    row("4b survival per boundary type: step factor of a letter change (letter/space/newline/sentence/comma), final",
+        lambda s, w: _g(late(s, w), "step_factor_final", f=lambda v: "/".join(f"{x:.2f}" for x in v.values())))
+    row("4c non-local gain (context older than 4 bytes; slow.py gain4) at 30k/100k/200k/400k", lambda s, w: join(_g(slow(s, w), "gain4", t) for t in ("30k", "100k", "200k", "400k")))
+    row("4d non-local gain (nonlocal.py gain_mix_4): final; t50/t90",
+        lambda s, w: _g(late(s, w), f=lambda L: f"{f(L['nonlocal_final']['gain_mix_4'])}; {f(L['nonlocal_timing']['gain_mix_4']['t50'])}/{f(L['nonlocal_timing']['gain_mix_4']['t90'])}"))
+    row("4e memory length l (1/Lyapunov gap, TS stream) at 30k/100k/400k; slope 40-400k / 100-400k (bytes per decade)",
+        lambda s, w: join(_g(loss(s, w), "ell_ts_stream", t) for t in ("30k", "100k", "400k")) + "; " + f(_g(loss(s, w), "ell_slope_bytes_per_decade_40k_400k")))
+    row("4f name priming (slow.py prime) at 100k/200k/400k; nonlocal P_break final; copy cost d=4/5/6 (copymech)",
+        lambda s, w: join(_g(slow(s, w), "prime", t) for t in ("100k", "200k", "400k")) + "; " + (_g(late(s, w), f=lambda L: f"{f(L['priming_P_break_dbits'])}; " + "/".join(f(L["copy_cost_by_d_final"][k]) for k in ("4", "5", "6"))) or "-"))
+    epsj = {t: (json.load(open(os.path.join(CACHE, f"eps_{t}.json"))) if os.path.exists(os.path.join(CACHE, f"eps_{t}.json")) else {}) for t in ("TS", "T1")}
+
+    def epsrow(s, w):
+        nm = s["_name"]
+        if nm not in ("r3_st_T1_eps0.03", "r3_st_T1_eps0.01"):
+            return None
+        e = epsj["TS"].get(s["ts_twin"]) if w == "twin" else epsj["T1"].get(nm)
+        if not e:
+            return None
+        g = e.get("gain4", {})
+        return (f"gain4 shift {f(g.get('best_shift'))} (rms {f(g.get('rms_shift'))}) vs factor {f(g.get('best_factor'))} (rms {f(g.get('rms_factor'))}); "
+                f"l shift {f(e['ell']['best_shift'])} (rms {f(e['ell']['rms_shift'])}) vs factor {f(e['ell']['best_factor'])} (rms {f(e['ell']['rms_factor'])})")
+    row("4j P4 eps dependence vs the eps-0.1 run of the same family: best shift vs best rescale of gain4 and l(t)", epsrow)
+    row("4g HM-1 per-context steps: localised contexts; median width (dex); onset IQR (dex)",
+        lambda s, w: _g(s.get("hmany_ts_twin") or (ref.get("hmany") if s["_name"] == "r3_st_T1_eps0.1" else None), "context", f=lambda h: f"{h['n_localised']}; {h['width_dex_quantiles_localised'][2]}; {h['onset_spread_iqr_dex']:.2f}") if w == "twin" else
+        _g(s, "hmany", "context", f=lambda h: f"{h['n_localised']}; {h['width_dex_quantiles_localised'][2]}; {h['onset_spread_iqr_dex']:.2f}"))
+    row("4h P2b margin acceleration: ratio |m'(tc/2)|/|m'(tc)| median; fraction > 1/5; d ln|m'|/dt x tc", lambda s, w: (("1.12; 0.905; -3.8" if s["_name"] == "r3_st_T1_eps0.1" else _g(s, "hmany_ts_twin", "margin_context", f=lambda m: f"{f(m['ratio_quantiles'][2])}; {m['frac_ratio_gt_0p2']:.2f}; {f(m['dlnmdot_dt_times_tc_quantiles'][1])}"))) if w == "twin" else
+        _g(s, "hmany", "margin_context", f=lambda m: f"{f(m['ratio_quantiles'][2])}; {m['frac_ratio_gt_0p2']:.2f}; {f(m['dlnmdot_dt_times_tc_quantiles'][1])}"))
+    row("4i P5 tracked Tucker directions (A_out): big / localised; median width of big (dex)", lambda s, w:
+        _g(s.get("hmany_ts_twin") or (ref.get("hmany") if s["_name"] == "r3_st_T1_eps0.1" else None), "tucker_tracked", "out", f=lambda t: f"{t['n_big']}/{t['n_localised']}; {t['width_dex_quantiles_big'][2]}") if w == "twin" else
+        _g(s, "hmany", "tucker_tracked", "out", f=lambda t: f"{t['n_big']}/{t['n_localised']}; {t['width_dex_quantiles_big'][2]}"))
+    row("5a direction-card themes: first 8 cards (unsup_quanta)", lambda s, w: _g(unsup(s, w), "cards_first8", f=lambda c: " | ".join(f"{x[0]}: {x[1][:30]}" for x in c[:4])))
+    row("5b readout SVD: byte-subspace overlap with twin, top 1/4/16 (TS eps 0.1 vs 0.03: 0.99/0.89/0.79)", lambda s, w: None if w == "twin" else
+        _g(s, "final_vs_ts_twin", "readout_byte_overlap", f=lambda v: f"{v['1']:.2f}/{v['4']:.2f}/{v['16']:.2f}"))
+    row("5c input-leg byte scores: input-map byte-subspace overlap with twin, top 1/4/16 (TS eps 0.1 vs 0.03: 0.94/0.89/0.88)", lambda s, w: None if w == "twin" else
+        _g(s, "final_vs_ts_twin", "input_byte_overlap", f=lambda v: f"{v['1']:.2f}/{v['4']:.2f}/{v['16']:.2f}"))
+    row("6 final model vs teacher: KL; Lyapunov gap teacher/student; readout / input overlap top 4; A_out spectrum log-corr", lambda s, w: None if w == "twin" else
+        f"{f(_g(s, 'loss', 'kl_teacher_mean_bits', '400k'))}; {f(_g(s, 'final_vs_teacher', 'gap_a'))}/{f(_g(s, 'final_vs_teacher', 'gap_b'))}; "
+        f"{f(_g(s, 'final_vs_teacher', 'readout_byte_overlap', '4'))}/{f(_g(s, 'final_vs_teacher', 'input_byte_overlap', '4'))}; {f(_g(s, 'final_vs_teacher', 'tucker_rel', 'A_out', 'corr_log'))}")
+    for nm in S:
+        S[nm].pop("_name", None)
     return rows
-
-
-def eps_family(tag, runs, nl_file=None):
-    """P4: eps dependence of the late features within a family (runs[0] = eps 0.1 reference): best absolute shift vs best
-    multiplicative rescale of gain4 (nonlocal gain_mix_4 series) and of l(t) (Lyapunov gap on the TS stream), window from 15k after
-    each run's escape to the end of the reference. -> _dyn/stuteach/eps_TAG.json"""
-    nl = json.load(open(nl_file or os.path.join(HERE, "data", "nonlocal.json")))["runs"]
-    out = {}
-    ref = runs[0]
-    Er = load_eval(ref)
-    lr_ = 1 / (Er["lyap_ts"][:, 0] - Er["lyap_ts"][:, 1])
-    gr = nl[ref]["series"]
-    for r in runs[1:]:
-        o = {}
-        E = load_eval(r)
-        l = 1 / (E["lyap_ts"][:, 0] - E["lyap_ts"][:, 1])
-        esc = float(E["steps"][np.argmax(E["kl_teacher"].mean(1) < 4.0)]) if "kl_teacher" in E else 10000
-        o["escape_kl_lt4"] = esc
-        o["ell"] = fit_shift_rescale(Er["steps"], lr_, E["steps"], l, esc + 15000, Er["steps"][-1])
-        if r in nl:
-            g = nl[r]["series"]
-            o["gain4"] = fit_shift_rescale(np.array(gr["steps"], float), np.array(gr["gain_mix_4"]), np.array(g["steps"], float),
-                                           np.array(g["gain_mix_4"]), esc + 15000, gr["steps"][-1])
-        out[r] = o
-    json.dump(_strip(out), open(os.path.join(CACHE, f"eps_{tag}.json"), "w"))
-    return out
 
 
 def hmany_exact(tag, run, T="T1"):
@@ -1346,6 +1448,32 @@ def hmany_exact(tag, run, T="T1"):
                                       "null_width_dex_quantiles", "onset_spread_iqr_dex", "onset_quantiles_dex")} for lev, v in res["runs"][run].items()}
     json.dump(_strip(o), open(os.path.join(CACHE, f"hmexact_{tag}.json"), "w"))
     log("hmexact", tag, json.dumps(_strip(o)))
+
+
+def eps_family(tag, runs, nl_file=None):
+    """P4: eps dependence of the late features within a family (runs[0] = eps 0.1 reference): best absolute shift vs best
+    multiplicative rescale of gain4 (nonlocal gain_mix_4 series) and of l(t) (Lyapunov gap on the TS stream), window from 15k after
+    each run's escape to the end of the reference. -> _dyn/stuteach/eps_TAG.json"""
+    nl = json.load(open(nl_file or os.path.join(HERE, "data", "nonlocal.json")))["runs"]
+    out = {}
+    ref = runs[0]
+    Er = load_eval(ref)
+    lr_ = 1 / (Er["lyap_ts"][:, 0] - Er["lyap_ts"][:, 1])
+    gr = nl[ref]["series"]
+    for r in runs[1:]:
+        o = {}
+        E = load_eval(r)
+        l = 1 / (E["lyap_ts"][:, 0] - E["lyap_ts"][:, 1])
+        esc = float(E["steps"][np.argmax(E["kl_teacher"].mean(1) < 4.0)])
+        o["escape_kl_lt4"] = esc
+        o["ell"] = fit_shift_rescale(Er["steps"], lr_, E["steps"], l, esc + 15000, Er["steps"][-1])
+        if r in nl:
+            g = nl[r]["series"]
+            o["gain4"] = fit_shift_rescale(np.array(gr["steps"], float), np.array(gr["gain_mix_4"]), np.array(g["steps"], float),
+                                           np.array(g["gain_mix_4"]), esc + 15000, gr["steps"][-1])
+        out[r] = o
+    json.dump(_strip(out), open(os.path.join(CACHE, f"eps_{tag}.json"), "w"))
+    return out
 
 
 if __name__ == "__main__":
@@ -1377,8 +1505,11 @@ if __name__ == "__main__":
     elif cmd == "step5":
         r = step5(a[0], a[1] if len(a) > 1 else "T1", int(a[2]) if len(a) > 2 else 30000, a[3] if len(a) > 3 else None)
         json.dump(_strip(r), open(os.path.join(CACHE, f"step5_{a[0]}.json"), "w"))
-    elif cmd == "eps":
-        print(json.dumps(_strip(eps_family(a[0], a[1:])), indent=0))
+    elif cmd == "eps":  # eps TAG [--nl FILE] RUN0 RUN1 ...
+        nlf = None
+        if a[1] == "--nl":
+            nlf, a = a[2], [a[0]] + a[3:]
+        print(json.dumps(_strip(eps_family(a[0], a[1:], nlf)), indent=0))
     elif cmd == "hmexact":
         hmany_exact(a[0], a[1], a[2] if len(a) > 2 else "T1")
     elif cmd == "pool":

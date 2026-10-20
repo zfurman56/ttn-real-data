@@ -15,6 +15,7 @@ cfg() {  # name -> json overrides
     r3_st_T2_eps0.1)  echo "{\"teacher\":\"$TD/T2.npz\",\"init_scale\":0.1,\"steps\":400000,\"ckpt_every\":2650}";;
     r3_st_T1_eps0.1_s1) echo "{\"teacher\":\"$TD/T1.npz\",\"init_scale\":0.1,\"steps\":400000,\"ckpt_every\":2650,\"seed\":1}";;
     r3_st_T1_eps0.1_lr0.005) echo "{\"teacher\":\"$TD/T1.npz\",\"init_scale\":0.1,\"lr\":0.005,\"steps\":800000,\"ckpt_every\":10600,\"ckpt_dense\":[1000,100000]}";;
+    r3_st_T2_eps0.1_s1) echo "{\"teacher\":\"$TD/T2.npz\",\"init_scale\":0.1,\"steps\":400000,\"ckpt_every\":2650,\"seed\":1}";;
     r3_st_T1m4_eps0.1) echo "{\"teacher\":\"$TD/T1.npz\",\"teacher_markov\":4,\"init_scale\":0.1,\"steps\":400000,\"ckpt_every\":2650}";;
     r3_st_T1m8_eps0.1) echo "{\"teacher\":\"$TD/T1.npz\",\"teacher_markov\":8,\"init_scale\":0.1,\"steps\":400000,\"ckpt_every\":2650}";;
     *) echo "unknown run $1" >&2; exit 1;;

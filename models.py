@@ -382,3 +382,73 @@ def mpslm_untied_apply(p, x, all_positions=True):
     scale = jnp.exp(jnp.cumsum(jnp.log(jnp.linalg.norm(leaf, axis=-1)), axis=1))[..., None]
     outs = outs * scale
     return outs if all_positions else outs[:, -1]
+
+
+def mpslm_sample(p, key, B, T, x1_logits, temp=1.0, return_lp=False):
+    """Sample B windows of T+1 bytes from a tied MPS LM (report 3 student-teacher): x_1 ~ softmax(x1_logits) (a fixed
+    first-byte law: the model never predicts the first byte of a window), then x_{t+1} ~ softmax(z_t / temp), where z_t are
+    the model's logits after consuming x_1..x_t, computed exactly as in mpslm_apply (normalised state, carried log-norm,
+    restored leaf norms). Returns tokens [B, T+1] int32 and, with return_lp, the log-probs [B, T, V] of every step's
+    sampling distribution (row t = the law of x_{t+1})."""
+    k0, k1 = jax.random.split(key)
+    x1 = jax.random.categorical(k0, x1_logits, shape=(B,))
+    h = jnp.broadcast_to(p["h0"], (B, p["h0"].shape[0]))
+    z0 = jnp.zeros(B)
+
+    def step(carry, k):
+        h, lg, ls, x = carry
+        leaf = jnp.concatenate([jnp.ones((B, 1)), p["emb"][x]], -1)
+        nl = jnp.linalg.norm(leaf, axis=-1)
+        v = jnp.einsum("bi,bj,ijk->bk", h, leaf / nl[:, None], p["A"])
+        vn = jnp.linalg.norm(v, axis=-1, keepdims=True) + 1e-30
+        h, lg, ls = v / vn, lg + jnp.log(vn[:, 0]), ls + jnp.log(nl)
+        z = ((h @ p["B"]) * jnp.exp(jnp.clip(lg, -60.0, 60.0))[:, None]) * jnp.exp(ls)[:, None]
+        z = z / temp
+        xn = jax.random.categorical(k, z).astype(jnp.int32)
+        return (h, lg, ls, xn), ((xn, jax.nn.log_softmax(z, -1)) if return_lp else xn)
+
+    _, out = jax.lax.scan(step, (h, z0, z0, x1.astype(jnp.int32)), jax.random.split(k1, T))
+    xs, lp = out if return_lp else (out, None)
+    w = jnp.concatenate([x1[:, None].astype(jnp.int32), xs.T], 1)
+    return (w, jnp.swapaxes(lp, 0, 1)) if return_lp else w
+
+
+def mpslm_sample_markov(p, key, B, T, x1_logits, m, temp=1.0, return_lp=False):
+    """Like mpslm_sample, but every conditional uses only the last m bytes: x_{t+1} ~ softmax(z(x_{t-m+1..t}) / temp), where
+    z(.) is the teacher's logits after reading that (shorter) window from h0 (its law at window position min(t, m)). The window
+    law then has no dependence beyond lag m (a controlled-memory teacher)."""
+    k0, k1 = jax.random.split(key)
+    x1 = jax.random.categorical(k0, x1_logits, shape=(B,)).astype(jnp.int32)
+    chi = p["h0"].shape[0]
+
+    def logits(buf, cnt):  # buf [B, m] (most recent last), cnt = number of valid bytes (<= m), same for every row
+        h = jnp.broadcast_to(p["h0"], (B, chi))
+        lg = jnp.zeros(B)
+        ls = jnp.zeros(B)
+
+        def st(c, j):
+            h, lg, ls = c
+            x = buf[:, j]
+            leaf = jnp.concatenate([jnp.ones((B, 1)), p["emb"][x]], -1)
+            nl = jnp.linalg.norm(leaf, axis=-1)
+            v = jnp.einsum("bi,bj,ijk->bk", h, leaf / nl[:, None], p["A"])
+            vn = jnp.linalg.norm(v, axis=-1, keepdims=True) + 1e-30
+            ok = j >= m - cnt
+            return (jnp.where(ok, v / vn, h), jnp.where(ok, lg + jnp.log(vn[:, 0]), lg), jnp.where(ok, ls + jnp.log(nl), ls)), None
+
+        (h, lg, ls), _ = jax.lax.scan(st, (h, lg, ls), jnp.arange(m))
+        return ((h @ p["B"]) * jnp.exp(jnp.clip(lg, -60.0, 60.0))[:, None]) * jnp.exp(ls)[:, None] / temp
+
+    def step(carry, inp):
+        buf, cnt = carry
+        k, t = inp
+        z = logits(buf, cnt)
+        xn = jax.random.categorical(k, z).astype(jnp.int32)
+        buf = jnp.concatenate([buf[:, 1:], xn[:, None]], 1)
+        return (buf, jnp.minimum(cnt + 1, m)), ((xn, jax.nn.log_softmax(z, -1)) if return_lp else xn)
+
+    buf0 = jnp.zeros((B, m), jnp.int32).at[:, -1].set(x1)
+    _, out = jax.lax.scan(step, (buf0, jnp.int32(1)), (jax.random.split(k1, T), jnp.arange(T)))
+    xs, lp = out if return_lp else (out, None)
+    w = jnp.concatenate([x1[:, None], xs.T], 1)
+    return (w, jnp.swapaxes(lp, 0, 1)) if return_lp else w
