@@ -44,6 +44,10 @@ saved cfgs of old-style runs are unchanged):
                       so the stream is replayed exactly by the key chain (resume / start_step). cfg "teacher_temp" (default 1)
                       divides the teacher's logits; cfg "teacher_markov": m makes every conditional use only the last m bytes
                       (models.mpslm_sample_markov: a controlled-memory teacher). Eval sets are fixed-key teacher samples (val / test keys 10^6 + 1 / 2).
+  teacher_classes=path  (with teacher) npz 'map' [V]: byte -> class id; the student trains on the class sequences of the teacher's
+                      byte samples (vocabulary = classes; report3/ladder.py Phase L5).
+  enum_dist=path      explicit law of (n+1)-symbol windows (npz P [V^(n+1)], V): minibatches are exact samples of it; with
+                      exact_gd=True every step uses the exact population gradient instead (report3/ladder.py Phase L7).
   x64=True            train in float64 (CPU single-thread: 2.4x slower at chi=16, batch 256; on the A10 GPU float64
                       throughput is ~1/32 of float32, so use it only for small CPU tests such as the stratum-invariance runs).
 """
@@ -117,6 +121,13 @@ def teacher_task(cfg):
 
     mk = cfg.get("teacher_markov")  # optional: conditionals use only the last mk bytes (models.mpslm_sample_markov)
     draw = (lambda k, B: M.mpslm_sample_markov(tp, k, B, n, x1l, int(mk), temp)) if mk else (lambda k, B: M.mpslm_sample(tp, k, B, n, x1l, temp))
+    if cfg.get("teacher_classes"):  # optional (report3/ladder.py, Phase L5): npz 'map' [V] byte -> class id; the student is trained
+        cmap_np = np.asarray(np.load(cfg["teacher_classes"])["map"], np.int64)  # on the class sequences of the teacher's byte samples
+        cmap = jnp.asarray(cmap_np, jnp.int32)
+        draw_b = draw
+        draw = lambda k, B: cmap[draw_b(k, B)]
+        V = int(cmap_np.max()) + 1
+        unigram = np.bincount(cmap_np, weights=unigram, minlength=V)
 
     def sample(key, B):
         w = draw(key, B)
@@ -130,7 +141,34 @@ def teacher_task(cfg):
     return dict(V=V, C=V, sample=sample, evset=evset, unigram=unigram, meta=meta, ctx_len=n)
 
 
+def enum_task(cfg):
+    """cfg "enum_dist" (report3/ladder.py, Phase L7): an explicit law of (n+1)-symbol windows, npz with P [V^(n+1)] (oldest symbol
+    most significant) and V. Minibatches are exact samples from it (inverse CDF); with cfg "exact_gd" the step uses the exact
+    population gradient instead (every window weighted by P; the sampled batch is drawn but unused, so the key chain is shared)."""
+    z = np.load(cfg["enum_dist"])
+    P, V, n = np.asarray(z["P"], np.float64), int(z["V"]), cfg["n"]
+    P = P / P.sum()
+    Xall = np.array(np.unravel_index(np.arange(V ** (n + 1)), (V,) * (n + 1))).T.astype(np.int32)
+    cdf = jnp.asarray(np.cumsum(P), jnp.float32)
+    Xj = jnp.asarray(Xall)
+
+    def sample(key, B):
+        w = Xj[jnp.minimum(jnp.searchsorted(cdf, jax.random.uniform(key, (B,))), Xall.shape[0] - 1)]
+        return w[:, :n], w[:, n]
+
+    def evset(split, count):
+        w, y = jax.jit(lambda k: sample(k, count))(jax.random.PRNGKey(10 ** 6 + {"val": 1, "test": 2}[split]))
+        return np.asarray(w, np.int32), np.asarray(y, np.int32)
+
+    keep = P > 0
+    pop = (jnp.asarray(Xall[keep, :n]), jnp.asarray(Xall[keep, 1:]), jnp.asarray(P[keep], jnp.float32))
+    uni = np.bincount(Xall[:, -1], weights=P, minlength=V)
+    return dict(V=V, C=V, sample=sample, evset=evset, unigram=uni, meta={}, ctx_len=n, pop=pop)
+
+
 def text_task(cfg):
+    if cfg.get("enum_dist"):
+        return enum_task(cfg)
     if cfg.get("teacher"):
         return teacher_task(cfg)
     arrs, meta = load_corpus(cfg["corpus"]) if cfg.get("corpus") else D.load_text()
@@ -723,11 +761,37 @@ def run(cfg):
         raise ValueError(cfg["opt"])
     state = opt.init(p)
 
+    if cfg.get("exact_gd"):  # opt-in (enum_dist, tied mpslm, CE): exact population gradient of the every-position CE
+        assert cfg.get("enum_dist") and cfg["model"] == "mpslm" and cfg.get("loss") == "ce"
+        Vn, nn_ = task["V"], cfg["n"]
+        Pw = np.asarray(np.load(cfg["enum_dist"])["P"], np.float64)
+        Pw = Pw / Pw.sum()
+        # prefix marginals: Pm[t] [V^(t+1), V] = law of (x_1..x_{t+1}, x_{t+2}), oldest symbol most significant
+        Pm = [jnp.asarray(Pw.reshape(Vn ** (t + 2), -1).sum(1).reshape(Vn ** (t + 1), Vn), jnp.float32) for t in range(nn_)]
+
+        def pop_loss(p, x, y):  # prefix-tree contraction with mpslm_apply's arithmetic (normalised state, log-norm, leaf norms)
+            leaf = jnp.concatenate([jnp.ones((Vn, 1)), p["emb"]], -1)
+            nl = jnp.linalg.norm(leaf, axis=-1)
+            leafn = leaf / nl[:, None]
+            h, lg, ls, tot = p["h0"][None], jnp.zeros(1), jnp.zeros(1), 0.0
+            for t in range(nn_):
+                v = jnp.einsum("pi,xj,ijk->pxk", h, leafn, p["A"]).reshape(-1, h.shape[-1])
+                vn = jnp.linalg.norm(v, axis=-1) + 1e-30
+                h = v / vn[:, None]
+                lg = jnp.repeat(lg, Vn) + jnp.log(vn)
+                ls = jnp.repeat(ls, Vn) + jnp.tile(jnp.log(nl), ls.shape[0])
+                z = (h @ p["B"]) * jnp.exp(jnp.clip(lg, -60.0, 60.0))[:, None] * jnp.exp(ls)[:, None]
+                tot = tot - jnp.sum(Pm[t] * jax.nn.log_softmax(z, -1))
+            return tot / nn_
+        step_loss = pop_loss
+    else:
+        step_loss = loss
+
     def train_chunk(p, state, key, k_steps):
         def body(carry, k):
             p, state = carry
             x, y = task["sample"](k, cfg["batch"])
-            l, g = jax.value_and_grad(loss)(p, x, y)
+            l, g = jax.value_and_grad(step_loss)(p, x, y)
             upd, state = opt.update(g, state, p)
             return (optax.apply_updates(p, upd), state), l
         (p, state), ls = jax.lax.scan(body, (p, state), jax.random.split(key, k_steps))

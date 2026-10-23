@@ -206,4 +206,46 @@ Files: theory/astra_experiments.md; the Fable E1–E8 list is summarised here.
 
 Alternative mean field: a continuum of v3 channels. It is ranked lower because it still predicts per-channel escapes, which the margin test argues against.
 
+## Phase L: incremental simplification ladder (user-approved 2026-10-22; critiqued by Fable and Astra)
+**Principle.** Start from systems that HAVE the phenomenon and remove ONE ingredient per rung, re-checking a fixed checklist with the same code. Theory is attempted only at the bottom rung.
+
+**Checklist (identical code at every rung):**
+- C0: an early cascade (control).
+- C1: long-lag gain / memory length l(t) growing ~log t. Check that it has not saturated within the available lag range.
+- C2: lag-ordered late learning (per-lag t50).
+- C3: weak strength dependence, tested by intervention.
+- C4: no localised parameter events, with the detector calibrated on that rung's own trajectory by injection.
+- C5: the ε signature of the late regime: shift vs rescale, from a small ε sweep (0.1 / 0.03), using a consistent normalisation.
+- Side items: the space reset; per-context steps.
+
+**Teacher precondition at every rung:** measure the teacher's dependency-vs-lag profile (MI or conditional gain by lag). If the long-lag structure is gone, C1–C2 failing is uninformative.
+
+**Ladder:**
+- L1 (done): TinyStories χ=64.
+- L2 (done): student of the χ=128 teacher.
+- L3 (done): student of the realisable χ=64 teacher.
+- L4: shrink teacher and student IN LOCKSTEP, keeping the teacher larger than the student (unrealisable, as L2): teacher/student χ = 64/32, 32/16, 16/8. Teachers are Adam-trained TinyStories MPS models at that χ (existing or newly trained), not truncations.
+- L5: coarsen the alphabet by marginalising the teacher over byte clusters, 73 → 32 / 16 / 4 classes. This needs the correct hidden-history marginalisation, so sample from the teacher and map bytes to classes. Check that the class-level lag profile survives.
+- L6: window 16 → 8.
+- L7: at V=4, window 8, compare sampled SGD with exact population GD (enumeration) on the same teacher, architecture, init and update convention. This is the sampling-noise rung, and it meets the hand-built minimal model.
+- L8: one-at-a-time architecture and loss switches: tied → untied; softmax → squared; small init → other init.
+- L9: simplify the teacher's structure (fewer dependencies, flat strength in lag, single long-lag dependencies).
+
+**Side branch, cheap and early:** at L3 scale, run tied → untied and softmax → squared once each, to learn early whether either kills the phenomenon.
+
+**Replication:** 2 seeds at the rungs where a difference is claimed.
+
+**Reading the results:**
+- Survival means the removed ingredient is unnecessary FOR THESE SIGNATURES ON THIS PATH.
+- Disappearance marks a boundary on this path. It may be an interaction or a shifted timescale; a shorter window can make C1 unmeasurable rather than absent.
+- At the bottom rung, add each removed ingredient back individually.
+
+## Mechanism admission rule (applies to all agents from now on)
+1. Define the phenomenon and its measurement first.
+2. A reduced state must predict the instantaneous velocity (cos > 0.9, right magnitude), then a released trajectory, from ONE checkpoint's quantities.
+3. Retrospective descriptions are not forecasts: kernels measured along the run don't count.
+4. Each mechanism needs one intervention where the rival accounts predict different outcomes, with tolerances fixed beforehand.
+5. Keep a ledger of what each dead mechanism got right; a new one must explain why they matched.
+6. The proposer doesn't grade the test.
+
 5. **Synthesis:** one reduced model that predicts the measured slow-regime curves, with residuals reported.
