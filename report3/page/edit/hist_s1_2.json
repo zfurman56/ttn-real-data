@@ -1,0 +1,47 @@
+{
+ "heading": "After early escapes, memory grows logarithmically across distant lags",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>After our tied matrix product state (MPS) language model makes its big loss drop on TinyStories, how does it learn distant context? From ~30k steps onward, training enters a slow regime with no sharp parameter events detected (though broad ones could hide)[^1]. We track this progression via memory length ℓ(t), the byte decay length of past input's influence on the state, and long-range information I<sub>&gt;k</sub>(t), the bits per byte gained from context beyond lag k. Across the slow regime, ℓ(t) grows at +1.14 bytes per decade of steps, while halfway times t<sub>50</sub>(k) rise strictly from 16.5k to 127k steps.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section: TinyStories MPS setup and definitions of ℓ(t) and I<sub>&gt;k</sub>(t)",
+   "html": "<p><b>Model and TinyStories setup.</b> A tied matrix product state (MPS) language model applies one shared 3-index core at every sequence position; the state after each byte is a vector of bond dimension χ = 64, and the next-byte prediction uses a linear readout plus softmax. We train on 16-byte windows of TinyStories (73 distinct byte symbols) by plain stochastic gradient descent (learning rate 0.02, batch size 512) on cross-entropy loss from a small balanced initialisation of scale ε = 0.1. By 400k steps, loss on window positions 8–16 reaches 1.26 bits/byte.</p><p><b>The slow regime.</b> Following the early saddle-to-saddle escapes from the uniform-prediction plateau (6.19 = log<sub>2</sub> 73 bits/byte), training from roughly 30k steps to beyond 1.2M steps exhibits a slow regime in which the model gradually learns to use context from further back.</p><p><b>Memory length ℓ(t).</b> We define ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) from the top two Lyapunov exponents of the products of per-byte transfer matrices on 8,000 contiguous validation bytes; ℓ measures the decay length (in bytes) of the influence of past input on the state.</p><p><b>Long-range information I<sub>&gt;k</sub>(t) and halfway time t<sub>50</sub>(k).</b> For lag k (distance back in the sequence), I<sub>&gt;k</sub>(t) is the bits per byte the model gains from context more than k bytes back: its loss under a mixture of contexts matching on the last k bytes minus its loss with the full context (estimated from 16 matched windows on 3,000 contexts across 48 checkpoints). We write t<sub>50</sub>(k) and t<sub>90</sub>(k) for the steps at which I<sub>&gt;k</sub>(t) reaches 50% and 90% of its final value.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<p>The figure below traces both observables from the initial escape through 1.2M training steps.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "phen"
+  },
+  {
+   "type": "details",
+   "summary": "Early regime: saddle-to-saddle escapes, log(1/ε) scaling, and ongoing readout rank growth",
+   "html": "<p>At ε = 0.1, cross-entropy loss hovers on the uniform-prediction plateau of 6.19 bits/byte (= log<sub>2</sub> 73) until ~8k steps and then drops in discrete escapes, each adding one direction (a Tucker-rank increment) to the shared core. Across initialisation scales ε, first-escape times are close to the log(1/ε) ratios expected from tensor-network saddle-to-saddle theory (which is not the topic of this page), and the order of rank increments is preserved across ε (rank correlation Kendall τ = 0.97).</p><table><tr><th>Init scale ε</th><th>First escape step</th><th>Escape time ratio vs ε = 0.1</th><th>log(1/ε) ratio vs ε = 0.1</th></tr><tr><td>0.10</td><td>8.0k</td><td>1.00</td><td>1.00</td></tr><tr><td>0.03</td><td>12.5k</td><td>1.56</td><td>1.52</td></tr><tr><td>0.01</td><td>15.75k</td><td>1.97</td><td>2.00</td></tr></table><p>Although the loss makes its big drop by ~30k steps, the rank cascade does not stop sharply: the number of grown directions on the core's readout leg keeps increasing into the slow regime, reaching 62 by 400k steps (25% grown at 50k, 50% at 119k, and 90% at 268k).</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Slow-regime measurements: ℓ(t) log-linear fits and lag-ordered I<sub>&gt;k</sub>(t) timings",
+   "html": "<p><b>Logarithmic growth of memory length ℓ(t).</b> In the ε = 0.1 run continued to 1.2M steps, ℓ(t) increases from 2.53 bytes (30k steps) to 3.14 (100k), 3.45 (200k), 3.83 (400k), and 4.29 bytes (1.2M). From 40k steps on, ℓ(t) follows a straight line in log t at +1.14 bytes per decade (R<sup>2</sup> = 0.98). Across runs at three initialisation scales (ε = 0.1, 0.03, 0.01), the log-t slopes span +1.18 to +1.22 bytes per decade (R<sup>2</sup> = 0.97–0.98), whereas competing power laws such as ℓ<sup>3</sup> ∝ t fit worse (R<sup>2</sup> = 0.88–0.95).</p><p><b>Lag-ordered arrival of I<sub>&gt;k</sub>(t).</b> Halfway times t<sub>50</sub>(k) increase strictly with lag k, while 90% times t<sub>90</sub>(k) shift from 66k steps at k = 1 to 241k steps at k = 8.</p><table><tr><th>Lag k (bytes)</th><th>Halfway time t<sub>50</sub>(k)</th><th>Final I<sub>&gt;k</sub> (bits/byte)</th></tr><tr><td>1</td><td>16.5k</td><td>2.58</td></tr><tr><td>2</td><td>18.8k</td><td>1.43</td></tr><tr><td>3</td><td>24.3k</td><td>0.68</td></tr><tr><td>4</td><td>31.8k</td><td>0.35</td></tr><tr><td>6</td><td>66.3k</td><td>0.12</td></tr><tr><td>8</td><td>127k</td><td>0.027</td></tr></table>"
+  },
+  {
+   "type": "details",
+   "summary": "Perturbation control: nudging ℓ(t) at 100.7k steps changes nothing else and decays in ~4k steps",
+   "html": "<p>To test whether memory length ℓ(t) drives the slow regime or acts as a symptom, we ran one perturbation test at step 100.7k that nudged ℓ from 3.16 to 3.50 bytes. Nothing else we tracked changed, and continued training erased the extra memory within ~4k steps.</p>"
+  }
+ ],
+ "figures": {
+  "phen": {
+   "title": "After the first escape, memory grows logarithmically and distant lags arrive later",
+   "look": "Look for the straight-line rise of ℓ(t) along the dashed orange log-t fit on the left, and the rightward progression of the k-numbered halfway dots t<sub>50</sub>(k) on the right.",
+   "caption": "Left: memory length ℓ (bytes) versus training steps (log axis, 2k to 1.2M, ε = 0.1), with a dashed orange log-t fit from 40k (+1.14 bytes per decade), a vertical marker at the 8k first escape, and an upper strip showing cross-entropy loss (bits/byte) dropping from the 6.19-bit plateau. Right: long-range information I<sub>&gt;k</sub>(t) divided by its final value versus training steps (log axis) for lags k = 1, 2, 3, 4, 6, 8 (coloured light to dark from short to long range, with each halfway dot t<sub>50</sub>(k) numbered by k below the 0.5 line); dividing by final values hides absolute size, so I<sub>&gt;8</sub> (ending at 0.027 bits versus 2.58 bits for I<sub>&gt;1</sub>) is noisier."
+  }
+ },
+ "footnotes": [
+  "We ran a calibrated parameter-event detector (a coherent-step matched filter on the raw parameter blocks with thresholds from phase-randomised surrogates) and found no localised event in the slow regime. However, a blind positive control showed that real planted learning events spread over ~0.5–1 decade of time are invisible to this detector, so the null result does not exclude broad events."
+ ]
+}

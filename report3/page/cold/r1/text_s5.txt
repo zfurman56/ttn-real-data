@@ -1,0 +1,30 @@
+05 Strength does not set lag order, and matters weakly
+ In natural text, correlations weaken with lag (distance back in the sequence), confounding whether a tied matrix product state (MPS) language model—a shared core applied at each position with linear-softmax readout—learns further context later in the slow regime (the long post-saddle phase) simply because distant dependencies are weaker. When we remove this confound in an exact-gradient MPS system by planting equal-strength dependencies at every lag, the halfway time t_50 of long-range information I_>k (bits per symbol gained from context beyond k symbols back) still rises strictly from 45.1k to 119k steps. Varying the log-odds strength β of a single feature on a TinyStories-derived law gives a t_50 scaling exponent of −0.37 rather than the −1 of independent Saxe-like channels. 1 2 
+[collapsible] How to read this section: model, exact-gradient bottom system, and information measures
+ Tied MPS language model: one shared 3-index core applied at every sequence position; the state after each symbol is a vector of bond dimension χ, and the next-symbol prediction is a linear readout plus softmax. Trained by plain gradient descent on cross-entropy from a small balanced initialisation of scale ε (ε = 0.1 unless stated).
+ The slow regime: the long phase after early saddle-to-saddle escapes (from roughly 30k steps to beyond 1.2M steps in the TinyStories byte setting of 73 symbols, 16-byte windows, χ = 64, SGD with learning rate 0.02 and batch 512) in which the model slowly learns to use context further back.
+ The bottom system: the end of a simplification ladder where each step removes one ingredient—a tied MPS on 4 symbol classes (consonant, vowel, separator, punctuation, obtained by clustering the bytes), window 8, χ = 32, trained by exact population gradient descent (the full expected loss over all 4^9 windows of a fixed law, no sampling) with learning rate 0.02 and ε = 0.1. Because the law is enumerable, all information measures are exact.
+ Long-range information I_>k(t) and times t_50, t_90: I_>k(t) is the bits per symbol the model gains from context more than k symbols back (its loss when the last k symbols alone are kept, by mixing over contexts that share them, minus its loss with the full context). Lag is distance back in the sequence; t_50(k) and t_90(k) are the steps at which I_>k reaches 50% and 90% of its final value.
+ In the figure below, note that the normalized I_>k curves and their t_50 markers remain strictly ordered by lag k despite equal planted strengths.
+ Equal-strength dependencies are still learned in strict lag order
+ Look for the strict left-to-right ordering of curves and halfway dots from k = 1 to k = 7.
+[plot: see screenshot]
+ Fraction of available long-range information I_>k(t)/available versus training steps (log axis) for lags k = 1..7 on the planted flat law in the exact-gradient bottom system. Curves show k = 1 through k = 7, with dots marking the halfway times t_50.
+[collapsible] Planted flat law: setup, exact t_50 values for lags 1–7, and 400k-step saturation
+ We train the bottom system (tied MPS, 4 symbol classes, window 8, χ = 32, exact population gradient descent, ε = 0.1) on a planted flat law with one dependency at every lag 1–8, all of strength 0.15, plus a strong lag-1 skeleton dependency. Every lag is eventually learned, reaching 99.5–99.8% of the available information by 400k steps, with strictly increasing halfway times t_50 across k = 1..7:
+ | Lag cutoff k | 1 | 2 | 3 | 4 | 5 | 6 | 7 
+ | t_50 of I_>k (steps) | 45.1k | 71.6k | 76.9k | 79.5k | 81.9k | 92.8k | 119k 
+ In the figure below, compare the shallow empirical log-log slopes of t_50 and ninety-percent time t_90 versus β against the dashed −1 slope for independent channels. 3 
+ Learning time scales much more weakly with strength β than 1/β
+ Look for how much shallower the fitted t_50 (−0.37) and t_90 (−0.68) slopes are than the dashed −1 reference line.
+[plot: see screenshot]
+ Halfway time t_50 (filled markers, fitted slope −0.37) and 90% time t_90 (open markers, fitted slope −0.68) of the tilted lag-6 feature amplitude Δa(t) versus tilt strength β on log-log axes. The dashed line through the β = 0.1 points shows the slope −1 reference for independent channels (t ∝ 1/β).
+[collapsible] Lag-6 strength intervention (β): protocol, learning times t_50 and t_90, and minimal-model control
+ In the same bottom system on the TinyStories-derived 4-class law (same initialisation across runs), we multiply the law by exp(β Σ_t φ(x_t) ψ(x_t+6)) with φ = ψ equal to vowel-class minus consonant-class, and renormalise. This adds β to one lag-6 feature of the true log-odds and leaves the rest of the law unchanged. We track Δa(t), the learned amplitude of that feature in the model's last-position log-probabilities (tilted run minus untilted run), which converges to 0.89–0.97 β.
+ | Tilt strength β | 0.05 | 0.1 | 0.2 | 0.4 
+ | t_50 (steps) | 28.5k | 23.8k | 18.5k | 13.3k 
+ | t_90 (steps) | not reached by 400k | 47.7k | 31.8k | 18.5k 
+ The fitted log-log exponents d ln t / d ln β are −0.37 for t_50 and −0.68 for t_90, whereas independent Saxe-like modes (learning time ∝ 1/strength) give −1; successive doublings of β shorten t_50 by factors of 1.20×, 1.28×, and 1.40×. A hand-built minimal model gives the same picture, with interventional exponents of magnitude 0.29–0.41.
+ A slope of −1 is the prediction for independent channels (learning time ∝ 1/strength). Coupled saddle dynamics—for example, a late lag that must wait for shorter lags—are not excluded by a shallower exponent; this rules out the independent-channel picture, not saddle dynamics in general. A hand-built minimal model gives the same picture (interventional exponents of magnitude 0.29–0.41). ↩ 
+ The planted lag-6 feature is learned earlier (t_50 = 13.3k–28.5k steps) than the law's own long-range information (t_50 of I_>5 is 47.7k steps), so Δa(t) may probe a somewhat different object. ↩ 
+ The empirical exponent drifts between t_50 (d ln t / d ln β = −0.37) and t_90 (−0.68), with t_90 at β = 0.05 not reached by 400k steps. ↩

@@ -1,0 +1,48 @@
+{
+ "heading": "Does the slow regime remember the initialisation scale?",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>In our tied matrix product state (MPS) language model (one shared three-index core per position, trained by gradient descent from a small balanced initialisation of scale ε), does the slow regime—the long post-escape phase of learning distant context—remember ε? If late modes were seeded directly by the initialisation, reaching a given progress level from ε = 0.03 versus ε = 0.1 would take ln(1/0.03)/ln(1/0.1) = 1.52× as many steps throughout training, whereas if each later mode is seeded by the escapes before it, ε just delays the start and the step ratio drifts down to 1. On TinyStories (byte-level text), the late clock forgets ε within 50k–90k steps, consistent with self-seeded late dynamics[^1], whereas in the bottom system (an exact population-gradient reduction on clustered bytes), the ratio stays at 1.3–1.4× at 100k steps and fades slowly—making the bottom system a plausible stand-in for TinyStories, not an established one[^2].</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section: model, settings, and slow-regime metrics",
+   "html": "<p><b>The model and training regimes.</b> A tied matrix product state (MPS) language model applies one shared 3-index tensor core at every sequence position; the hidden state after each symbol is a vector of size χ (the bond dimension), and the next-symbol prediction is a linear readout followed by a softmax. We train by plain gradient descent on cross-entropy loss from a small balanced initialisation of scale ε (with ε = 0.1 as the baseline). After the initial rapid saddle-to-saddle escapes, training enters the <b>slow regime</b> (from roughly 30k steps to beyond 1.2M steps), in which the model gradually learns to use context further back in the sequence.</p><p><b>Settings compared here.</b> On <b>TinyStories</b>, we train a χ = 64 model on 16-byte windows over 73 distinct byte symbols using stochastic gradient descent (learning rate 0.02, batch size 512). At the end of our simplification ladder—where each step removes one ingredient—lies the <b>bottom system</b>: a χ = 32 tied MPS on windows of length 8 over 4 symbol classes (consonant, vowel, separator, and punctuation, obtained by clustering the bytes), trained by exact population gradient descent (full expected loss over all 4<sup>9</sup> windows of a fixed law, without sampling) at learning rate 0.02.</p><p><b>Progress metrics and test logic.</b> We track two slow-regime quantities: <b>memory length</b> ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>), the decay length (in symbols) of past input influence on the state computed from the top two Lyapunov exponents of per-symbol transfer matrix products; and <b>long-range information</b> I<sub>&gt;k</sub>(t), the bits per symbol gained from context more than k symbols (lags) back, defined as the loss when keeping just the last k symbols (by mixing over contexts sharing them) minus the full-context loss, with halfway time t<sub>50</sub>(k) (and 90% time t<sub>90</sub>(k)) marking when I<sub>&gt;k</sub> reaches 50% (or 90%) of its final value. Because the bottom system's law is enumerable, I<sub>&gt;k</sub> is exact there. For each level of a slow-regime quantity, we measure the step t(ε) each run needs to reach it and plot t(ε = 0.03)/t(ε = 0.1) against t(ε = 0.1). An init-seeded clock scales as log(1/ε), predicting a constant ratio of 1.52 for ε = 0.03 (and 2.0 for ε = 0.01); a self-seeded clock predicts that curves align after a fixed step shift, so the step ratio drifts down to 1.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<p>In the figure below, compare the matched-progress step ratio against the 1.52× init-seeded benchmark and the unit-ratio shift line. TinyStories memory length ℓ (the state's input-decay length) drops to 1 and the raw curves merge in absolute time, whereas the bottom system's long-range information I<sub>&gt;4</sub> (bits per symbol gained from context beyond 4 symbols back) decays slowly across both seeds.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "eps"
+  },
+  {
+   "type": "details",
+   "summary": "Step ratios, early escapes, and shift versus rescale fits (30k–400k steps)",
+   "html": "<p>On TinyStories, we measure memory length ℓ on contiguous validation text across three initialisation scales (ε = 0.1, 0.03, 0.01). The initial saddle escapes follow log(1/ε) closely—escaping at 8.0k, 12.5k, and 15.75k steps—showing that ε sets the early clock. In the slow regime, however, the ε = 0.03 to ε = 0.1 step ratio drops from 1.34 at 25k steps to 1.0–1.16 from ~40k steps onward, and the ε = 0.01 to ε = 0.1 ratio drops from 1.67 at 25k steps (below the 2.0× init-seeded prediction) to ~1.0 from ~90k steps onward. By 400k steps, ℓ reaches 3.83, 3.84, and 3.74 bytes for ε = 0.1, 0.03, and 0.01, coinciding in absolute time. A noisier sampled estimate of I<sub>&gt;4</sub> on TinyStories (48 checkpoints) shows the same behavior: the ε = 0.03 step ratio is ~1.3 at 30k steps and ~1.0 from ~60k steps onward.</p><p>In the bottom system, exact I<sub>&gt;4</sub> across two seeds starts near the log(1/ε) prediction—with an early escape ratio of 1.53 and a 25k-step ratio of 1.59—and fades much more slowly, with seed 1 decaying faster than seed 0 at late times:</p><table><tr><th>System and metric</th><th>Comparison</th><th>Early escape steps / ratio</th><th>Matched-progress step ratio t(ε)/t(0.1)</th><th>Shift fit RMS (30k–400k)</th><th>Rescale fit RMS (30k–400k)</th></tr><tr><td>TinyStories, ℓ (validation text)</td><td>ε = 0.03 vs 0.1</td><td>12.5k vs 8.0k (1.56×)</td><td>1.34 (25k), 1.0–1.16 (≥40k)</td><td>0.062 bytes (+7k steps)</td><td>0.21 bytes (×1.52)</td></tr><tr><td>TinyStories, ℓ (validation text)</td><td>ε = 0.01 vs 0.1</td><td>15.75k vs 8.0k (1.97×)</td><td>1.67 (25k), ~1.0 (≥90k)</td><td>0.075 bytes (+15.5k steps)</td><td>0.34 bytes (×2.0)</td></tr><tr><td>TinyStories, sampled I<sub>&gt;4</sub> (48 ckpts)</td><td>ε = 0.03 vs 0.1</td><td>—</td><td>~1.3 (30k), ~1.0 (≥60k)</td><td>—</td><td>—</td></tr><tr><td>Bottom system, exact I<sub>&gt;4</sub> (seed 0)</td><td>ε = 0.03 vs 0.1</td><td>1.53×</td><td>1.59 (25k), 1.43 (60k), 1.37 (100k), 1.28 (150k), 1.22 (330k)</td><td>0.0025 bits</td><td>0.0013 bits (×1.45)</td></tr><tr><td>Bottom system, exact I<sub>&gt;4</sub> (seed 1)</td><td>ε = 0.03 vs 0.1</td><td>1.53×</td><td>1.59 (25k), 1.45 (58k), 1.31 (103k), 1.18 (164k), 1.06 (380k)</td><td>0.0021 bits</td><td>0.0021 bits (tie)</td></tr></table>"
+  },
+  {
+   "type": "details",
+   "summary": "Where the init-scale signature changes along the simplification ladder",
+   "html": "<p>We evaluated a single ε pair at each step of the simplification ladder between TinyStories and the bottom system (with two seeds at the bottom). The absolute-shift signature holds on TinyStories (73 symbols), in a student trained on a realisable MPS teacher, and when coarsening the byte alphabet to 32 or 16 symbol classes (the student of the χ = 128 teacher is ambiguous). The signature turns mostly into a time rescale when coarsening from 16 symbol classes down to 4 symbol classes.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Untested hypothesis: spare state directions at 4 symbol classes carry an init-scaled seed",
+   "html": "<p><b>Hypothesis (untested).</b> In an exact toy model, adding one spare bond dimension (χ = 4 instead of χ = 3) brings back the log(1/ε) dependence in late learning because the spare state direction carries an init-scaled seed. Coarsening the alphabet to 4 symbol classes may leave the student with spare state directions in the same way. We have not tested this explanation, and \"spare capacity\" is not yet quantified: the rescale signature already appears at 4 symbol classes with χ = 64, while χ = 16 is too small at 4 classes.</p>"
+  }
+ ],
+ "figures": {
+  "eps": {
+   "title": "TinyStories forgets the init scale while the bottom system retains it",
+   "look": "Look for the TinyStories step ratio dropping to 1 by 40k–90k steps while both bottom-system seeds remain at 1.3–1.4× near 100k steps and drift down slowly.",
+   "caption": "Left: step ratio t(ε = 0.03)/t(ε = 0.1) at matched progress versus t(ε = 0.1) on a log axis from 25k to 400k steps for TinyStories memory length ℓ and bottom-system long-range information I<sub>&gt;4</sub> (seeds 0 and 1), with horizontal lines at 1.52 (init sets the clock: t ∝ log 1/ε) and 1 (init scale forgotten). Right: raw TinyStories ℓ(t) trajectories for ε = 0.1, 0.03, and 0.01, which merge in absolute time after 50k–90k steps."
+  }
+ },
+ "footnotes": [
+  "The early escapes on TinyStories do scale with log(1/ε) (escaping at 8.0k, 12.5k, and 15.75k steps for ε = 0.1, 0.03, and 0.01), so ε sets the early clock while the late clock forgets it. Sampled long-range information I<sub>&gt;4</sub> on TinyStories (48 checkpoints) agrees with memory length ℓ, dropping from a ratio of ~1.3 at 30k steps to ~1.0 from ~60k steps onward.",
+  "In the bottom system, the two seeds differ in late decay speed: by 330k–380k steps, t(0.03)/t(0.1) reaches 1.22 in seed 0 (better fit over 30k–400k by a ×1.45 time rescale than a shift, RMS 0.0013 vs 0.0025 bits) and 1.06 in seed 1 (where shift and rescale tie at 0.0021 bits). Along the simplification ladder, the shift signature holds at 32 and 16 symbol classes and turns mostly into a rescale at 4 classes, tested with one ε pair per step."
+ ]
+}

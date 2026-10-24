@@ -1,0 +1,218 @@
+You are the writer and editor of one section of a single web page that presents research evidence about the "slow regime"
+of a tied matrix product state (MPS) language model. You have full editorial control over wording, order and presentation inside this
+section. The facts below are the only content: do not add claims, numbers, mechanisms or interpretations that they do not contain
+(you may drop minor facts).
+
+The reader: a theoretical ML researcher who knows deep-linear-network and saddle-to-saddle learning theory very well, skeptical, wants
+evidence that is both important and quick to be convinced by, dislikes descriptive "interpretability slop" and overclaiming. They skim
+first, then open the details they care about.
+
+The reader's own instructions: "Be selective. Maximise information value per unit of reading time. Inline details go in collapsibles and
+footnotes, not in the mainline. No references to previous versions, other documents or internal codenames. Don't overclaim. No mechanism
+is established. The page presents what we know, the evidence and its strength, and what's open."
+
+Voice. Write the way this reader writes: direct, active, first person plural for what we did ("we planted...", "we removed..."),
+plain words, normal sentence lengths that carry linked logic (not chopped one-idea-per-sentence fragments, which this reader called
+"really passive and stilted"). An example of the reader's own voice: "Be selective. Maximise information value per unit of reading
+time (importance × how quickly it can be conveyed). Everything below the bar goes in an appendix." Another: "this seems cool but is a
+bit overwhelming and hard to follow - hard to separate whats important from what's not."
+
+Section shape:
+- HARD BUDGET: the reader wants the whole page's mainline (all visible text outside collapsibles, footnotes and the appendix,
+  INCLUDING figure titles, look-for lines and captions) to be ≤ ~700 words, readable in 5 minutes. This section's budget is given in its
+  facts; stay under it. Count your words. Mainline = the claim and the 1–2 numbers that carry it; one short lead-in per figure at most.
+- Right after the opening, one collapsible holding the setup and the definitions this section uses (keep it short; the appendix has a
+  full setup-and-definitions part, which you may point to as "the appendix at the bottom of the page").
+- Exact numbers, tables, controls and secondary results go into collapsible "details" blocks, each with a short, specific summary line.
+- Caveats that change how a claim should be read are footnotes on that claim ([^1] markers).
+- Re-introduce the model in one short phrase and define every term the first time this section uses it (the reader may land here
+  without reading anything else). Never refer to other sections by number, never say "as above"/"earlier"/"see previous", never refer
+  to figures by id ("the figure below" is fine). Mention the appendix only as "the appendix at the bottom of the page".
+- Hedge exactly as much as the facts do: "consistent with", "suggests", "we have not tested" where the facts say so. Never "proves",
+  "demonstrates the mechanism", "confirms", "perfectly", "only", "zero role".
+- Figure text: a title that states what the figure shows (≤ 10 words), a short "look for" line (start with "Look for", ≤ 18 words), and
+  a caption of ONE short sentence (≤ 25 words) saying what is plotted; details go in a collapsible. Keep the given figure ids.
+- Notation: write the long-range information as I<sub>&gt;k</sub>, halfway times as t<sub>50</sub>, memory length as ℓ, init scale as
+  ε, bond dimension as χ. Allowed HTML inside strings: <p>, <b>, <i>, <ul>, <ol>, <li>, <sub>, <sup>, <code>, <table>, <tr>, <th>, <td>.
+  Mark footnote references as [^1], [^2] … in the text and give the footnote texts in "footnotes", in order.
+
+Output a single JSON object, no preamble, no code fences:
+{"heading": "<section heading: a claim or a plain question, ≤ 10 words, no numbering>",
+ "blocks": [ {"type": "text", "html": "..."},
+             {"type": "figure", "id": "<figure id>"},
+             {"type": "h3", "text": "<short sub-heading, only where the facts ask for sub-items>"},
+             {"type": "details", "summary": "<one specific line>", "html": "...", "figure": "<optional figure id shown inside this collapsible>"} ... ],
+ "figures": {"<figure id>": {"title": "...", "look": "Look for ...", "caption": "..."}},
+ "footnotes": ["...", ...]}
+Every figure id listed in the facts must appear exactly once (as a figure block, or as the "figure" of a details block when the facts
+say it lives in a collapsible). If the facts list no figure, use no figure blocks.
+
+=== FACTS FOR THIS SECTION ===
+# Section n3: What looks discriminating in the slow regime but isn't (draft heading; you may improve it)
+
+## Your restructured plan for this section
+- Mainline word budget (all visible text including figure titles, look-for lines and captions): 80 words. HARD LIMIT.
+- Figures: none
+- What the mainline must say: Natural gradient and basis changes are coordinate-ambiguous: Gauss–Newton steps and similarity transforms compress late-lag learning times, but they also erase saddle plateaus in deep linear networks. Conditional kernels fail out-of-sample: holding shorter lags fixed along the realised trajectory predicts t50(k), but predicts parameter velocity with huge magnitude and the wrong sign. Trajectory and per-context step detectors lack power and specificity: our event detector misses 3/3 blind controls with transitions spread over 0.5–1 decades, while single-context loss steps persist even when a smooth quintic polynomial replaces the parameter trajectory.
+- Collapsibles planned: Details and controls for the four non-discriminating diagnostics: Gauss–Newton/similarity transforms, conditional kernel velocity test, blind planted-transition calibration, and quintic polynomial loss-step controls (from s7)
+
+
+## Corrections to your plan (fact-checker)
+- Hedge as the facts do: nothing here establishes a mechanism. Say "consistent with", "would look like", "suggests".
+- Three or four one-liners (one sentence each), numbers in collapsibles.
+- "Conditional kernels fail out-of-sample" is inaccurate: the kernel match is descriptive (it uses the kernel measured along the realised
+  run), and the same response model's direct velocity prediction is 700–19,000× too large and nearly orthogonal to the true velocity
+  (not "wrong sign").
+- Event detector: it missed all 3 planted runs in a blind control (events spread over 0.5–1 decade of steps).
+
+## Facts (fact-checked)
+
+1. Natural gradient and reparametrisation.
+   - Exact Gauss–Newton (natural-gradient) steps learn every lag in 2–8 steps in a hand-built minimal model of the same kind (tied MPS,
+     4 symbols, window 8), where GD needs 9k–73k steps per lag. On TinyStories, 60 Gauss–Newton steps (65,536 fresh windows per step,
+     fixed damping) from 31.8k reach loss and long-range measures that GD reaches only at 87k–143k; from 100.7k, 60 steps match GD at
+     151k–236k (50k–135k GD steps compressed).
+   - A function-preserving similarity transform of the state basis changes GD's late-lag speed ×4.6 at first (×2.8 after 200 steps,
+     ×1.7 after 3,000), while Gauss–Newton runs differ by only 25%.
+   - Why it doesn't discriminate: natural gradient also removes saddle-to-saddle plateaus in deep linear networks, and reparametrisation
+     changes GD's speed there too. These results show that GD's geometry matters; they do not separate the slow regime from saddle
+     dynamics. "Ill-conditioning" and "a saddle cascade" can be the same statement in different coordinates.
+2. A kernel that predicts the clock.
+   - The "conditional kernel" (the mobility of the late lags when the shorter lags are held fixed, measured along the run) predicts the
+     late per-lag half-times within 0.5–1.2×; the raw kernel is 3–12× too fast.
+   - Why it doesn't discriminate: it is descriptive, because it uses the kernel measured along the realised trajectory. A direct
+     prediction of the velocity from the same response model was 700–19,000× too large and nearly orthogonal to the true velocity.
+3. "No sharp events".
+   - The calibrated detector finds no localised parameter event in the slow regime on TinyStories and at every simplification step.
+   - Blind positive control: we planted real learning events (a lag-4 dependency inserted into the TinyStories text at known densities,
+     learned over ~0.5–1 decade of time, with halfway times 38.5k–90k) into 3 of 5 runs, and an analyst ran the per-run detectors without
+     knowing which. The detectors found no event in any run, i.e. they missed all 3 planted runs; the planted runs were identified only from
+     differences between twin runs. The planted change was spread over many directions (at most 23% in any single singular direction).
+   - Why it doesn't discriminate: with a strict injection rule the detectors catch narrow (≤ 0.1–0.3 decade) natural-size events but not
+     0.5–1-decade ones. So smooth-looking training does not exclude broad or overlapping escapes.
+   - Side fact: with a sparse law (one weak dependency per lag), late learning does resolve into a localised event (205k–300k steps) in
+     both seeds: above threshold (1.31×) in seed 0, at threshold in seed 1.
+4. Per-context "steps".
+   - Individual contexts' losses drop in step-like shapes (median width 0.23 decades).
+   - Why it doesn't discriminate: the steps persist with zero sampling noise (exact GD), appear when the parameter trajectory is replaced
+     by a smooth (quintic) fit, and a step detector applied to smooth polynomial curves labels as many "steps".
+
+## Shape
+- No figure. A compact list or short paragraphs; one or two sentences of mainline per item (the tempting claim, and why it fails), with
+  the numbers in collapsibles.
+
+## Shared definitions (re-introduce briefly whatever this section uses; the reader may land here first)
+- The model: a tied matrix product state (MPS) language model: one shared 3-index core applied at every position; the state after
+  each symbol is a vector of size χ (the bond dimension); the next-symbol prediction is a linear readout plus softmax. Trained by
+  plain gradient descent on cross-entropy from a small balanced initialisation of scale ε (ε = 0.1 unless stated).
+- TinyStories setting: bytes (73 distinct symbols), 16-byte windows, χ = 64, SGD with learning rate 0.02 and batch 512.
+- The slow regime: the long phase after the early saddle-to-saddle escapes (from roughly 30k steps to beyond 1.2M) in which the model
+  slowly learns to use context further back.
+- Long-range information I<sub>&gt;k</sub>(t): the bits per symbol the model gains from context more than k symbols back (its loss when
+  only the last k symbols are kept, by mixing over contexts that share them, minus its loss with the full context). "Lag" = distance
+  back in the sequence. t<sub>50</sub>(k) = the step at which I<sub>&gt;k</sub> reaches half of its final value (t<sub>90</sub>: 90%).
+- Memory length ℓ: the decay length (in symbols) of the influence of past input on the state, ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) from
+  the top two Lyapunov exponents of the products of per-symbol transfer matrices.
+- The bottom system (the end of a simplification ladder, each step removing one ingredient): tied MPS, 4 symbol classes
+  (consonant / vowel / separator / punctuation, obtained by clustering the bytes), window 8, χ = 32, trained by exact population
+  gradient descent (the full expected loss over all 4<sup>9</sup> windows of a fixed law, no sampling), lr 0.02, ε = 0.1. Because the
+  law is enumerable, all information measures are exact there.
+
+
+=== MATERIAL: YOUR EARLIER (FACT-CHECKED) DRAFT OF OLD SECTION s7, WHICH THIS SECTION ABSORBS ===
+{
+ "heading": "What looks discriminating in the slow regime but isn't",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>After early escapes, our tied matrix product state (MPS) language model—a recurrent model applying one shared 3-index core at every sequence position—enters a slow regime where gradient descent (GD) gradually learns distant context. Can standard diagnostics tell whether this slow regime is a saddle-to-saddle cascade (a sequence of escapes from saddles) or smooth, conditioning-limited learning? Four tempting tests fail to separate these mechanisms[^1]:</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section: model setup, TinyStories, simplification ladder, and lag measures",
+   "html": "<p><b>Model and training.</b> A tied matrix product state (MPS) language model applies one shared 3-index core at every sequence position, updating a state vector of bond dimension χ, followed by a linear readout and softmax to predict the next symbol. We train by plain gradient descent (GD) on cross-entropy from a small balanced initialisation of scale ε (ε = 0.1 unless stated).</p><p><b>Settings.</b> On TinyStories, the model trains on bytes (73 distinct symbols) with 16-byte windows and χ = 64 using stochastic gradient descent (learning rate 0.02, batch size 512), where the slow regime spans roughly 30k to beyond 1.2M steps after the early saddle-to-saddle escapes. At the bottom of our simplification ladder (where each step removes one ingredient), a tied MPS with χ = 32 and window 8 trains on 4 symbol classes (consonant, vowel, separator, punctuation, obtained by clustering the bytes) under exact population GD over all 4<sup>9</sup> windows of a fixed enumerable law (learning rate 0.02, ε = 0.1, no sampling), making all information measures exact.</p><p><b>Measures and controls.</b> A lag k is the distance back in the sequence, and a decade is a factor of 10 in training steps. Long-range information I<sub>&gt;k</sub>(t) is the bits per symbol the model gains from context more than k symbols back (its loss when keeping just the last k symbols, by mixing over contexts that share them, minus its full-context loss), and t<sub>50</sub>(k) is the step where I<sub>&gt;k</sub> reaches half its final value. In our planting controls, twin runs are identical runs trained without the planted dependency.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<ul><li><b>Natural gradient removes the slow regime, so it must be a conditioning effect:</b> Gauss–Newton (natural-gradient) steps and function-preserving state-basis transforms dramatically speed up late-lag learning (where lag is distance back in the sequence), but both also remove plateaus and shift GD speeds in deep linear networks, so \"ill-conditioning\" and \"a saddle cascade\" can be the same statement in different coordinates.</li><li><b>A conditional kernel predicts half-times, so it captures the learning dynamics:</b> Measuring how fast late-lag outputs can move per GD step with shorter lags held fixed along the run predicts per-lag half-times t<sub>50</sub> (when long-range information I<sub>&gt;k</sub> reaches half its final value), but this uses the realised trajectory, and the same response model's direct prediction of parameter velocity is both far too large and in the wrong direction.</li><li><b>No sharp events were detected, so learning is smooth:</b> Our calibrated detector finds no localised parameter events in the slow regime, but in a blind control it missed all 3 runs with planted transitions spread across many parameter directions over 0.5–1 decade of steps (a factor of 10 in training time), so smooth-looking training does not exclude broad or overlapping escapes[^2].</li><li><b>Single-context losses drop in steps, so learning jumps discretely:</b> Step-like drops in individual context losses persist without sampling noise under exact population GD and when a smooth quintic fit replaces the parameter trajectory, and a step detector labels smooth polynomial curves as steps just as often.</li></ul>"
+  },
+  {
+   "type": "details",
+   "summary": "Natural gradient and basis reparametrisation: Gauss–Newton compression and similarity transforms",
+   "html": "<p><b>Gauss–Newton vs. gradient descent.</b> In a hand-built minimal tied MPS model (4 symbols, window 8), exact Gauss–Newton (natural-gradient) steps learn every lag in 2–8 steps, whereas plain GD needs 9k–73k steps per lag. On TinyStories, 60 Gauss–Newton steps (65,536 fresh windows per step, fixed damping) from step 31.8k reach loss and long-range measures I<sub>&gt;k</sub> that GD reaches at 87k–143k steps; from 100.7k, 60 steps match GD at 151k–236k steps, compressing 50k–135k GD steps.</p><p><b>State-basis similarity transform.</b> A function-preserving similarity transform of the state basis changes GD's late-lag speed by 4.6× at first (2.8× after 200 steps, 1.7× after 3,000 steps), whereas Gauss–Newton runs started from the original and basis-transformed parameters (which represent the same function) differ by 25% in the late-lag probe. Because natural gradient also removes saddle-to-saddle plateaus in deep linear networks and reparametrisation changes GD speed there too, these results show that GD's geometry matters without separating the slow regime from saddle dynamics.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Conditional kernel: half-time timing vs. parameter velocity prediction",
+   "html": "<p><b>Trajectory-conditioned mobility vs. direct velocity.</b> The conditional kernel—measuring the mobility of the late lags, i.e., how fast late-lag outputs can move per step of GD when shorter lags are held fixed, evaluated along the run—predicts late per-lag half-times t<sub>50</sub> within 0.5–1.2× of measured values, whereas the raw unconditioned kernel is 3–12× too fast. However, this match is descriptive because it uses the kernel measured along the realised trajectory: a direct prediction of the parameter velocity from the same response model is 700–19,000× too large and nearly orthogonal to the true velocity.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Event-detector calibration: blind planted-dependency control and sparse-law transitions",
+   "html": "<p><b>Calibrated detectors and blind planting control.</b> Our calibrated detector finds no localised parameter event in the slow regime on TinyStories and at every step of the simplification ladder. In a blind positive control, we planted real learning events—a lag-4 dependency inserted into TinyStories text at known densities, learned over roughly 0.5–1 decade of steps with half-times t<sub>50</sub> of 38.5k–90k—into 3 of 5 runs, and an analyst ran the per-run detectors without knowing which runs were modified. The detectors found no event in any run, missing all 3 planted runs; we identified the planted runs solely from differences between twin runs. The planted change was spread over many directions, with at most 23% in any single singular direction. With a strict injection rule, the detectors catch narrow (≤ 0.1–0.3 decade) natural-size events but miss 0.5–1-decade ones, so smooth-looking training does not exclude broad or overlapping escapes.</p><p><b>Sparse-law control.</b> With a sparse law (one weak dependency per lag), late learning resolves into a localised event at 205k–300k steps in both seeds: above the significance threshold set from surrogate runs (1.31×) in seed 0, and equal to that threshold in seed 1.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Per-context loss steps: exact population GD and smooth polynomial controls",
+   "html": "<p><b>Step-like drops under smooth dynamics.</b> Individual contexts' losses drop in step-like shapes with a median width of 0.23 decades. These steps persist with zero sampling noise under exact population GD, still appear when we replace the parameter trajectory with a smooth quintic fit, and a step detector applied to smooth polynomial curves labels just as many steps.</p>"
+  }
+ ],
+ "figures": {},
+ "footnotes": [
+  "Each experiment in this section uses a single run (one seed and one initialisation) unless stated otherwise.",
+  "When the data distribution is replaced by a sparse law with one weak dependency per lag, late learning does resolve into a localised event at 205k–300k steps across two seeds, scoring at or above the surrogate-run significance threshold."
+ ]
+}
+
+=== YOUR PREVIOUS DRAFT ===
+{
+ "heading": "What looks discriminating in the slow regime but isn't",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>In our tied MPS model, four tests fail:</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Setup and definitions: tied MPS model, TinyStories, bottom system, and lag measures",
+   "html": "<p><b>Model and training.</b> A tied matrix product state (MPS) language model applies one shared 3-index core at every sequence position, updating a state vector of size χ (the bond dimension), followed by a linear readout and softmax to predict the next symbol. We train by plain gradient descent (GD) on cross-entropy from a small balanced initialisation of scale ε (ε = 0.1 unless stated).</p><p><b>Settings and regimes.</b> On TinyStories, the model trains on bytes (73 distinct symbols) with 16-byte windows and χ = 64 under stochastic GD (learning rate 0.02, batch 512); the slow regime is the long phase after the early saddle-to-saddle escapes (from roughly 30k steps to beyond 1.2M) in which the model slowly learns to use context further back. At the bottom of our simplification ladder (where each step removes one ingredient), a tied MPS with χ = 32 and window 8 trains on 4 symbol classes (consonant, vowel, separator, punctuation, obtained by clustering the bytes) under exact population GD over all 4<sup>9</sup> windows of a fixed enumerable law (learning rate 0.02, ε = 0.1, no sampling), making all information measures exact.</p><p><b>Measures.</b> A lag k is the distance back in the sequence, and a decade is a factor of 10 in training steps. Long-range information I<sub>&gt;k</sub>(t) is the bits per symbol the model gains from context more than k symbols back (its loss when keeping just the last k symbols, by mixing over contexts that share them, minus its loss with the full context), and t<sub>50</sub>(k) is the step at which I<sub>&gt;k</sub> reaches half of its final value. See the appendix at the bottom of the page for the full setup and definitions.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<ul><li><b>Natural gradient removes the slow regime.</b> It also erases deep-linear saddle plateaus, so it cannot tell ill-conditioning from a saddle cascade.</li><li><b>A kernel predicts per-lag half-times.</b> Along the run, it predicts huge, nearly orthogonal velocities, so it describes rather than explains.</li><li><b>No sharp events are detected.</b> Our step filter missed all 3 blind planted runs, so broad or overlapping escapes cannot be excluded[^1].</li><li><b>Per-context losses drop in steps.</b> Smooth polynomials produce as many, so steps are not evidence of discrete events.</li></ul>"
+  },
+  {
+   "type": "details",
+   "summary": "Natural gradient and reparametrisation: Gauss–Newton compression and basis similarity transforms",
+   "html": "<p><b>Gauss–Newton vs. plain gradient descent.</b> Exact Gauss–Newton (natural-gradient) steps learn every lag in 2–8 steps in a hand-built minimal model of the same kind (tied MPS, 4 symbols, window 8) where plain GD needs 9k–73k steps per lag. On TinyStories, 60 Gauss–Newton steps (65,536 fresh windows per step, fixed damping) from 31.8k reach loss and long-range measures I<sub>&gt;k</sub> that GD reaches at 87k–143k; from 100.7k, 60 steps match GD at 151k–236k, compressing 50k–135k GD steps.</p><p><b>Function-preserving basis transforms.</b> A similarity transform of the state basis changes GD's late-lag speed by 4.6× at first (2.8× after 200 steps, 1.7× after 3,000), whereas Gauss–Newton runs differ by 25%. Because natural gradient also removes saddle-to-saddle plateaus in deep linear networks and reparametrisation changes GD's speed there too, these results show that GD's geometry matters without separating the slow regime from saddle dynamics: \"ill-conditioning\" and \"a saddle cascade\" can be the same statement in different coordinates.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Conditional kernel: descriptive half-time match vs. direct velocity prediction",
+   "html": "<p><b>Trajectory-conditioned mobility vs. parameter velocity.</b> The conditional kernel—the mobility of the late lags when the shorter lags are held fixed, measured along the run—predicts the late per-lag half-times t<sub>50</sub> within 0.5–1.2×, whereas the raw kernel is 3–12× too fast. However, this match is descriptive because it uses the kernel measured along the realised trajectory: a direct prediction of the parameter velocity from the same response model was 700–19,000× too large and nearly orthogonal to the true velocity.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Event-detector calibration: blind planted-dependency controls and sparse-law transitions",
+   "html": "<p><b>Blind positive control.</b> Our calibrated detector (a filter for sharp, coherent steps in the parameters) finds no localised parameter event in the slow regime on TinyStories and at every simplification step. In a blind positive control, we planted real learning events (a lag-4 dependency inserted into the TinyStories text at known densities, learned over ~0.5–1 decade of time, with halfway times t<sub>50</sub> of 38.5k–90k) into 3 of 5 runs, and an analyst ran the per-run detectors without knowing which. The detectors found no event in any run, missing all 3 planted runs; we identified the planted runs from differences between twin runs. The planted change was spread over many directions, with at most 23% in any single singular direction. With a strict injection rule, the detectors catch narrow (≤ 0.1–0.3 decade) natural-size events but not 0.5–1-decade ones, so smooth-looking training does not exclude broad or overlapping escapes.</p><p><b>Sparse-law control.</b> With a sparse law (one weak dependency per lag), late learning resolves into a localised event at 205k–300k steps in both seeds: above threshold (1.31×) in seed 0, and at threshold in seed 1.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Per-context loss steps: exact population GD and smooth quintic polynomial controls",
+   "html": "<p><b>Steps under smooth parameter curves.</b> Individual contexts' losses drop in step-like shapes with a median width of 0.23 decades. The steps persist with no sampling noise under exact population GD, appear when the parameter trajectory is replaced by a smooth quintic fit, and a step detector applied to smooth polynomial curves labels as many \"steps\".</p>"
+  }
+ ],
+ "figures": {},
+ "footnotes": [
+  "With a strict injection rule the detector catches narrow (≤ 0.1–0.3 decade) natural-size events, and under a sparse law (one weak dependency per lag) late learning resolves into a localised event at 205k–300k steps in both seeds (1.31× threshold in seed 0, at threshold in seed 1)."
+ ]
+}
+
+=== REVIEW NOTES ON THAT DRAFT (fix all of these in your own words; keep what works) ===
+- Check for undefined symbols or jargon in the mainline one-liners; replace with plain words if any. Otherwise keep as is.
+## Reviewer notes for this round (targeted; keep everything else as it is)
+- Undefined symbols in the mainline (visible text outside collapsibles, including figure titles, look-for lines and captions): I>k,
+  τ, β, "law", χ. In the mainline, either use plain words ("information from more than k symbols back", "training time",
+  "strength of the planted dependency", "data distribution", "state size") or define the symbol in a few words the first time it
+  appears in this section's mainline. Keep the symbols in figures' internal labels and in collapsibles.
+- Keep the whole page's mainline ≤ 700 words (it is 664 now): do not grow this section by more than ~10 words.

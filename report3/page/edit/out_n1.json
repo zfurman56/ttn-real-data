@@ -1,0 +1,38 @@
+{
+ "heading": "After early escapes, memory grows logarithmically; longer lags arrive later",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>After the early loss drop (~8k–30k steps), our tied MPS model enters a smooth-looking slow regime with no sharp events detected[^1]: memory length ℓ(t) (state decay length) grows with log t at +1.14 bytes/decade. Long-range information I<sub>&gt;k</sub>(t) (bits/byte from context &gt;k bytes back) arrives in lag order, with halfway steps t<sub>50</sub>(k) rising from 16.5k to 127k (k=1..8).</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Setup and definitions: TinyStories tied MPS, memory length ℓ(t), and long-range information I<sub>&gt;k</sub>(t)",
+   "html": "<p><b>Model and TinyStories setting.</b> A tied matrix product state (MPS) language model applies one shared 3-index core at every sequence position; the state after each byte is a vector of bond dimension χ = 64, and next-byte prediction uses a linear readout plus softmax. We train on 16-byte TinyStories windows (73 distinct byte symbols) by plain stochastic gradient descent (learning rate 0.02, batch size 512) on cross-entropy loss from a small balanced initialisation of scale ε = 0.1 unless stated, reaching 1.26 bits/byte on positions 8–16 at 400k steps.</p><p><b>Memory length ℓ(t).</b> Across the slow regime (roughly 30k to beyond 1.2M steps, after the initial saddle-to-saddle escapes), we define ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) from the top two Lyapunov exponents of the products of per-byte transfer matrices on 8,000 contiguous validation bytes; ℓ measures the decay length in bytes of past input's influence on the state.</p><p><b>Long-range information I<sub>&gt;k</sub>(t) and halfway step t<sub>50</sub>(k).</b> For lag k (distance back in the sequence), I<sub>&gt;k</sub>(t) is the bits per byte the model gains from context more than k bytes back: its loss under a mixture of contexts matching on the last k bytes minus its loss with the full context (estimated from 16 matched windows on 3,000 contexts across 48 checkpoints). We write t<sub>50</sub>(k) and t<sub>90</sub>(k) for the steps at which I<sub>&gt;k</sub>(t) reaches 50% and 90% of its final value. See the appendix at the bottom of the page for full setup and definitions.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "phen"
+  },
+  {
+   "type": "details",
+   "summary": "Early regime: saddle-to-saddle escapes, log(1/ε) timing, and ongoing readout rank growth",
+   "html": "<p>At ε = 0.1, cross-entropy loss sits on the uniform-prediction plateau of 6.19 bits/byte (= log<sub>2</sub> 73) until ~8k steps and then drops in discrete escapes, each adding one direction to the shared core (a Tucker-rank increment). Across initialisation scales ε, first-escape times follow the log(1/ε) ratios expected from tensor-network saddle-to-saddle theory (not the topic of this page), and the order of increments is preserved across ε (Kendall τ = 0.97).</p><table><tr><th>Init scale ε</th><th>First escape step</th><th>Escape time ratio vs ε = 0.1</th><th>log(1/ε) ratio vs ε = 0.1</th></tr><tr><td>0.10</td><td>8.0k</td><td>1.00</td><td>1.00</td></tr><tr><td>0.03</td><td>12.5k</td><td>1.56</td><td>1.52</td></tr><tr><td>0.01</td><td>15.75k</td><td>1.97</td><td>2.00</td></tr></table><p>Although the main loss drop is done by ~30k steps, the early cascade does not stop sharply: the number of grown directions on the core's readout leg keeps increasing well into the slow regime, reaching 62 by 400k steps (a quarter at 50k, half at 119k, and 90% at 268k).</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Slow-regime measurements: ℓ(t) log-linear fits, ℓ-perturbation control, and lag-ordered I<sub>&gt;k</sub>(t) timings",
+   "html": "<p><b>Logarithmic growth of memory length ℓ(t).</b> In the ε = 0.1 run continued to 1.2M steps, ℓ(t) rises from 2.53 bytes (30k steps) to 3.14 (100k), 3.45 (200k), 3.83 (400k), and 4.29 bytes (1.2M). From 40k steps onward, ℓ(t) follows a straight line in log t at +1.14 bytes per decade (R<sup>2</sup> = 0.98). Across runs at three initialisation scales (ε = 0.1, 0.03, 0.01), log-t slopes span +1.18 to +1.22 bytes per decade (R<sup>2</sup> = 0.97–0.98), whereas power laws such as ℓ<sup>3</sup> ∝ t fit worse (R<sup>2</sup> = 0.88–0.95).</p><p><b>Perturbation control on ℓ(t).</b> Consistent with ℓ acting as a symptom rather than the slow variable, nudging ℓ from 3.16 to 3.50 bytes at step 100.7k changed nothing else, and training erased the extra memory within ~4k steps.</p><p><b>Lag-ordered arrival of I<sub>&gt;k</sub>(t).</b> Halfway steps t<sub>50</sub>(k) increase strictly with lag k, while 90% steps t<sub>90</sub>(k) shift from 66k steps (k = 1) to 241k steps (k = 8).</p><table><tr><th>Lag k (bytes)</th><th>Halfway step t<sub>50</sub>(k)</th><th>Final I<sub>&gt;k</sub> (bits/byte)</th></tr><tr><td>1</td><td>16.5k</td><td>2.58</td></tr><tr><td>2</td><td>18.8k</td><td>1.43</td></tr><tr><td>3</td><td>24.3k</td><td>0.68</td></tr><tr><td>4</td><td>31.8k</td><td>0.35</td></tr><tr><td>6</td><td>66.3k</td><td>0.12</td></tr><tr><td>8</td><td>127k</td><td>0.027</td></tr></table>"
+  }
+ ],
+ "figures": {
+  "phen": {
+   "title": "Memory grows logarithmically; longer lags arrive later",
+   "look": "Look for the log t fit and lag-ordered t<sub>50</sub> dots.",
+   "caption": "ℓ(t) (left) and normalised I<sub>&gt;k</sub>(t) (right) vs log steps."
+  }
+ },
+ "footnotes": [
+  "A calibrated parameter-event detector (a coherent-step matched filter on the raw parameter blocks with thresholds from phase-randomised surrogates) finds no localised event in the slow regime. However, a blind positive control showed that real planted learning events spread over ~0.5–1 decade of time are invisible to this detector, so this null result does not exclude broad events."
+ ]
+}

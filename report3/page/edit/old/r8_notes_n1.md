@@ -1,0 +1,1 @@
+- Word count now 125 (heading, prose, figure title, look-for line, caption). Target ≤ 100: cut the prose to two sentences.

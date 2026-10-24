@@ -1,0 +1,136 @@
+You are the writer and editor of one section of a single web page that presents research evidence about the "slow regime"
+of a tied matrix product state (MPS) language model. You have full editorial control over wording, order and presentation inside this
+section. The facts below are the only content: do not add claims, numbers, mechanisms or interpretations that they do not contain
+(you may drop minor facts).
+
+The reader: a theoretical ML researcher who knows deep-linear-network and saddle-to-saddle learning theory very well, skeptical, wants
+evidence that is both important and quick to be convinced by, dislikes descriptive "interpretability slop" and overclaiming. They skim
+first, then open the details they care about.
+
+The reader's own instructions: "Be selective. Maximise information value per unit of reading time. Inline details go in collapsibles and
+footnotes, not in the mainline. No references to previous versions, other documents or internal codenames. Don't overclaim. No mechanism
+is established. The page presents what we know, the evidence and its strength, and what's open."
+
+Voice. Write the way this reader writes: direct, active, first person plural for what we did ("we planted...", "we removed..."),
+plain words, normal sentence lengths that carry linked logic (not chopped one-idea-per-sentence fragments, which this reader called
+"really passive and stilted"). An example of the reader's own voice: "Be selective. Maximise information value per unit of reading
+time (importance × how quickly it can be conveyed). Everything below the bar goes in an appendix." Another: "this seems cool but is a
+bit overwhelming and hard to follow - hard to separate whats important from what's not."
+
+Section shape:
+- HARD BUDGET: the reader wants the whole page's mainline (all visible text outside collapsibles, footnotes and the appendix,
+  INCLUDING figure titles, look-for lines and captions) to be ≤ ~700 words, readable in 5 minutes. This section's budget is given in its
+  facts; stay under it. Count your words. Mainline = the claim and the 1–2 numbers that carry it; one short lead-in per figure at most.
+- Right after the opening, one collapsible holding the setup and the definitions this section uses (keep it short; the appendix has a
+  full setup-and-definitions part, which you may point to as "the appendix at the bottom of the page").
+- Exact numbers, tables, controls and secondary results go into collapsible "details" blocks, each with a short, specific summary line.
+- Caveats that change how a claim should be read are footnotes on that claim ([^1] markers).
+- Re-introduce the model in one short phrase and define every term the first time this section uses it (the reader may land here
+  without reading anything else). Never refer to other sections by number, never say "as above"/"earlier"/"see previous", never refer
+  to figures by id ("the figure below" is fine). Mention the appendix only as "the appendix at the bottom of the page".
+- Hedge exactly as much as the facts do: "consistent with", "suggests", "we have not tested" where the facts say so. Never "proves",
+  "demonstrates the mechanism", "confirms", "perfectly", "only", "zero role".
+- Figure text: a title that states what the figure shows (≤ 10 words), a short "look for" line (start with "Look for", ≤ 18 words), and
+  a caption of ONE short sentence (≤ 25 words) saying what is plotted; details go in a collapsible. Keep the given figure ids.
+- Notation: write the long-range information as I<sub>&gt;k</sub>, halfway times as t<sub>50</sub>, memory length as ℓ, init scale as
+  ε, bond dimension as χ. Allowed HTML inside strings: <p>, <b>, <i>, <ul>, <ol>, <li>, <sub>, <sup>, <code>, <table>, <tr>, <th>, <td>.
+  Mark footnote references as [^1], [^2] … in the text and give the footnote texts in "footnotes", in order.
+
+Output a single JSON object, no preamble, no code fences:
+{"title": "<page title, 2–5 words>",
+ "deck": "<one-sentence subtitle under the title, ≤ 30 words>",
+ "blocks": [ {"type": "text", "html": "..."}, {"type": "details", "summary": "...", "html": "..."} ... ],
+ "footnotes": ["...", ...]}
+The blocks are the summary at the top of the page: the reader's 2-minute version of everything.
+
+=== FACTS FOR THIS SECTION ===
+# The top of the page: title, subtitle and the summary
+
+## Your outline decisions (from your earlier editorial pass; you may refine wording)
+- Page title: "The Slow Context-Learning Regime" (you may shorten; 2–5 words).
+- The summary must say, in order: (1) what the slow regime is; (2) the honest state of knowledge; (3) the most promising lead
+  (stepping stones); (4) the key open question (is the simplified bottom system the same regime as TinyStories?); (5) the one
+  experiment that would most change the picture and what its two outcomes would mean.
+- The summary is what a skimming reader takes away. Make it short: about 200–300 words of prose (a short paragraph per point, or a
+  numbered list with one or two sentences per point). Keep only the numbers that carry each point. No section numbers, no figure ids.
+
+## Facts for the summary
+1. What it is. On TinyStories the loss first sits on a plateau (6.19 bits/byte, the uniform prediction) until ~8k steps, then drops in
+   discrete saddle-to-saddle escapes whose times scale with log(1/ε), as the saddle-to-saddle theory predicts. Then comes the slow
+   regime (from ~30k to beyond 1.2M steps): memory length ℓ grows like log t (about +1.2 bytes per decade of steps: 2.5 at 30k, 3.8 at
+   400k, 4.3 at 1.2M), information from further back is learned later (t<sub>50</sub> of I<sub>&gt;k</sub> from 16.5k steps at k = 1 to
+   127k at k = 8), and a calibrated detector finds no sharp parameter events. Note: the number of grown directions in the core keeps
+   increasing through the slow regime (half of the final count is reached only at ~119k steps), so the early cascade does not cleanly
+   "end" at 30k.
+2. State of knowledge. No mechanism is established. Nine proposed mechanisms (listed in the appendix) were each killed by their first targeted intervention. What is
+   solid: the phenomenon survives a controlled simplification, one ingredient removed per step, down to a small exactly computable
+   system (4 symbol classes, window 8, χ = 32, exact population gradient descent), and at that bottom the slow regime is a
+   deterministic gradient flow: exact population GD and sampled SGD give the same per-lag learning times (identical for k = 1–6, 3%
+   apart at k = 7). Equal-strength dependencies are still learned in lag order, and a direct strength intervention gives learning time
+   ∝ β<sup>−0.37</sup>, far from the β<sup>−1</sup> of independent Saxe-like channels. So strength does not set the order, and the lags do
+   not behave like independent modes.
+3. The most promising lead: stepping stones. In the bottom system a lone lag-6 dependency (with only a lag-1 skeleton, nothing at lags
+   2–5) is not learned at all in 1.6M steps of exact GD, while a law with weaker dependencies at every lag is fully learned. In an
+   exact toy (χ 3), a lag-2 dependency alone escapes on a steep power law in 1/ε; with a lag-1 dependency present it follows lag 1
+   after a delay that does not depend on ε (20–45× faster). Reading, not yet proven: earlier escapes seed later ones, so the slow regime
+   may be a saddle cascade with seeds supplied by the previous escape rather than by the init. Caveat: with one spare bond dimension
+   (χ 4) the toy's delay grows with log(1/ε) again.
+4. The key open question. Is the bottom system the same regime as TinyStories? The checklist signatures survive every simplification,
+   but they are partly generic (a fixed decaying shift register reproduces most of them), and one signature differs: on TinyStories the
+   late clock forgets the init scale within ~50–90k steps (the ε = 0.03 run needs the same number of steps as the ε = 0.1 run to reach
+   the same memory length), whereas at the bottom the ε = 0.03 run still needs 1.3–1.4× more steps at 100k (a log(1/ε) clock would give
+   1.52×). The change appears when the alphabet goes from 16 to 4 classes.
+5. The experiment that would most change the picture: at the bottom system, keep the lone lag-6 dependency (and its lag-1 skeleton) and add the
+   stepping stones (lags 2–5) back one at a time, at three init scales (ε = 0.1, 0.03, 0.01), predicting each delay before running. If each lag
+   follows its predecessor after an ε-independent delay and the late curves stop depending on ε, as on TinyStories: the slow regime is a
+   saddle cascade with endogenous seeds, log-t memory growth is a sum of delays, and the bottom system is the right stand-in. If the
+   delays grow with log(1/ε): the bottom system's late modes are still seeded by the init, it is a different regime, and the test must be
+   repeated at 16 classes.
+
+## Do not
+- Do not say the mechanism is established, "proves", "demonstrates the mechanism", "confirms", or "isolates the mechanism".
+- Do not say the early cascade is finished at 30k.
+- Do not use letters, codes or section numbers for claims.
+
+## Shared definitions (re-introduce briefly whatever this section uses; the reader may land here first)
+- The model: a tied matrix product state (MPS) language model: one shared 3-index core applied at every position; the state after
+  each symbol is a vector of size χ (the bond dimension); the next-symbol prediction is a linear readout plus softmax. Trained by
+  plain gradient descent on cross-entropy from a small balanced initialisation of scale ε (ε = 0.1 unless stated).
+- TinyStories setting: bytes (73 distinct symbols), 16-byte windows, χ = 64, SGD with learning rate 0.02 and batch 512.
+- The slow regime: the long phase after the early saddle-to-saddle escapes (from roughly 30k steps to beyond 1.2M) in which the model
+  slowly learns to use context further back.
+- Long-range information I<sub>&gt;k</sub>(t): the bits per symbol the model gains from context more than k symbols back (its loss when
+  only the last k symbols are kept, by mixing over contexts that share them, minus its loss with the full context). "Lag" = distance
+  back in the sequence. t<sub>50</sub>(k) = the step at which I<sub>&gt;k</sub> reaches half of its final value (t<sub>90</sub>: 90%).
+- Memory length ℓ: the decay length (in symbols) of the influence of past input on the state, ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) from
+  the top two Lyapunov exponents of the products of per-symbol transfer matrices.
+- The bottom system (the end of a simplification ladder, each step removing one ingredient): tied MPS, 4 symbol classes
+  (consonant / vowel / separator / punctuation, obtained by clustering the bytes), window 8, χ = 32, trained by exact population
+  gradient descent (the full expected loss over all 4<sup>9</sup> windows of a fixed law, no sampling), lr 0.02, ε = 0.1. Because the
+  law is enumerable, all information measures are exact there.
+
+
+=== YOUR PREVIOUS DRAFT ===
+{
+ "title": "The Slow Context-Learning Regime",
+ "deck": "Our tied MPS language model learns distant context over logarithmic time.",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<ul><li>Memory length ℓ grows like log t after ~30k steps[^1], with longer lags learned later.</li><li>No mechanism is established: nine candidate mechanisms each failed their first targeted test.</li><li>A lone dependency six symbols back is never learned in 1.6M steps, yet a data distribution with equally weak dependencies at every distance is learned fully, suggesting earlier escapes seed later ones.</li><li>On TinyStories, memory-length curves across init scales ε line up after ~50–90k steps; in the bottom system (a stripped-down, exactly computable version of the model) they still differ at 100k, so the two may be different regimes.</li><li>Adding the missing shorter-range dependencies back one at a time at several initialisation scales checks whether each delay depends on the initialisation scale, telling us whether the slow regime is a chain of saddle escapes in which each escape seeds the next.</li></ul>"
+  },
+  {
+   "type": "details",
+   "summary": "Definitions used on this page",
+   "html": "<ul><li><b>Tied MPS language model:</b> One shared 3-index core applied at every position; the state after each symbol is a vector of bond dimension χ, and the next-symbol prediction is a linear readout plus softmax, trained by plain gradient descent on cross-entropy from a small balanced initialization of scale ε (ε = 0.1 unless stated).</li><li><b>TinyStories setting:</b> Bytes (73 distinct symbols), 16-byte windows, χ = 64, trained by SGD with learning rate 0.02 and batch 512.</li><li><b>Bottom system:</b> A simplified tied MPS with 4 symbol classes (consonant, vowel, separator, punctuation, obtained by clustering the bytes), window 8, and χ = 32, trained by exact population gradient descent over all 4<sup>9</sup> windows at learning rate 0.02 and ε = 0.1.</li><li><b>Long-range information I<sub>&gt;k</sub>(t) and halfway time t<sub>50</sub>(k):</b> The bits per symbol gained from context more than k symbols (lag k) back—the loss keeping the last k symbols minus the full-context loss—and the step t<sub>50</sub>(k) at which I<sub>&gt;k</sub> reaches half its final value (t<sub>90</sub>: 90%).</li><li><b>Memory length ℓ:</b> The decay length (in symbols) of past input influence on the state, ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) from the top two Lyapunov exponents of per-symbol transfer matrix products (see the appendix at the bottom of the page for full setup and definitions).</li></ul>"
+  }
+ ],
+ "footnotes": [
+  "The early saddle-to-saddle cascade does not cleanly end at 30k steps: the number of grown directions in the core keeps increasing through the slow regime, reaching half of its final count at ~119k steps."
+ ]
+}
+
+=== REVIEW NOTES ON THAT DRAFT (fix all of these in your own words; keep what works) ===
+- Keep the content and plain wording of this draft, but: (1) cut the header + summary from 162 to ≤ 125 visible words (title, deck and
+  the five bullets together): shorten the deck to ≤ 10 words and tighten each bullet; (2) "is never learned in 1.6M steps" → "is not
+  learned within 1.6M steps" (it is a finite-horizon bound).

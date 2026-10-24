@@ -1,0 +1,22 @@
+function distance s0 r3_st_T2_eps0.1 twin r3_a2_chi64_eps0.1_lr0.02 [(10000, 0.0238), (20000, 0.0268), (50000, 0.0256), (100000, 0.042), (200000, 0.0531), (400000, 0.0648)]
+function distance s1 r3_st_T2_eps0.1_s1 twin r3_d_base_s1 [(10000, 0.007), (20000, 0.0101), (50000, 0.0395), (100000, 0.0426), (200000, 0.0575), (400000, 0.0683)]
+TS seed-to-seed KL (proxy_table 1d, 20k/100k/400k): [0.134, 0.122, 0.112] | T2: 0.0268/0.042/0.0648 | T2_s1: 0.0101/0.0426/0.0683
+3b cascade vs twin: 230, 0.992, 0.972, 1.06 | 228, 0.991, 0.973, 1.09 | TS seeds: 231, 0.98, 0.868, 0.969
+1c per-byte t50: -  [vs twin: Spearman 0.991, ratio 0.975 (TS s0 vs s1: 0.846)] | -  [vs twin: Spearman 0.99, ratio 0.973 (TS s0 vs s1: 0.846)]
+4a 4a space reset: value at 100k / 400k; t50/t90 (steps) | T2: 0.317/0.358; 2.86e+04/7.5e+04 | T2_s1: 0.359/0.429; 2.87e+04/8.48e+04 | TS_s0: 0.38/0.586; 4.32e+04/1.98e+05 | TS_s1: 0.403/0.605; 4.04e+04/1.7e+05 | verdicts: qualitatively different: weaker and saturating / qualitatively different: weaker and saturating
+4c 4c non-local gain (context older than 4 bytes; slow.py gain4) at 30k/100k/200k/400k | T2: 0.153/0.255/0.28/0.304 | T2_s1: 0.164/0.278/0.297/0.314 | TS_s0: 0.157/0.251/0.278/0.312 | TS_s1: 0.166/0.288/0.304/0.303 | verdicts: same / same
+4e 4e memory length l (1/Lyapunov gap, TS stream) at 30k/100k/400k; slope 40-400k / 100-400k (bytes per decade) | T2: 2.4/2.89/3.82; 1.28 | T2_s1: 2.65/3/3.69; 0.897 | TS_s0: 2.53/3.14/3.83; 1.18 | TS_s1: 2.51/3.25/3.86; 1.1 | verdicts: same (log t, 1.28 vs 1.18) / same law, slope 0.8x
+4f 4f name priming (slow.py prime) at 100k/200k/400k; nonlocal P_break final; copy cost d=4/5/6 (copymech) | T2: 0.0801/0.194/0.302; 0.285; 0.357/0.731/0.291 | T2_s1: 0.0673/0.13/0.221; 0.211; 0.283/0.452/0.354 | TS_s0: 0.13/0.194/0.312; 0.282; 0.419/0.775/0.315 | TS_s1: 0.11/0.145/0.191; 0.195; 0.482/0.438/0.209 | verdicts: same / quantitatively different (later onset)
+1e 1e excess loss over the floor: KL(teacher || model) at 30k/100k/200k/400k; log-log slope 100-400k (TS: distance to its own endpoint) | T2: 0.322/0.166/0.137/0.12; -0.213 | T2_s1: 0.324/0.167/0.137/0.124; -0.22 | TS_s0: 0.263/0.0945/0.0417 (to T1 = its endpoint) | TS_s1: 0.276/0.169/0.168 (to T1 = its endpoint) | verdicts: same: slow tail to a floor (t^-0.21) / same (t^-0.22)
+curves student r3_st_T2_eps0.1 ell@400k 3.977 gain4@400k 0.3296
+curves twin r3_a2_chi64_eps0.1_lr0.02 ell@400k 4.087 gain4@400k 0.3496
+rung L1 TinyStories V 73 n 16 chi 64 clock 0.223 ell/dec 1.32 gain4frac None eps shift log10(rms_rescale/rms_shift) 0.347
+rung L2 χ-128 teacher V 73 n 16 chi 64 clock 0.261 ell/dec 1.34 gain4frac 0.6507529828660826 eps ambiguous log10(rms_rescale/rms_shift) -0.064
+rung L3 χ-64 teacher V 73 n 16 chi 64 clock 0.31 ell/dec 1.0 gain4frac 0.836709283121889 eps shift log10(rms_rescale/rms_shift) 0.17
+rung L5a 32 classes V 32 n 16 chi 64 clock 0.223 ell/dec 0.95 gain4frac 0.6464531801618744 eps shift log10(rms_rescale/rms_shift) 0.364
+rung L5b 16 classes V 16 n 16 chi 64 clock 0.138 ell/dec 0.79 gain4frac 0.6291334992611458 eps shift log10(rms_rescale/rms_shift) 0.167
+rung L5c 4 classes V 4 n 16 chi 64 clock 0.466 ell/dec 3.53 gain4frac 0.7310875968275745 eps ambiguous (shift ~ rescale) log10(rms_rescale/rms_shift) -0.094
+rung L6 window 8 V 4 n 8 chi 64 clock 0.636 ell/dec 2.99 gain4frac 0.9444661134884547 eps rescale log10(rms_rescale/rms_shift) -0.756
+rung L6-c32 χ 32 V 4 n 8 chi 32 clock 0.633 ell/dec 4.55 gain4frac 0.8686507734770561 eps rescale log10(rms_rescale/rms_shift) -0.324
+rung L7-gd exact GD V 4 n 8 chi 32 clock 0.633 ell/dec 4.2 gain4frac 0.8751293324488929 eps rescale log10(rms_rescale/rms_shift) -0.298
+L7-gd-s1 eps ambiguous (shift ~ rescale) 0.0051 clock 0.608

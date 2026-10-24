@@ -1,0 +1,113 @@
+{
+ "heading": "Stepping stones, strength scaling, and init-scale memory",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>When we strip our tied MPS model to a four-class, χ=32 bottom system[^1], exact population GD matches batch-512 SGD within one checkpoint (2–7%) across k=1..7, making sampling noise unnecessary[^2].</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Setup, bottom system, and definitions",
+   "html": "<p><b>Model and settings.</b> A tied matrix product state (MPS) language model applies one shared 3-index core at every sequence position, maintaining a state vector of bond dimension χ and predicting the next symbol via a linear readout plus softmax; we train by plain gradient descent on cross-entropy loss from a small balanced initialisation of scale ε (ε = 0.1 unless stated). <b>TinyStories</b> uses 73 byte symbols, 16-byte windows, χ = 64, and SGD (learning rate 0.02, batch 512). The <b>bottom system</b> uses 4 clustered byte classes (consonant, vowel, separator, punctuation), window 8, χ = 32, and exact population gradient descent over all 4<sup>9</sup> = 262,144 nine-symbol windows of a fixed law (learning rate 0.02, no sampling). After initial saddle-to-saddle escapes, training enters the <b>slow regime</b> (~30k to &gt;1.2M steps), where the model gradually learns to use context further back. See the appendix at the bottom of the page for full setup and definitions.</p><ul><li><b>Long-range information I<sub>&gt;k</sub>(t) and times t<sub>50</sub>, t<sub>90</sub>:</b> bits per symbol gained from context more than lag k symbols back (loss when keeping just the last k symbols by mixing over shared contexts, minus full-context loss; exact in enumerable laws). t<sub>50</sub> and t<sub>90</sub> are the steps (or continuous time τ = lr × steps) at which a measure reaches 50% and 90% of its final value.</li><li><b>Memory length ℓ:</b> decay length (in symbols) of past input's influence on the state, ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) from the top two Lyapunov exponents of per-symbol transfer matrix products.</li><li><b>Planted strength s and tilt β:</b> log-odds coefficients added to single-lag or multi-lag symbol patterns φ, ψ; Δa(t) is the learned amplitude of a tilted lag-6 feature in last-position log-probabilities (tilted minus untilted run).</li></ul>"
+  },
+  {
+   "type": "details",
+   "summary": "Six-step simplification ladder, ℓ and I>4 comparisons, capacity branches, and lr collapse",
+   "figure": "ladder",
+   "html": "<p><b>Checklist and teacher removals (Ingredients 1–2).</b> Removing one ingredient per step (real text, teacher-student mismatch, alphabet size, window length, bond dimension, and sampling noise) and re-measuring the same checklist preserves plateau-then-escape dynamics, late growth in ℓ and I<sub>&gt;4</sub>, lag-ordered t<sub>50</sub>(k), and smooth motion with no detected sharp parameter events. Replacing TinyStories bytes with samples from a fixed χ = 128 MPS teacher (student χ = 64) keeps 400k-step values close (ℓ = 3.98 vs 4.09; I<sub>&gt;4</sub> = 0.33 vs 0.35 bits), and moving to a realisable χ = 64 teacher gives ℓ = 3.79 (ladder ℓ uses a concatenated-window estimator reading slightly above contiguous text: 4.09 vs 3.83 on TinyStories at 400k). On the byte-level capacity branch (64/32, 32/16, 16/8), student χ = 32 saturates at ℓ = 2.65, χ = 16 stays flat at 1.9, and χ = 8 learns nothing beyond 3 bytes, so the main ladder continues from the χ = 128 teacher setting.</p><p><b>Clustering, window, bond dimension, and exact gradient (Ingredients 3–6).</b> Clustering 73 bytes → 32 → 16 → 4 classes (student χ = 64) preserves the space reset (a separator wiping memory) down to 16 classes but drops it at 4 classes (where spaces share a class with newlines and end-of-text) and steepens the per-lag clock d ln t<sub>50</sub>/dk from 0.22–0.31 to 0.47–0.64. Shortening the window from 16 to 8 makes all 4<sup>9</sup> windows enumerable (by 400k steps, the model learns 94% and 86% of information beyond lags 4 and 7, while ℓ grows +3.5 symbols/decade). Shrinking student χ from 64 to 32 preserves the checklist (χ = 16 hits a capacity boundary at 59% and 20% beyond lags 4 and 7), and switching from sampled SGD to exact population GD leaves behaviour unchanged.</p><p><b>Side switches, gradient-flow collapse, and caveats.</b> At the bottom system, untied cores (~3.5× slower), squared loss (slower), and default unbalanced init (escaping sooner into the same late regime) all preserve the late behaviour, and learning-rate branches (0.02 down to 0.0025) collapse against lr × steps. Caveats: single-run trajectories (one ε pair per step on the ladder); sampled I<sub>&gt;k</sub> estimator (16 matched windows, 3,000 contexts) on 16-symbol windows; modest event-detector power (catching 1/8 to 7/8 of injected 0.1-dex events); and an unreliable cross-step strength-dependence proxy along the ladder.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Exact population GD vs batch-512 SGD overlay and t₅₀(k) table (k = 1..7)",
+   "figure": "gdsgd",
+   "html": "<p>From the same ε = 0.1 initialisation in the bottom system, exact population GD and batch-512 SGD give identical t<sub>50</sub>(k) for k = 1..6 (where saved checkpoints are 2–7% apart in steps) and differ by 3% (one saved checkpoint) at k = 7:</p><table><tr><th>Lag k</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr><tr><td><b>Available information (bits/symbol)</b></td><td>0.341</td><td>0.189</td><td>0.110</td><td>0.088</td><td>0.067</td><td>0.047</td><td>0.021</td></tr><tr><td><b>t<sub>50</sub>(k), exact population GD (steps)</b></td><td>5.85k</td><td>12.0k</td><td>26.5k</td><td>37.1k</td><td>47.7k</td><td>61.0k</td><td>87.5k</td></tr><tr><td><b>t<sub>50</sub>(k), sampled SGD, batch 512 (steps)</b></td><td>5.85k</td><td>12.0k</td><td>26.5k</td><td>37.1k</td><td>47.7k</td><td>61.0k</td><td>90.1k</td></tr></table><p>By 400k steps, exact GD recovers 0.875 vs 0.868 (SGD) of available I<sub>&gt;4</sub> (a difference under 0.001 bits out of 0.088 available), with ℓ = 7.0 (GD) vs 7.4 (SGD) symbols and no sharp parameter events in either run. Sampling noise is therefore not needed at the bottom system, supporting deterministic ODE-level analysis there.</p>"
+  },
+  {
+   "type": "h3",
+   "text": "Stepping stones"
+  },
+  {
+   "type": "text",
+   "html": "<p>A lone lag-6 dependency goes unlearned to 1.6M steps while an all-lag law learns by ~300k[^3], suggesting distant lags need stepping stones (shorter-lag dependencies); in an exact χ=3 toy, lag 2 follows lag 1 after a nearly ε-independent delay (72–153 τ)[^4].</p>"
+  },
+  {
+   "type": "figure",
+   "id": "isotoy"
+  },
+  {
+   "type": "details",
+   "summary": "Stepping-stone numbers: lone lag-6 vs all-lag protocols, χ = 3 toy table, and χ = 4 caveat",
+   "html": "<p><b>Bottom-system planted laws (χ = 32, window 8, ε = 0.1).</b> Both laws share a strong lag-1 skeleton dependency (strength 1). In the <b>lone lag-6 law</b> (strength 0.25 at lag 6, nothing at lags 2–5), the lag-1 skeleton is learned by 11k steps (loss 2.0 → 1.524 bits), after which loss changes by &lt; 10<sup>−4</sup> bits to 1.6M steps (&lt; 3×10<sup>−5</sup> after 20k) despite 0.044 bits/symbol available at lag 6; I<sub>&gt;1</sub> stays below 7×10<sup>−5</sup> bits (~0.2% of available) throughout and is ~10<sup>−7</sup> bits at 1.6M. In the <b>all-lag flat law</b> (strength 0.15 at every lag 1–8), every lag reaches 95% of available information by ~193k steps and 99% by ~300k. We have not yet run the direct bottom-system interventions (adding intermediate lags one at a time or removing a single stone from the flat law).</p><p><b>Exact toy (4 symbols, χ = 3, window 5, τ = lr × steps).</b> Planting lag 2 (strength 0.1) alone gives a steep power law in 1/ε (local slope of ln τ vs ln(1/ε) rising 2.3 → 2.7), whereas adding lag 1 (strength 0.5) makes lag 2 follow after a nearly ε-independent delay (fitted slope of ln delay vs ln ε: −0.06; delay scales inversely with lag-2 strength, giving a 3.7× ratio between strengths 0.05 and 0.2), consistent with the lag-1 escape supplying the seed for the lag-2 mode:</p><table><tr><th>ε</th><th>Lag 2 alone (τ)</th><th>Lag 1 (with lag 2)</th><th>Lag 2 (with lag 1)</th><th>Delay (lag 2 − lag 1)</th><th>Speed-up of lag 2</th></tr><tr><td>0.5</td><td>1,860</td><td>65</td><td>218</td><td>153</td><td>8.5×</td></tr><tr><td>0.3</td><td>6,106</td><td>215</td><td>298</td><td>83</td><td>20×</td></tr><tr><td>0.2</td><td>17,622</td><td>558</td><td>630</td><td>72</td><td>28×</td></tr><tr><td>0.1</td><td>113,211</td><td>2,446</td><td>2,534</td><td>88</td><td>45×</td></tr><tr><td>0.05</td><td>not escaped by 402,000</td><td>9,952</td><td>10,069</td><td>116</td><td>&gt; 40×</td></tr></table><p><b>Spare capacity caveat (χ = 4).</b> Increasing the toy's bond dimension from χ = 3 to χ = 4 restores log(1/ε) growth in the lag-1-to-lag-2 delay (49, 65, and 93 τ at ε = 0.3, 0.2, and 0.1), as the extra state direction carries an init-scaled seed.</p>"
+  },
+  {
+   "type": "h3",
+   "text": "Weak strength scaling"
+  },
+  {
+   "type": "text",
+   "html": "<p>Equal-strength dependencies still learn in lag order (t<sub>50</sub>: 71.6k–119k steps). Tilting lag-6 strength β gives time slopes −0.37 (t<sub>50</sub>) and −0.68 (t<sub>90</sub>), ruling out independent 1/β Saxe-like channels though not coupled saddles where late lags wait on shorter ones[^5].</p>"
+  },
+  {
+   "type": "figure",
+   "id": "flatbeta"
+  },
+  {
+   "type": "details",
+   "summary": "Equal-strength t₅₀ table (k = 1..7), lag-6 β intervention, and Δa(t) power-law fits",
+   "html": "<p><b>Equal-strength planted law (s = 0.15 at lags 1–8 plus lag-1 skeleton s = 1).</b> Removing the natural-text confound where correlation strength falls with lag, t<sub>50</sub> of I<sub>&gt;k</sub> still increases strictly with k across k = 1..7, and every lag reaches 99.5–99.8% of available information by 400k steps:</p><table><tr><th>Lag cutoff k</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr><tr><td><b>t<sub>50</sub> of I<sub>&gt;k</sub> (steps)</b></td><td>45.1k</td><td>71.6k</td><td>76.9k</td><td>79.5k</td><td>81.9k</td><td>92.8k</td><td>119k</td></tr></table><p><b>Direct lag-6 strength intervention (β).</b> On the TinyStories-derived 4-class law in the bottom system, we multiply the law by <code>exp(β Σ<sub>t</sub> φ(x<sub>t</sub>) ψ(x<sub>t+6</sub>))</code> (φ = ψ = vowel minus consonant) and renormalise, adding β to one lag-6 log-odds feature from the shared ε = 0.1 initialisation. We track Δa(t), the learned amplitude of that feature in the model's last-position log-probabilities (tilted minus untilted run), which converges to 0.89–0.97 β. Successive doublings of β shorten t<sub>50</sub> by 1.20×, 1.28×, and 1.40× (a hand-built minimal model similarly gives interventional exponent magnitudes of 0.29–0.41):</p><table><tr><th>Tilt strength β</th><th>0.05</th><th>0.1</th><th>0.2</th><th>0.4</th></tr><tr><td><b>t<sub>50</sub> of Δa(t) (steps)</b></td><td>28.5k</td><td>23.8k</td><td>18.5k</td><td>13.3k</td></tr><tr><td><b>t<sub>90</sub> of Δa(t) (steps)</b></td><td>not reached by 400k</td><td>47.7k</td><td>31.8k</td><td>18.5k</td></tr></table>"
+  },
+  {
+   "type": "h3",
+   "text": "Init-scale memory"
+  },
+  {
+   "type": "text",
+   "html": "<p>TinyStories memory curves ℓ across ε merge by 50k–90k steps, where an init-set clock (t ∝ log 1/ε) fails[^6], while the bottom system keeps a 1.3–1.4× ratio at 100k steps and may not share the TinyStories regime[^7].</p>"
+  },
+  {
+   "type": "figure",
+   "id": "eps"
+  },
+  {
+   "type": "details",
+   "summary": "Init-scale step ratios, shift vs rescale fits (30k–400k), and 4-class spare-direction hypothesis",
+   "html": "<p><b>TinyStories vs bottom-system fits (30k–400k steps).</b> On TinyStories contiguous validation text, ℓ reaches 3.83, 3.84, and 3.74 bytes at 400k steps for ε = 0.1, 0.03, and 0.01 (sampled TinyStories I<sub>&gt;4</sub> agrees: ratio ~1.3 at 30k, ~1.0 from ~60k). In the bottom system, the exact I<sub>&gt;4</sub> step ratio starts at 1.59 at 25k steps (near the 1.52 log(1/ε) prediction and its 1.53 initial-escape ratio) and decays slowly. Do not compare RMS residuals across systems (TinyStories is in bytes of ℓ; the bottom system is in bits/symbol of I<sub>&gt;4</sub>, whose final value is ~0.077 bits):</p><table><tr><th>System and metric</th><th>Comparison</th><th>Matched-progress ratio t(ε)/t(0.1)</th><th>Best shift (30k–400k)</th><th>Best free rescale (30k–400k)</th><th>log(1/ε) rescale (30k–400k)</th></tr><tr><td>TinyStories, ℓ (validation)</td><td>ε = 0.03 vs 0.1</td><td>1.34 (25k), 1.0–1.16 (≥40k)</td><td>+7k steps (RMS 0.062 bytes)</td><td>×1.09 (RMS 0.079 bytes)</td><td>×1.52 (RMS 0.21 bytes)</td></tr><tr><td>TinyStories, ℓ (validation)</td><td>ε = 0.01 vs 0.1</td><td>1.67 (25k), ~1.0 (≥90k)</td><td>+15.5k steps (RMS 0.075 bytes)</td><td>×1.15 (RMS 0.114 bytes)</td><td>×2.0 (RMS 0.34 bytes)</td></tr><tr><td>Bottom system, I<sub>&gt;4</sub> (seed 0)</td><td>ε = 0.03 vs 0.1</td><td>1.59 (25k), 1.43 (60k), 1.37 (100k), 1.28 (150k), 1.22 (330k)</td><td>+15.3k steps (RMS 0.0025 bits)</td><td>×1.45 (RMS 0.0013 bits)</td><td>×1.52 (not separately fit)</td></tr><tr><td>Bottom system, I<sub>&gt;4</sub> (seed 1)</td><td>ε = 0.03 vs 0.1</td><td>1.59 (25k), 1.45 (58k), 1.31 (103k), 1.18 (164k), 1.06 (380k)</td><td>+16.3k steps (RMS 0.0021 bits)</td><td>×1.47 (RMS 0.0021 bits, tie)</td><td>×1.52 (not separately fit)</td></tr></table><p><b>Untested spare-direction hypothesis.</b> Just as χ = 4 in the exact toy restores log(1/ε) delay scaling via a spare state direction carrying an init-scaled seed, coarsening the alphabet to 4 symbol classes may leave the student with spare state directions. We have not tested this hypothesis, and spare capacity is not yet quantified (the rescale signature already appears at 4 classes with χ = 64, whereas χ = 16 is too small at 4 classes).</p>"
+  }
+ ],
+ "figures": {
+  "ladder": {
+   "title": "Six-step simplification ladder from TinyStories SGD to exact population GD",
+   "look": "Look for the four-class clustering step and the χ capacity branches.",
+   "caption": "Simplification steps and capacity or design branches, listing each removed ingredient and what survives."
+  },
+  "gdsgd": {
+   "title": "Exact population GD and batch-512 SGD track across lags",
+   "look": "Look for dashed SGD curves lying on solid population GD curves.",
+   "caption": "Normalized I<sub>&gt;k</sub>(t) vs steps (1k–400k) for k=1..7 under exact GD and batch-512 SGD."
+  },
+  "isotoy": {
+   "title": "Lone lag-6 stalls; lag 1 speeds lag-2 escape",
+   "look": "Look for flat lone lag-6 (left) and lag 2 tracking lag 1 (right).",
+   "caption": "Normalized I<sub>&gt;1</sub>(t) vs steps (left) and toy t<sub>50</sub> vs 1/ε (right)."
+  },
+  "flatbeta": {
+   "title": "Equal strengths learn by lag; β scales weakly",
+   "look": "Look for t<sub>50</sub> dots at k=1,2,4,7 (left) and slopes shallower than −1 (right).",
+   "caption": "I<sub>&gt;k</sub>(t) for k=1,2,4,7 (left) and lag-6 t<sub>50</sub>, t<sub>90</sub> vs β with dashed −1 slope (right)."
+  },
+  "eps": {
+   "title": "TinyStories forgets ε; bottom system retains it",
+   "look": "Look for TinyStories ratios nearing 1 while bottom-system ratios stay high.",
+   "caption": "Step ratio t(0.03)/t(0.1) vs steps (left) and TinyStories ℓ(t) across ε (right)."
+  }
+ },
+ "footnotes": [
+  "Passing the checklist is necessary, not sufficient, for being the same regime: an analytical shift-register benchmark with fixed decaying memory weights ρ<sup>d</sup> and trained linear readout weights also yields a log-t frontier, lag ordering, smooth motion, and strength-independent fractional learning times, and no mechanism-level comparison across steps exists.",
+  "Exact population GD matching SGD at the bottom system does not settle TinyStories by itself; whether the bottom system is in the same regime as TinyStories remains open.",
+  "This unlearned result is a finite-horizon bound (a lone distant mode may face a higher effective order in ε, making escape astronomically slow rather than impossible), and the two bottom-system laws also differ in total information and number of lags beyond lags 2–5; the direct test of adding intermediate lags to the lone law has not been run.",
+  "In the exact toy, lag 2 trained alone slows steeply with 1/ε, whereas with one spare bond dimension (χ = 4 instead of 3) the lag-1-to-lag-2 delay grows with log(1/ε) again (49, 65, and 93 τ at ε = 0.3, 0.2, and 0.1) because the extra state direction carries an init-scaled seed.",
+  "The fitted log-log exponent for the learned feature amplitude Δa(t) drifts between t<sub>50</sub> (−0.37) and t<sub>90</sub> (−0.68), and Δa(t) is learned sooner (t<sub>50</sub> = 13.3k–28.5k steps) than the law's own I<sub>&gt;5</sub> (t<sub>50</sub> = 47.7k steps), so it may probe a somewhat different object.",
+  "On TinyStories, initial escapes do follow log(1/ε) (8.0k, 12.5k, and 15.75k steps at ε = 0.1, 0.03, and 0.01), whereas over 30k–400k steps an absolute time shift beats a free time rescale modestly (RMS 0.062 vs 0.079 bytes at ε = 0.03; 0.075 vs 0.114 bytes at ε = 0.01) and a clock set by the init (log(1/ε) rescale of ×1.52 and ×2.0) fails (RMS 0.21 and 0.34 bytes).",
+  "Along the simplification ladder (one ε pair per step, two seeds at the bottom), the time-shift signature holds at TinyStories, the realisable-teacher student, and 32 and 16 symbol classes (the χ = 128 teacher's student is ambiguous), turning mostly into a time rescale at 4 symbol classes."
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "title": "The Slow Context-Learning Regime",
+ "deck": "After early saddle-to-saddle escapes, a tied matrix product state language model learns longer-range context over a logarithmic-time phase whose mechanism remains open.",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<ul><li><b>The slow regime:</b> On TinyStories (30k–1.2M+ steps[^1]), our tied MPS model grows memory length ℓ like log t and learns longer lags later.</li><li><b>State of knowledge:</b> No mechanism is established—interventions killed nine candidates—though the regime survives in an exact 4-class bottom system.</li><li><b>Stepping stones:</b> A lone lag-6 dependency goes unlearned in 1.6M steps while weaker dependencies at every lag learn, which suggests earlier escapes seed later ones.</li><li><b>Open question:</b> TinyStories runs at different init scales ε line up after ~50–90k steps, whereas in the bottom system they still differ at 100k.</li><li><b>Next experiment:</b> Restoring lags 2–5 one by one across ε will test whether delays are ε-independent (endogenously seeded) or grow as log(1/ε) (init-seeded).</li></ul>"
+  },
+  {
+   "type": "details",
+   "summary": "Definitions used on this page",
+   "html": "<ul><li><b>Tied MPS language model:</b> One shared 3-index core applied at every position; the state after each symbol is a vector of bond dimension χ, and the next-symbol prediction is a linear readout plus softmax, trained by plain gradient descent on cross-entropy from a small balanced initialization of scale ε (ε = 0.1 unless stated).</li><li><b>TinyStories setting:</b> Bytes (73 distinct symbols), 16-byte windows, χ = 64, trained by SGD with learning rate 0.02 and batch 512.</li><li><b>Bottom system:</b> A simplified tied MPS with 4 symbol classes (consonant, vowel, separator, punctuation, obtained by clustering the bytes), window 8, and χ = 32, trained by exact population gradient descent over all 4<sup>9</sup> windows at learning rate 0.02 and ε = 0.1.</li><li><b>Long-range information I<sub>&gt;k</sub>(t) and halfway time t<sub>50</sub>(k):</b> The bits per symbol gained from context more than k symbols (lag k) back—the loss keeping the last k symbols minus the full-context loss—and the step t<sub>50</sub>(k) at which I<sub>&gt;k</sub> reaches half its final value (t<sub>90</sub>: 90%).</li><li><b>Memory length ℓ:</b> The decay length (in symbols) of past input influence on the state, ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) from the top two Lyapunov exponents of per-symbol transfer matrix products (see the appendix at the bottom of the page for full setup and definitions).</li></ul>"
+  }
+ ],
+ "footnotes": [
+  "The early saddle-to-saddle cascade does not cleanly end at 30k steps: the number of grown directions in the core keeps increasing through the slow regime, reaching half of its final count at ~119k steps."
+ ]
+}

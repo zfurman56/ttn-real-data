@@ -1,0 +1,445 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><title>Fidelity of Simplified Models</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap");
+:root {
+  --bg: #f2f5f4; --surface: #fbfcfc; --sunk: #e7edeb;
+  --ink: #142120; --ink-2: #3f4d4a; --ink-3: #66746f;
+  --rule: #d3ddd9; --grid: #e2e8e6;
+  --accent: #0b6b66; --accent-wash: #d9eeeb;
+  --hot: #a85a0c; --ref: #7f8a87;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;
+  --k1: #86b6ef; --k2: #5598e7; --k3: #3987e5; --k4: #256abf; --k5: #1c5cab; --k6: #104281; --k7: #0d2a52;
+  --tip-shadow: rgba(0,0,0,0.14);
+  --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --font-body: "Source Serif 4", Georgia, serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1514; --surface: #151d1c; --sunk: #0b100f;
+    --ink: #e8efed; --ink-2: #b6c3c0; --ink-3: #8a9894;
+    --rule: #29342f; --grid: #1e2826;
+    --accent: #5cc7bd; --accent-wash: #15302d;
+    --hot: #eba15a; --ref: #8d9694;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+    --k1: #184f95; --k2: #256abf; --k3: #3987e5; --k4: #5598e7; --k5: #86b6ef; --k6: #b7d3f6; --k7: #e3eefc;
+    --tip-shadow: rgba(0,0,0,0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1514; --surface: #151d1c; --sunk: #0b100f;
+  --ink: #e8efed; --ink-2: #b6c3c0; --ink-3: #8a9894;
+  --rule: #29342f; --grid: #1e2826;
+  --accent: #5cc7bd; --accent-wash: #15302d;
+  --hot: #eba15a; --ref: #8d9694;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+  --k1: #184f95; --k2: #256abf; --k3: #3987e5; --k4: #5598e7; --k5: #86b6ef; --k6: #b7d3f6; --k7: #e3eefc;
+  --tip-shadow: rgba(0,0,0,0.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1.06rem; line-height: 1.6; overflow-x: hidden; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-right, 0px)) 96px max(16px, env(safe-area-inset-left, 0px)); }
+.col, .wrap > section > .col { max-width: 70ch; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 650; line-height: 1.12; letter-spacing: -0.015em; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); max-width: 22ch; }
+h2 { font-size: clamp(1.35rem, 3.4vw, 1.7rem); margin-top: 3.4rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); max-width: 40ch; }
+h3.item { font-size: 1.15rem; margin-top: 2rem; color: var(--ink); }
+svg .tick.rot { font-size: 10px; }
+.brief { margin-top: 0.6rem; }
+h2 .n { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 400; color: var(--ink-3); letter-spacing: 0.06em; display: block; margin-bottom: 0.35rem; }
+p { margin: 0.7rem 0; }
+a { color: var(--accent); }
+code { font-family: var(--font-mono); font-size: 0.86em; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.6rem; }
+.deck { font-size: 1.2rem; color: var(--ink-2); line-height: 1.45; max-width: 60ch; margin-top: 0.8rem; }
+.summary { margin-top: 1.6rem; padding: 1.1rem 1.3rem 0.6rem; background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; max-width: 78ch; }
+.summary .sh { font-family: var(--font-ui); font-size: 0.78rem; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--accent); }
+.summary ol, .summary ul { padding-left: 1.3rem; }
+.summary li { margin: 0.45rem 0; }
+.toc { font-family: var(--font-ui); font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin-top: 1.3rem; color: var(--ink-3); }
+.toc a { text-decoration: none; }
+.toc a:hover { text-decoration: underline; }
+ul, ol { padding-left: 1.25rem; }
+li { margin: 0.3rem 0; }
+
+figure.fig { margin: 1.3rem 0 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem 1rem 0.85rem; min-width: 0; }
+.fig-t { font-family: var(--font-display); font-size: 1.12rem; font-weight: 650; line-height: 1.25; }
+.look { font-family: var(--font-ui); font-size: 0.9rem; color: var(--ink-2); margin: 0.35rem 0 0.7rem; line-height: 1.5; max-width: 100ch; }
+.look .lf { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 0.4rem; }
+figure.fig .cap { font-family: var(--font-ui); font-size: 0.86rem; color: var(--ink-3); margin-top: 0.6rem; line-height: 1.5; max-width: 110ch; }
+.plot { min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 14px; }
+.pair figure.fig { margin-top: 1.3rem; }
+.panel { min-width: 0; }
+.ph { font-family: var(--font-ui); font-size: 0.84rem; font-weight: 600; color: var(--ink); margin: 0.2rem 0 0.15rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-family: var(--font-ui); font-size: 0.8rem; color: var(--ink-2); margin: 0.25rem 0 0; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 16px; height: 3px; border-radius: 2px; display: inline-block; flex: none; }
+.sw.dot { width: 9px; height: 9px; border-radius: 50%; }
+.sw.dash { height: 0; }
+svg { display: block; overflow: visible; }
+svg text { font-family: var(--font-ui); fill: var(--ink-2); }
+svg .tick { font-family: var(--font-mono); font-size: 10.5px; fill: var(--ink-3); }
+svg .tick.minor { font-size: 9.5px; opacity: 0.75; }
+svg .grid { stroke: var(--grid); }
+svg .tickline, svg .baseline { stroke: var(--rule); }
+svg .axlab { font-size: 11.5px; fill: var(--ink-3); }
+svg .reflab { font-size: 11px; fill: var(--ink-3); }
+svg .slab { font-size: 11px; fill: var(--ink-2); font-weight: 600; }
+svg .note-t { font-size: 11px; fill: var(--ink-2); }
+svg .cross { stroke: var(--ink-3); stroke-dasharray: 2 3; }
+svg .band { fill: var(--sunk); }
+.tip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 0.4rem 0.6rem; font-family: var(--font-ui); font-size: 12px; line-height: 1.45; box-shadow: 0 4px 16px var(--tip-shadow); max-width: 300px; }
+.tip .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tip .l { color: var(--ink-3); }
+.tip .sw { margin-right: 5px; vertical-align: middle; }
+
+details.more { margin-top: 1rem; border: 1px solid var(--rule); border-radius: 9px; background: var(--surface); padding: 0 1rem; max-width: 86ch; }
+details.more > summary { cursor: pointer; font-family: var(--font-ui); font-size: 0.9rem; font-weight: 600; padding: 0.6rem 0; color: var(--accent); }
+details.more[open] { padding-bottom: 0.8rem; }
+details.more > div { font-size: 0.98rem; }
+details.app { margin-top: 0.7rem; border: 1px solid var(--rule); border-radius: 9px; background: var(--surface); padding: 0 1rem; }
+details.app > summary { cursor: pointer; font-family: var(--font-ui); font-size: 0.95rem; font-weight: 600; padding: 0.7rem 0; }
+details.app[open] { padding-bottom: 0.8rem; }
+.tscroll { overflow-x: auto; max-width: 100%; }
+table { border-collapse: collapse; font-family: var(--font-ui); font-size: 0.86rem; font-variant-numeric: tabular-nums; margin: 0.6rem 0; }
+th, td { padding: 0.35rem 0.55rem; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+th { font-family: var(--font-ui); font-size: 0.78rem; color: var(--ink-3); font-weight: 600; }
+table.ladder { width: 100%; }
+.col table, details table, .summary table { display: block; overflow-x: auto; max-width: 100%; }
+table.ladder td.n { font-family: var(--font-mono); color: var(--ink-3); white-space: nowrap; }
+table.ladder tr.branch td { color: var(--ink-2); background: var(--sunk); font-size: 0.82rem; }
+table.ladder tr.bottom td { background: var(--accent-wash); }
+table.ladder .ok { color: var(--accent); font-weight: 600; }
+table.ladder .chg { color: var(--hot); font-weight: 600; }
+@media (max-width: 640px) {
+  table.ladder thead { display: none; }
+  table.ladder, table.ladder tbody, table.ladder tr, table.ladder td { display: block; width: 100%; }
+  table.ladder tr { border-bottom: 1px solid var(--rule); padding: 0.45rem 0; }
+  table.ladder td { border: 0; padding: 0.1rem 0.3rem; }
+  table.ladder td[data-h]::before { content: attr(data-h) ": "; font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; color: var(--ink-3); }
+}
+sup.fn { font-family: var(--font-ui); font-size: 0.72em; line-height: 0; position: relative; }
+sup.fn > a { text-decoration: none; padding: 0 1px; font-weight: 600; }
+sup.fn .fn-pop { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: 1.6em; width: min(340px, 80vw); background: var(--surface); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 7px; padding: 0.5rem 0.65rem; font-size: 0.86rem; font-weight: 400; line-height: 1.45; box-shadow: 0 4px 16px var(--tip-shadow); z-index: 30; text-align: left; }
+sup.fn:hover .fn-pop, sup.fn:focus-within .fn-pop { display: block; }
+@media (max-width: 640px) { sup.fn .fn-pop { position: fixed; left: 16px; right: 16px; bottom: 16px; transform: none; width: auto; } }
+ol.footnotes { font-family: var(--font-ui); font-size: 0.84rem; color: var(--ink-3); margin-top: 1.3rem; border-top: 1px solid var(--rule); padding-top: 0.6rem; max-width: 86ch; }
+ol.footnotes li { margin: 0.25rem 0; }
+.foot { margin-top: 3rem; font-family: var(--font-ui); font-size: 0.8rem; color: var(--ink-3); border-top: 1px solid var(--rule); padding-top: 0.8rem; }
+button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+<div class="wrap">
+<header class="top">
+<div class="eyebrow">Weekly brief · tied MPS language model</div>
+<h1>Fidelity of Simplified Models</h1>
+<div class="deck">Slow-regime fidelity across simplified models.</div>
+</header>
+<div class="summary"><div class="sh">Short answer</div><p>Fidelity is well supported at the top of our ladder (simplified versions, one ingredient removed per step): across two seeds, a χ-64 student trained on samples from a TinyStories-trained χ-128 MPS teacher tracks its twin (the same-init TinyStories run) closer than TinyStories seeds track each other.<sup class="fn"><a href="#fn-b-1" id="fnr-b-1">1</a><span class="fn-pop" role="note">Two seeds of a state-size χ-64 student trained by plain SGD on fresh samples from a fixed χ-128 TinyStories-trained teacher, paired with TinyStories runs from the identical init.</span></sup> Qualitative slow-regime signatures reach the bottom system (the last, exact-GD step), but rates jump at 4 symbol classes (consonant, vowel, separator, punctuation), leaving bottom fidelity plausible but unconfirmed.</p></div>
+<main class="brief"><figure class="fig" id="fig-twin"><div class="fig-t">Student vs. TinyStories twin</div><div class="look"><span class="lf">Look for</span>student–twin distance drifting up slowly while staying below seed noise.</div><div class="plot" data-fig="twin"></div><figcaption class="cap">Seed-0 metrics (right) also match the twin.</figcaption></figure>
+<details class="more"><summary>Twin metrics</summary><div><p><b>Function distance KL(twin ‖ student) on TinyStories windows:</b> At 10k / 20k / 50k / 100k / 200k / 400k steps, seed 0 drifts by 0.024 / 0.027 / 0.026 / 0.042 / 0.053 / 0.065 bits and seed 1 by 0.007 / 0.010 / 0.040 / 0.043 / 0.058 / 0.068 bits, vs. 0.134 / 0.122 / 0.112 bits between two TinyStories seeds at 20k / 100k / 400k.</p><p><b>Early cascade and late regime (seed 0 / seed 1 vs. twins):</b> Rank-increment order matches with Kendall τ = 0.992 / 0.991 (vs. 0.98 between TinyStories seeds) and per-byte learning order with Spearman 0.99 (vs. 0.85). At 30k / 100k / 200k / 400k, I<sub>&gt;4</sub> reaches 0.153 / 0.255 / 0.280 / 0.304 vs. twin 0.157 / 0.251 / 0.278 / 0.312 (seed 0) and 0.164 / 0.278 / 0.297 / 0.314 vs. 0.166 / 0.288 / 0.304 / 0.303 (seed 1). At 30k / 100k / 400k, ℓ reaches 2.40 / 2.89 / 3.82 vs. 2.53 / 3.14 / 3.83 (seed 0; slope 1.28 vs. 1.18 bytes/decade) and 2.65 / 3.00 / 3.69 vs. 2.51 / 3.25 / 3.86 (seed 1; slope 0.90 vs. 1.10, ~0.8×). Name priming at 100k / 200k / 400k is 0.08 / 0.19 / 0.30 vs. 0.13 / 0.19 / 0.31 (seed 0) and 0.07 / 0.13 / 0.22 vs. 0.11 / 0.15 / 0.19 (seed 1). Excess loss over the teacher follows a t<sup>−0.21</sup> / t<sup>−0.22</sup> tail over 100k–400k. With a realisable χ-64 teacher and a fresh seed, we see the same slow regime ~1.2× slower (sharing the teacher's init direction is a basin confound that re-converges onto the teacher).</p></div></details>
+<figure class="fig" id="fig-rungs"><div class="fig-t">Slow-regime metrics along the ladder</div><div class="look"><span class="lf">Look for</span>rates jumping at 4 classes and init scaling flipping by window 8.</div><div class="plot" data-fig="rungs"></div><figcaption class="cap">One bottom seed prefers rescaling; one is ambiguous.</figcaption></figure>
+<details class="more"><summary>Ladder metrics</summary><div><p>Steps remove one ingredient at a time: TinyStories bytes → χ-128 teacher → realisable χ-64 teacher → alphabet 73 → 32 → 16 → 4 classes → window 16 → 8 (enumerable law; I<sub>&gt;4</sub> reaches ~87–94% of available information by 400k and flattens) → χ 64 → 32 → exact population GD. Here t<sub>50</sub>(k) is the step where lag-&gt;k information reaches half its final value; at 4 classes, each extra lag symbol delays learning by ~60–90% vs. ~25–35% on bytes.</p><table><tr><th>Step</th><th>Per-lag clock (d ln t<sub>50</sub>/dk)</th><th>ℓ growth (symbols/decade)</th><th>Init-scale signature of I<sub>&gt;4</sub></th></tr><tr><td>TinyStories</td><td>0.22</td><td>1.32</td><td>shift</td></tr><tr><td>χ-128 teacher student</td><td>0.26</td><td>1.34</td><td>ambiguous</td></tr><tr><td>χ-64 teacher student (seed 1)</td><td>0.31</td><td>1.00</td><td>shift</td></tr><tr><td>32 classes</td><td>0.22</td><td>0.95</td><td>shift</td></tr><tr><td>16 classes</td><td>0.14</td><td>0.79</td><td>shift</td></tr><tr><td>4 classes</td><td>0.47</td><td>3.53</td><td>ambiguous</td></tr><tr><td>window 8</td><td>0.64</td><td>2.99</td><td>rescale</td></tr><tr><td>χ 32</td><td>0.63</td><td>4.55</td><td>rescale</td></tr><tr><td>exact GD (bottom), seed 0 / 1</td><td>0.63 / 0.61</td><td>4.20 / 4.35</td><td>rescale / ambiguous</td></tr></table><p>For init scales ε = 0.1 and 0.03, the init-scale test compares whether late I<sub>&gt;4</sub>(t) aligns by an absolute time shift or a log(1/ε) time rescale. In the step-ratio curve t(ε = 0.03)/t(ε = 0.1), TinyStories drops to ~1.0–1.16 from ~40k, whereas bottom seed 0 decays from 1.59 (25k) to 1.37 (100k) and 1.22 (330k), and seed 1 to 1.06 (380k).</p><figure class="fig" id="fig-eps"><div class="fig-t">Init-scale ratio in TinyStories vs. bottom</div><div class="look"><span class="lf">Look for</span>TinyStories dropping to ~1 by ~40–90k while the bottom decays slowly from 1.3–1.4.</div><div class="plot" data-fig="eps"></div><figcaption class="cap">Reference lines mark 1.52 (init sets clock) and 1 (init forgotten).</figcaption></figure></div></details>
+<h3 class="item">What's solid, what isn't</h3>
+<div class="col"><ul><li><b>Top of ladder (well supported):</b> Student–twin distance drifts up (0.01→0.07 bits) but stays below seed noise (0.11–0.13) through 400k; long-range information I<sub>&gt;4</sub> (bits beyond lag 4) and memory length ℓ (decay length) match closely (seed 1's ℓ grows ~0.8× as fast). The one clear mismatch: reading a space resets the student's memory less (0.36 / 0.43 vs 0.59 / 0.61).<sup class="fn"><a href="#fn-b-2" id="fnr-b-2">2</a><span class="fn-pop" role="note">Reading a space shrinks earlier input influence less in the student than the twin (saturating at 0.36 / 0.43 at 400k vs. 0.59 / 0.61), likely because the χ-128 teacher carries longer memory across spaces (ℓ = 9.4 bytes).</span></sup></li><li><b>Generic survival (necessary, not sufficient):</b> Plateau escapes, lag ordering, and late ℓ and I<sub>&gt;4</sub> growth persist at every step, which a fixed shift register with trained readout weights also produces.<sup class="fn"><a href="#fn-b-3" id="fnr-b-3">3</a><span class="fn-pop" role="note">A fixed decaying shift register with trained per-lag output weights also produces a log-t frontier, lag ordering, smooth motion, and strength-independent learning times; no sharp parameter events are detected on the ladder, though broad events can be missed. Ladder ℓ uses concatenated windows (TinyStories reads 4.09 at 400k vs. 3.83 on contiguous text).</span></sup></li><li><b>4-class bottom (plausible, unconfirmed):</b> Coarsening from 16 to 4 classes drops space reset, about doubles the per-lag clock (delay per extra lag), and about triples ℓ growth; by window 8 the init scale goes from only delaying late learning to setting its clock, with no mechanism comparison yet.</li></ul></div>
+<h3 class="item">Next</h3>
+<div class="col"><ul><li><b>Locate the flip:</b> We are testing 16, 8, and 4 classes (two seeds each) to pinpoint the init-scale flip.</li><li><b>Matched interventions:</b> We will compare adding a known amount of strength to one dependency six symbols back and removing the intermediate-distance dependencies on a TinyStories-scale student and the bottom system.</li></ul></div><ol class="footnotes"><li id="fn-b-1">Two seeds of a state-size χ-64 student trained by plain SGD on fresh samples from a fixed χ-128 TinyStories-trained teacher, paired with TinyStories runs from the identical init. <a href="#fnr-b-1" aria-label="back to text">↩</a></li><li id="fn-b-2">Reading a space shrinks earlier input influence less in the student than the twin (saturating at 0.36 / 0.43 at 400k vs. 0.59 / 0.61), likely because the χ-128 teacher carries longer memory across spaces (ℓ = 9.4 bytes). <a href="#fnr-b-2" aria-label="back to text">↩</a></li><li id="fn-b-3">A fixed decaying shift register with trained per-lag output weights also produces a log-t frontier, lag ordering, smooth motion, and strength-independent learning times; no sharp parameter events are detected on the ladder, though broad events can be missed. Ladder ℓ uses concatenated windows (TinyStories reads 4.09 at 400k vs. 3.83 on contiguous text). <a href="#fnr-b-3" aria-label="back to text">↩</a></li></ol></main>
+<div class="foot">Hover or tap a plot to read values.</div>
+</div>
+<script>window.SLOW_DATA = {"fd":{"s0":{"run":"r3_st_T2_eps0.1","twin":"r3_a2_chi64_eps0.1_lr0.02","steps":[10000.0,20000.0,50000.0,100000.0,200000.0,400000.0],"kl":[0.023757,0.026809,0.025646,0.041974,0.053082,0.0648]},"s1":{"run":"r3_st_T2_eps0.1_s1","twin":"r3_d_base_s1","steps":[10000.0,20000.0,50000.0,100000.0,200000.0,400000.0],"kl":[0.0069921,0.010096,0.039463,0.04257,0.057525,0.068328]},"ts_seed":{"steps":[20000.0,100000.0,400000.0],"kl":[0.134,0.122,0.112]}},"curves":{"student":{"run":"r3_st_T2_eps0.1","ell":[[9000.0,9500.0,10000.0,10600.0,11250.0,11750.0,12500.0,13250.0,14000.0,14750.0,15500.0,16500.0,17500.0,18500.0,19500.0,20500.0,21750.0,23000.0,24250.0,25000.0,26500.0,28450.0,29150.0,31800.0,34450.0,37100.0,39750.0,42300.0,45050.0,47700.0,50350.0,53000.0,55100.0,58300.0,60950.0,66250.0,68900.0,71750.0,76850.0,81900.0,84800.0,90100.0,95400.0,100700.0,106700.0,113950.0,119250.0,127200.0,132500.0,140450.0,148400.0,156350.0,166950.0,174900.0,185500.0,196100.0,206700.0,217300.0,230550.0,243800.0,257050.0,272950.0,288850.0,304750.0,320650.0,339200.0,357750.0,378950.0,400000.0],[0.8499,1.0339,1.286,1.4505,1.518,1.6349,1.6509,1.8688,1.7703,1.8947,2.0251,1.8819,2.1091,2.0997,2.0833,2.1552,2.3168,2.4431,2.2012,2.409,2.4327,2.4291,2.4457,2.5087,2.522,2.6816,2.582,2.6517,2.7491,2.6966,2.7561,2.7671,2.8204,2.7664,2.8921,2.9038,2.8575,2.87,2.9418,2.98,2.8913,3.0767,3.0672,2.979,3.0884,3.1499,3.1079,3.2081,3.1458,3.3096,3.2427,3.2458,3.3427,3.3582,3.4506,3.445,3.529,3.563,3.506,3.5601,3.6157,3.6794,3.7139,3.8253,3.8613,3.8159,3.7437,3.8789,3.9767]],"gain4":[[9900.0,11250.0,12850.0,14500.0,16500.0,18750.0,21250.0,24250.0,28450.0,31800.0,34450.0,39750.0,45050.0,53000.0,58300.0,66250.0,76850.0,87450.0,98050.0,111300.0,127200.0,143100.0,164300.0,185500.0,212000.0,241150.0,272950.0,310050.0,352450.0,400000.0],[-0.12734,-0.12272,-0.05781,0.01847,0.0337,0.07465,0.0969,0.11809,0.15672,0.17693,0.18831,0.20821,0.22019,0.23383,0.24604,0.24985,0.25524,0.26198,0.26821,0.27462,0.28512,0.28944,0.29567,0.29988,0.30809,0.31188,0.31456,0.32175,0.3251,0.3296]]},"twin":{"run":"r3_a2_chi64_eps0.1_lr0.02","ell":[[9000.0,9500.0,10000.0,10600.0,11250.0,11750.0,12500.0,13250.0,14000.0,14750.0,15500.0,16500.0,17500.0,18500.0,19500.0,20500.0,21750.0,23000.0,24250.0,25000.0,26500.0,28450.0,29150.0,31800.0,34450.0,37100.0,39750.0,42300.0,45050.0,47700.0,50350.0,53000.0,55100.0,58300.0,60950.0,66250.0,68900.0,71750.0,76850.0,81900.0,84800.0,90100.0,95400.0,100700.0,106700.0,113950.0,119250.0,127200.0,132500.0,140450.0,148400.0,156350.0,166950.0,174900.0,185500.0,196100.0,206700.0,217300.0,230550.0,243800.0,257050.0,272950.0,288850.0,304750.0,320650.0,339200.0,357750.0,378950.0,400000.0],[0.7544,0.907,1.1442,1.3956,1.5359,1.5812,1.6443,1.9227,1.9398,1.8232,1.8153,1.9955,1.9262,2.1729,2.2811,2.2343,2.195,2.3578,2.354,2.5176,2.5701,2.6092,2.6976,2.611,2.6124,2.6705,2.7401,2.9332,2.8083,2.9232,2.9806,3.1368,2.9646,2.9899,3.112,3.1954,3.074,3.1887,3.08,3.2183,3.1878,3.2686,3.2555,3.371,3.4047,3.3971,3.4176,3.5237,3.5105,3.5104,3.662,3.7472,3.599,3.6536,3.8147,3.6627,3.7116,3.7545,3.8078,3.867,3.9433,3.891,4.0155,3.9493,4.0156,4.0344,3.9985,4.1062,4.0866]],"gain4":[[9900.0,11250.0,12850.0,14500.0,16500.0,18750.0,21250.0,24250.0,28450.0,31800.0,34450.0,39750.0,45050.0,53000.0,58300.0,66250.0,76850.0,87450.0,98050.0,111300.0,127200.0,143100.0,164300.0,185500.0,212000.0,241150.0,272950.0,310050.0,352450.0,400000.0],[-0.21531,-0.13057,-0.04288,0.02197,0.04539,0.07263,0.10342,0.13493,0.1605,0.17978,0.19315,0.21119,0.22714,0.23061,0.25172,0.2572,0.26962,0.27739,0.28519,0.29195,0.29881,0.3051,0.32107,0.32343,0.33615,0.33729,0.33803,0.3443,0.35137,0.3496]]}},"bottom_s1":{"eps_pref":0.005098969394915435,"eps_verdict":"ambiguous (shift ~ rescale)","clock":0.6078046282317795},"ladder":[{"rung":"L1","label":"TinyStories","V":73,"n":16,"chi":64,"clock":0.22255405916058618,"ell_slope":1.3159437103244067,"gain4_frac":null,"eps_verdict":"shift","eps_pref":0.3467572819994516,"rms_shift":0.006356873357478695,"rms_factor":0.014125402814007707},{"rung":"L2","label":"\u03c7-128 teacher","V":73,"n":16,"chi":64,"clock":0.261317578604588,"ell_slope":1.3401984049178153,"gain4_frac":0.6507529828660826,"eps_verdict":"ambiguous","eps_pref":-0.06353449544237047,"rms_shift":0.00575508554349009,"rms_factor":0.00497184164691577},{"rung":"L3","label":"\u03c7-64 teacher","V":73,"n":16,"chi":64,"clock":0.31034236718116615,"ell_slope":0.9977436810288747,"gain4_frac":0.836709283121889,"eps_verdict":"shift","eps_pref":0.17045381684869476,"rms_shift":0.008254909190317157,"rms_factor":0.012222670859440921},{"rung":"L5a","label":"32 classes","V":32,"n":16,"chi":64,"clock":0.22255405916058618,"ell_slope":0.9469531985857313,"gain4_frac":0.6464531801618744,"eps_verdict":"shift","eps_pref":0.36397037113028674,"rms_shift":0.004358540605395895,"rms_factor":0.010076540795056507},{"rung":"L5b","label":"16 classes","V":16,"n":16,"chi":64,"clock":0.138292294648082,"ell_slope":0.7892986014383584,"gain4_frac":0.6291334992611458,"eps_verdict":"shift","eps_pref":0.16677404138965543,"rms_shift":0.007310121572188247,"rms_factor":0.01073244424535804},{"rung":"L5c","label":"4 classes","V":4,"n":16,"chi":64,"clock":0.46564077899285905,"ell_slope":3.527979616643496,"gain4_frac":0.7310875968275745,"eps_verdict":"ambiguous (shift ~ rescale)","eps_pref":-0.09391334888438091,"rms_shift":0.007837820514639425,"rms_factor":0.006313671256400041},{"rung":"L6","label":"window 8","V":4,"n":8,"chi":64,"clock":0.6360824286799952,"ell_slope":2.993321086988205,"gain4_frac":0.9444661134884547,"eps_verdict":"rescale","eps_pref":-0.7562498755397251,"rms_shift":0.004499880751881582,"rms_factor":0.0007887713533082328},{"rung":"L6-c32","label":"\u03c7 32","V":4,"n":8,"chi":32,"clock":0.6329718154699157,"ell_slope":4.5511398978037985,"gain4_frac":0.8686507734770561,"eps_verdict":"rescale","eps_pref":-0.32436394033228017,"rms_shift":0.002604061471216057,"rms_factor":0.0012339208183997118},{"rung":"L7-gd","label":"exact GD","V":4,"n":8,"chi":32,"clock":0.6329718154699157,"ell_slope":4.19947198827155,"gain4_frac":0.8751293324488929,"eps_verdict":"rescale","eps_pref":-0.29827337843687135,"rms_shift":0.0025196310174636365,"rms_factor":0.001267837425333386}],"ratios":{"ts_ell_0.03":[{"level":2.395,"ta":25000.0,"tb":33500.0,"ratio":1.34},{"level":2.448714814814815,"ta":26500.0,"tb":36700.0,"ratio":1.3849056603773584},{"level":2.5024296296296296,"ta":32450.0,"tb":36850.0,"ratio":1.1355932203389831},{"level":2.5561444444444446,"ta":37050.0,"tb":40200.0,"ratio":1.0850202429149798},{"level":2.609859259259259,"ta":37100.0,"tb":43550.0,"ratio":1.173854447439353},{"level":2.663574074074074,"ta":42400.0,"tb":46900.0,"ratio":1.1061320754716981},{"level":2.7172888888888886,"ta":47700.0,"tb":50250.0,"ratio":1.0534591194968554},{"level":2.7710037037037036,"ta":50350.0,"tb":53600.0,"ratio":1.0645481628599802},{"level":2.8247185185185186,"ta":55100.0,"tb":60300.0,"ratio":1.0943738656987296},{"level":2.878433333333333,"ta":62900.0,"tb":72950.0,"ratio":1.1597774244833068},{"level":2.932148148148148,"ta":71750.0,"tb":73700.0,"ratio":1.0271777003484321},{"level":2.9858629629629627,"ta":76850.0,"tb":83700.0,"ratio":1.089134677944047},{"level":3.0395777777777777,"ta":87450.0,"tb":90450.0,"ratio":1.0343053173241852},{"level":3.0932925925925927,"ta":93450.0,"tb":110200.0,"ratio":1.1792402354200107},{"level":3.1470074074074073,"ta":106000.0,"tb":113900.0,"ratio":1.0745283018867924},{"level":3.2007222222222222,"ta":121750.0,"tb":126450.0,"ratio":1.0386036960985627},{"level":3.254437037037037,"ta":129850.0,"tb":144050.0,"ratio":1.1093569503273006},{"level":3.308151851851852,"ta":145750.0,"tb":144050.0,"ratio":0.988336192109777},{"level":3.361866666666667,"ta":148400.0,"tb":157450.0,"ratio":1.0609838274932615},{"level":3.4155814814814818,"ta":193450.0,"tb":177550.0,"ratio":0.9178082191780822},{"level":3.4692962962962963,"ta":214650.0,"tb":204350.0,"ratio":0.9520149079897507},{"level":3.523011111111111,"ta":225250.0,"tb":227800.0,"ratio":1.0113207547169811},{"level":3.576725925925926,"ta":243800.0,"tb":247900.0,"ratio":1.0168170631665299},{"level":3.630440740740741,"ta":249100.0,"tb":268000.0,"ratio":1.0758731433159374},{"level":3.6841555555555554,"ta":278250.0,"tb":298150.0,"ratio":1.07151841868823},{"level":3.7378703703703704,"ta":302100.0,"tb":304850.0,"ratio":1.0091029460443561},{"level":3.791585185185185,"ta":363050.0,"tb":388600.0,"ratio":1.0703759812697975},{"level":3.8453,"ta":381600.0,"tb":462300.0,"ratio":1.2114779874213837}],"ts_ell_0.01":[{"level":2.395,"ta":25000.0,"tb":41800.0,"ratio":1.672},{"level":2.448714814814815,"ta":26500.0,"tb":41800.0,"ratio":1.5773584905660378},{"level":2.5024296296296296,"ta":32450.0,"tb":48000.0,"ratio":1.4791987673343605},{"level":2.5561444444444446,"ta":37050.0,"tb":48000.0,"ratio":1.2955465587044535},{"level":2.609859259259259,"ta":37100.0,"tb":48100.0,"ratio":1.2964959568733154},{"level":2.663574074074074,"ta":42400.0,"tb":56000.0,"ratio":1.320754716981132},{"level":2.7172888888888886,"ta":47700.0,"tb":64000.0,"ratio":1.3417190775681342},{"level":2.7710037037037036,"ta":50350.0,"tb":68000.0,"ratio":1.3505461767626614},{"level":2.8247185185185186,"ta":55100.0,"tb":76000.0,"ratio":1.3793103448275863},{"level":2.878433333333333,"ta":62900.0,"tb":80000.0,"ratio":1.2718600953895072},{"level":2.932148148148148,"ta":71750.0,"tb":84000.0,"ratio":1.170731707317073},{"level":2.9858629629629627,"ta":76850.0,"tb":88000.0,"ratio":1.1450878334417698},{"level":3.0395777777777777,"ta":87450.0,"tb":92000.0,"ratio":1.0520297312750142},{"level":3.0932925925925927,"ta":93450.0,"tb":100000.0,"ratio":1.0700909577314073},{"level":3.1470074074074073,"ta":106000.0,"tb":104000.0,"ratio":0.9811320754716981},{"level":3.2007222222222222,"ta":121750.0,"tb":112000.0,"ratio":0.919917864476386},{"level":3.254437037037037,"ta":129850.0,"tb":128000.0,"ratio":0.9857527916827108},{"level":3.308151851851852,"ta":145750.0,"tb":128000.0,"ratio":0.8782161234991424},{"level":3.361866666666667,"ta":148400.0,"tb":152000.0,"ratio":1.0242587601078168},{"level":3.4155814814814818,"ta":193450.0,"tb":180000.0,"ratio":0.9304729904368054},{"level":3.4692962962962963,"ta":214650.0,"tb":195450.0,"ratio":0.9105520614954578},{"level":3.523011111111111,"ta":225250.0,"tb":224900.0,"ratio":0.9984461709211987},{"level":3.576725925925926,"ta":243800.0,"tb":260000.0,"ratio":1.066447908121411},{"level":3.630440740740741,"ta":249100.0,"tb":292000.0,"ratio":1.172219991971096},{"level":3.6841555555555554,"ta":278250.0,"tb":312000.0,"ratio":1.1212938005390836},{"level":3.7378703703703704,"ta":302100.0,"tb":320000.0,"ratio":1.059251903343264},{"level":3.791585185185185,"ta":363050.0,"tb":412000.0,"ratio":1.1348299132350916},{"level":3.8453,"ta":381600.0,"tb":456000.0,"ratio":1.1949685534591195}],"bot_gain4_0.03_s0":[{"level":0.02673071207768613,"ta":25000.0,"tb":39750.0,"ratio":1.59},{"level":0.02856199742106144,"ta":26500.0,"tb":39750.0,"ratio":1.5},{"level":0.030393282764436758,"ta":28450.0,"tb":42300.0,"ratio":1.4868189806678382},{"level":0.032224568107812074,"ta":29150.0,"tb":45050.0,"ratio":1.5454545454545454},{"level":0.03405585345118738,"ta":31800.0,"tb":47700.0,"ratio":1.5},{"level":0.0358871387945627,"ta":32450.0,"tb":50350.0,"ratio":1.551617873651772},{"level":0.037718424137938016,"ta":34450.0,"tb":55100.0,"ratio":1.5994194484760522},{"level":0.039549709481313325,"ta":37050.0,"tb":58300.0,"ratio":1.573549257759784},{"level":0.04138099482468864,"ta":39750.0,"tb":60950.0,"ratio":1.5333333333333334},{"level":0.04321228016806396,"ta":42300.0,"tb":62900.0,"ratio":1.4869976359338062},{"level":0.045043565511439274,"ta":45050.0,"tb":68900.0,"ratio":1.5294117647058822},{"level":0.04687485085481459,"ta":47700.0,"tb":71550.0,"ratio":1.5},{"level":0.0487061361981899,"ta":50350.0,"tb":74200.0,"ratio":1.4736842105263157},{"level":0.050537421541565215,"ta":55100.0,"tb":79500.0,"ratio":1.442831215970962},{"level":0.052368706884940525,"ta":58300.0,"tb":84800.0,"ratio":1.4545454545454546},{"level":0.05419999222831584,"ta":60950.0,"tb":87450.0,"ratio":1.434782608695652},{"level":0.05603127757169116,"ta":66250.0,"tb":93450.0,"ratio":1.410566037735849},{"level":0.05786256291506647,"ta":71550.0,"tb":100700.0,"ratio":1.4074074074074074},{"level":0.05969384825844179,"ta":76850.0,"tb":106700.0,"ratio":1.3884189980481458},{"level":0.061525133601817106,"ta":84800.0,"tb":116600.0,"ratio":1.375},{"level":0.06335641894519241,"ta":90100.0,"tb":124550.0,"ratio":1.3823529411764706},{"level":0.06518770428856772,"ta":100700.0,"tb":137800.0,"ratio":1.368421052631579},{"level":0.06701898963194304,"ta":113950.0,"tb":151050.0,"ratio":1.3255813953488371},{"level":0.06885027497531836,"ta":129850.0,"tb":166950.0,"ratio":1.2857142857142858},{"level":0.07068156031869367,"ta":151050.0,"tb":193450.0,"ratio":1.280701754385965},{"level":0.07251284566206899,"ta":185500.0,"tb":230550.0,"ratio":1.2428571428571429},{"level":0.0743441310054443,"ta":235750.0,"tb":288850.0,"ratio":1.225238600212089},{"level":0.07617541634881961,"ta":328600.0,"tb":400000.0,"ratio":1.2172854534388313}],"bot_gain4_0.03_s1":[{"level":0.02640267164866531,"ta":25000.0,"tb":39750.0,"ratio":1.59},{"level":0.028251988366491503,"ta":26500.0,"tb":42300.0,"ratio":1.5962264150943397},{"level":0.030101305084317694,"ta":28450.0,"tb":45050.0,"ratio":1.5834797891036907},{"level":0.031950621802143885,"ta":28450.0,"tb":45050.0,"ratio":1.5834797891036907},{"level":0.033799938519970076,"ta":29150.0,"tb":47700.0,"ratio":1.6363636363636365},{"level":0.03564925523779627,"ta":31800.0,"tb":50350.0,"ratio":1.5833333333333333},{"level":0.03749857195562246,"ta":32450.0,"tb":53000.0,"ratio":1.6332819722650231},{"level":0.03934788867344865,"ta":34450.0,"tb":55100.0,"ratio":1.5994194484760522},{"level":0.04119720539127484,"ta":37050.0,"tb":58300.0,"ratio":1.573549257759784},{"level":0.043046522109101024,"ta":39750.0,"tb":60950.0,"ratio":1.5333333333333334},{"level":0.044895838826927215,"ta":42300.0,"tb":66250.0,"ratio":1.566193853427896},{"level":0.046745155544753406,"ta":45050.0,"tb":68900.0,"ratio":1.5294117647058822},{"level":0.0485944722625796,"ta":47700.0,"tb":71550.0,"ratio":1.5},{"level":0.05044378898040579,"ta":50350.0,"tb":76850.0,"ratio":1.5263157894736843},{"level":0.05229310569823198,"ta":55100.0,"tb":79500.0,"ratio":1.442831215970962},{"level":0.05414242241605817,"ta":58300.0,"tb":84800.0,"ratio":1.4545454545454546},{"level":0.05599173913388436,"ta":60950.0,"tb":90100.0,"ratio":1.4782608695652173},{"level":0.05784105585171055,"ta":66250.0,"tb":95400.0,"ratio":1.44},{"level":0.05969037256953674,"ta":74200.0,"tb":103350.0,"ratio":1.3928571428571428},{"level":0.061539689287362934,"ta":81900.0,"tb":113950.0,"ratio":1.3913308913308913},{"level":0.06338900600518912,"ta":90100.0,"tb":121750.0,"ratio":1.351276359600444},{"level":0.06523832272301532,"ta":103350.0,"tb":135150.0,"ratio":1.3076923076923077},{"level":0.0670876394408415,"ta":119250.0,"tb":148400.0,"ratio":1.2444444444444445},{"level":0.0689369561586677,"ta":137800.0,"tb":166950.0,"ratio":1.2115384615384615},{"level":0.07078627287649389,"ta":164300.0,"tb":193450.0,"ratio":1.1774193548387097},{"level":0.07263558959432008,"ta":201400.0,"tb":227900.0,"ratio":1.131578947368421},{"level":0.07448490631214627,"ta":259700.0,"tb":280900.0,"ratio":1.0816326530612246},{"level":0.07633422302997246,"ta":378950.0,"tb":400000.0,"ratio":1.055548225359546}],"ts_gain4_0.03":[{"level":0.13980250995827026,"ta":28450.0,"tb":36700.0,"ratio":1.2899824253075571},{"level":0.14747467544280451,"ta":28450.0,"tb":40200.0,"ratio":1.4130052724077329},{"level":0.15514684092733877,"ta":28450.0,"tb":40200.0,"ratio":1.4130052724077329},{"level":0.16281900641187302,"ta":31800.0,"tb":40200.0,"ratio":1.2641509433962264},{"level":0.17049117189640728,"ta":31800.0,"tb":46900.0,"ratio":1.4748427672955975},{"level":0.17816333738094153,"ta":31800.0,"tb":46900.0,"ratio":1.4748427672955975},{"level":0.1858355028654758,"ta":34450.0,"tb":46900.0,"ratio":1.3613933236574747},{"level":0.19350766835001004,"ta":39750.0,"tb":53600.0,"ratio":1.3484276729559748},{"level":0.2011798338345443,"ta":39750.0,"tb":53600.0,"ratio":1.3484276729559748},{"level":0.20885199931907855,"ta":39750.0,"tb":53600.0,"ratio":1.3484276729559748},{"level":0.2165241648036128,"ta":45050.0,"tb":60300.0,"ratio":1.3385127635960044},{"level":0.22419633028814706,"ta":45050.0,"tb":60300.0,"ratio":1.3385127635960044},{"level":0.23186849577268134,"ta":58300.0,"tb":60300.0,"ratio":1.0343053173241852},{"level":0.2395406612572156,"ta":58300.0,"tb":70350.0,"ratio":1.2066895368782162},{"level":0.24721282674174985,"ta":58300.0,"tb":70350.0,"ratio":1.2066895368782162},{"level":0.25488499222628413,"ta":66250.0,"tb":70350.0,"ratio":1.0618867924528301},{"level":0.26255715771081833,"ta":76850.0,"tb":77050.0,"ratio":1.0026024723487312},{"level":0.27022932319535264,"ta":87450.0,"tb":90450.0,"ratio":1.0343053173241852},{"level":0.27790148867988684,"ta":98050.0,"tb":90450.0,"ratio":0.9224885262621112},{"level":0.28557365416442115,"ta":111300.0,"tb":103850.0,"ratio":0.9330637915543576},{"level":0.29324581964895535,"ta":127200.0,"tb":103850.0,"ratio":0.8164308176100629},{"level":0.30091798513348966,"ta":143100.0,"tb":117250.0,"ratio":0.8193570929419987},{"level":0.30859015061802386,"ta":164300.0,"tb":174200.0,"ratio":1.0602556299452222},{"level":0.31626231610255817,"ta":164300.0,"tb":174200.0,"ratio":1.0602556299452222},{"level":0.3239344815870924,"ta":212000.0,"tb":227800.0,"ratio":1.0745283018867924},{"level":0.3316066470716267,"ta":212000.0,"tb":257950.0,"ratio":1.2167452830188679},{"level":0.33927881255616094,"ta":310050.0,"tb":335000.0,"ratio":1.0804708917916466},{"level":0.3469509780406952,"ta":400000.0,"tb":500000.0,"ratio":1.25}]},"ts_ell":{"e0.1":{"run":"r3_a2_chi64_eps0.1_lr0.02","ell":[[8000.0,8250.0,8500.0,8750.0,9000.0,9500.0,9750.0,10000.0,10500.0,10750.0,11000.0,11500.0,11750.0,12250.0,12750.0,13000.0,13500.0,14000.0,14500.0,15000.0,15500.0,16000.0,16500.0,17000.0,17500.0,18250.0,18750.0,19500.0,20000.0,20750.0,21500.0,22250.0,23000.0,23750.0,24500.0,25000.0,26500.0,28450.0,29150.0,31800.0,32450.0,34450.0,37050.0,37100.0,39750.0,42300.0,42400.0,45050.0,47700.0,48250.0,50350.0,53000.0,55650.0,58300.0,60950.0,63600.0,66250.0,68900.0,71750.0,74200.0,76850.0,79500.0,82150.0,84800.0,87450.0,90100.0,93450.0,98050.0,100700.0,103350.0,106700.0,111300.0,113950.0,119250.0,121900.0,127200.0,129850.0,135150.0,138950.0,143100.0,148400.0,153700.0,159000.0,164300.0,169600.0,174900.0,181000.0,188150.0,193450.0,201400.0,206700.0,214650.0,222600.0,227900.0,235850.0,243800.0,251750.0,259700.0,269050.0,278250.0,288850.0,296800.0,307400.0,318000.0,328600.0,339200.0,350500.0,363050.0,373650.0,386900.0,400000.0],[0.4645,0.4852,0.5781,0.6568,0.7551,0.9076,1.0126,1.13,1.3374,1.4293,1.4818,1.5513,1.5586,1.6056,1.6387,1.8501,1.8089,1.8912,1.9356,1.6942,1.7478,1.947,1.9111,1.957,1.8498,2.0925,2.1421,2.1473,2.0618,2.1732,2.1359,2.2259,2.2456,2.3282,2.3262,2.395,2.4514,2.4826,2.5484,2.483,2.5861,2.4946,2.6623,2.5515,2.6158,2.7904,2.6843,2.6609,2.7546,2.717,2.8091,2.9389,2.8462,2.8384,2.9145,2.8906,2.9919,2.9027,3.0083,2.857,2.9061,2.9972,3.0317,2.9964,3.1012,3.0686,3.1358,3.0903,3.1576,3.1787,3.181,3.1811,3.1927,3.2005,3.2499,3.2804,3.2361,3.228,3.2258,3.3908,3.382,3.3905,3.3851,3.3206,3.4074,3.3761,3.4555,3.4039,3.4398,3.4651,3.4293,3.4849,3.5417,3.5097,3.5791,3.575,3.658,3.6545,3.6249,3.6314,3.7323,3.7382,3.7483,3.7197,3.6868,3.7655,3.7912,3.7933,3.7415,3.8683,3.834]],"t_escape_minell":8000.0,"ell_at":{"15k":1.6942219484831675,"30k":2.5267809933855685,"60k":2.887618211594946,"100k":3.139965282113346,"200k":3.4494415211195317,"400k":3.8339556342071597},"slope":1.1758612311794057,"r2":0.978051981725194},"e0.03":{"run":"r3_a2_chi64_eps0.03_lr0.02","ell":[[12500.0,13000.0,13250.0,13750.0,14250.0,14500.0,15000.0,15500.0,16000.0,16500.0,17000.0,17500.0,18250.0,18750.0,19250.0,20000.0,20500.0,21200.0,21750.0,22500.0,23250.0,24000.0,24750.0,25000.0,26800.0,27900.0,30150.0,32000.0,33500.0,36700.0,36850.0,40200.0,42100.0,43550.0,46900.0,48300.0,50250.0,53600.0,55450.0,56950.0,60300.0,63600.0,63650.0,67000.0,70350.0,72950.0,77050.0,80400.0,83700.0,87100.0,90450.0,93800.0,97150.0,100500.0,103850.0,107200.0,110200.0,113900.0,117250.0,120600.0,123950.0,127300.0,130650.0,137350.0,140700.0,145100.0,150750.0,154100.0,157450.0,164150.0,167500.0,174200.0,180900.0,184250.0,191000.0,197650.0,204350.0,211050.0,217750.0,224450.0,231150.0,237850.0,244550.0,251450.0,261300.0,268000.0,278050.0,284750.0,294800.0,304850.0,314900.0,324950.0,335000.0,345050.0,355100.0,365150.0,378550.0,388600.0,402000.0,415400.0,428800.0,442200.0,455600.0,469000.0,485750.0,500000.0],[0.3876,0.5705,0.5803,0.7109,0.8717,0.8954,1.0635,1.2594,1.3995,1.5245,1.536,1.5405,1.5878,1.7475,1.5706,1.7342,1.8014,1.8723,1.8311,1.8998,1.803,1.8129,1.8753,2.0134,2.1983,1.9874,2.1932,2.4375,2.3557,2.5383,2.4937,2.6085,2.5974,2.6318,2.6842,2.7771,2.7507,2.6971,2.7817,2.7722,2.8843,2.8366,2.828,2.8256,2.91,2.8637,2.9494,3.0184,3.0407,2.9705,3.0874,3.0393,3.0776,3.0745,3.0673,3.1145,3.1435,3.1503,3.149,3.2121,3.151,3.2242,3.1864,3.3423,3.3309,3.2379,3.384,3.2451,3.3234,3.3871,3.4135,3.4132,3.4238,3.4183,3.4222,3.3702,3.5137,3.4897,3.5018,3.6177,3.516,3.5264,3.55,3.594,3.5983,3.5687,3.751,3.6535,3.7709,3.6151,3.7439,3.7373,3.7238,3.7174,3.7778,3.7935,3.7049,3.7212,3.8565,3.8762,3.858,3.8557,3.8689,3.8656,3.8864,3.8107]],"t_escape_minell":12500.0,"ell_at":{"15k":1.0635020136599591,"30k":2.1799275704984646,"60k":2.874528163231208,"100k":3.0749395522089618,"200k":3.4592389918677924,"400k":3.8386034844765637},"slope":1.1748041611763846,"r2":0.9788209115816683},"e0.01":{"run":"r3_a2_chi64_eps0.01_lr0.02","ell":[[15750.0,16250.0,16750.0,17250.0,17750.0,18250.0,19000.0,19500.0,20000.0,20750.0,21500.0,22000.0,22750.0,23500.0,24250.0,25000.0,27450.0,28000.0,31600.0,32000.0,36000.0,36350.0,40000.0,41800.0,44000.0,48000.0,48100.0,52000.0,55350.0,56000.0,60000.0,63700.0,64000.0,68000.0,72000.0,73250.0,76000.0,80000.0,84000.0,84300.0,88000.0,92000.0,96000.0,100000.0,104000.0,108000.0,111550.0,116000.0,120000.0,124000.0,128000.0,128350.0,136000.0,140000.0,144000.0,147700.0,152000.0,156000.0,160000.0,168000.0,172000.0,176000.0,180000.0,188000.0,192000.0,200000.0,204000.0,212000.0,220000.0,224900.0,232000.0,240000.0,248000.0,256000.0,264000.0,272000.0,280000.0,288000.0,297650.0,308000.0,316000.0,324000.0,336000.0,344000.0,356000.0,368000.0,380000.0,392000.0,404000.0,416000.0,428000.0,440000.0,456000.0,468000.0,484000.0,500000.0,516000.0,532000.0,548000.0,564000.0,580000.0,600000.0],[0.2314,0.5374,0.5546,0.632,0.8,0.8515,1.0809,1.2596,1.4064,1.5051,1.5884,1.5741,1.5526,1.5785,1.6134,1.5768,1.6566,1.7764,2.1049,2.0203,2.1198,2.1719,2.3233,2.4982,2.4555,2.5956,2.6318,2.6238,2.6899,2.6621,2.6724,2.7009,2.7419,2.8049,2.8238,2.8246,2.8343,2.9652,2.9135,3.008,2.9602,3.0644,3.0699,3.1045,3.2124,3.1859,3.2193,3.182,3.2456,3.3304,3.3535,3.3127,3.3277,3.2502,3.3037,3.3891,3.39,3.299,3.3706,3.3879,3.4672,3.3958,3.458,3.4144,3.5473,3.4923,3.5404,3.4387,3.5199,3.5082,3.5541,3.4971,3.5519,3.5228,3.5086,3.6115,3.569,3.5729,3.6506,3.6764,3.6588,3.7468,3.6917,3.789,3.765,3.7328,3.7763,3.9076,3.7346,3.7972,3.8224,3.8031,3.8133,3.8652,3.8678,3.8613,3.9014,3.8835,3.9329,3.9277,3.9488,4.016]],"t_escape_minell":15750.0,"ell_at":{"15k":0.5673578640775891,"30k":1.9638127640706236,"60k":2.6724176348651527,"100k":3.104547120105283,"200k":3.492309244725667,"400k":3.740846448374848},"slope":1.2166642740796423,"r2":0.9692986728357186},"base":{"run":"r3_c_base","ell":[[8000.0,8250.0,8750.0,9000.0,9500.0,9750.0,10250.0,10750.0,11250.0,11750.0,12250.0,12750.0,13250.0,13750.0,14500.0,15000.0,15750.0,16250.0,17000.0,17750.0,18500.0,19400.0,20250.0,21000.0,22000.0,23000.0,24000.0,25000.0,26300.0,28000.0,30650.0,32000.0,35700.0,36000.0,40000.0,41600.0,44000.0,48000.0,48450.0,52000.0,56000.0,56450.0,60000.0,64000.0,65800.0,68000.0,72000.0,76000.0,76650.0,80000.0,84000.0,88000.0,92000.0,96000.0,100000.0,104050.0,108000.0,112000.0,120000.0,124000.0,128000.0,136000.0,140000.0,148000.0,152000.0,160000.0,164600.0,172000.0,180000.0,188000.0,196000.0,204000.0,212000.0,223450.0,232000.0,244000.0,252000.0,264000.0,276000.0,288000.0,300000.0,312000.0,324000.0,340000.0,353400.0,368000.0,384000.0,400000.0,420000.0,436000.0,456000.0,476000.0,496000.0,516000.0,540000.0,564000.0,588000.0,612000.0,640000.0,664000.0,696000.0,724000.0,756000.0,788000.0,820000.0,856000.0,892000.0,932000.0,972000.0,1012000.0,1056000.0,1104000.0,1152000.0,1200000.0],[0.467,0.4846,0.6561,0.7543,0.9058,1.0112,1.2654,1.4287,1.5136,1.5572,1.6093,1.6359,1.865,1.7879,1.9369,1.908,1.9575,2.0092,1.9546,1.9545,2.0738,2.1906,2.0499,2.113,2.1808,2.2471,2.197,2.4008,2.4136,2.4356,2.5536,2.5211,2.6157,2.5146,2.6711,2.7097,2.6646,2.7487,2.7297,2.7874,2.7842,2.8304,2.8403,2.8952,2.8645,2.9349,2.9452,2.9348,3.0309,3.0715,2.9767,3.0528,3.131,3.0637,3.1492,3.0584,3.2048,3.1636,3.2263,3.2942,3.348,3.2883,3.2042,3.3433,3.3302,3.3688,3.414,3.4436,3.4814,3.387,3.4499,3.54,3.4495,3.5491,3.5622,3.6253,3.6048,3.5448,3.5822,3.6253,3.7261,3.7999,3.7744,3.7114,3.8267,3.8118,3.7614,3.8528,3.9614,3.9332,3.9259,3.9413,3.9908,4.0065,4.0898,4.0281,4.0742,4.122,3.9974,4.1097,4.111,4.1447,4.1446,4.2169,4.1354,4.1779,4.2251,4.205,4.2701,4.2524,4.3123,4.2661,4.3201,4.2869]],"t_escape_minell":8000.0,"ell_at":{"15k":1.9080358013798953,"30k":2.525622525428858,"60k":2.840273358228528,"100k":3.1492186879889177,"200k":3.479666285452265,"400k":3.852790098111059,"1200k":4.286864851875223},"slope":1.1411281453055162,"r2":0.9824594336483203},"eps_collapse":{"0.03":{"best_shift":7000.0,"rms_shift":0.062093382861361214,"rms_noshift":0.08593737070290232,"best_factor":1.093537798823789,"rms_factor":0.0793238775219956,"factor_log1eps_pred":1.52,"rms_at_log1eps_factor":0.2099225545757697,"escape_shift":4500.0,"rms_at_escape_shift":0.07098161051940739},"0.01":{"best_shift":15500.0,"rms_shift":0.07521373053138793,"rms_noshift":0.12603491711219472,"best_factor":1.1509746849602553,"rms_factor":0.1144885658490024,"factor_log1eps_pred":2.0,"rms_at_log1eps_factor":0.3358701865996856,"escape_shift":7750.0,"rms_at_escape_shift":0.09465022935801394}}}};</script>
+<script>/* Figures for the slow-regime evidence page. Inline SVG, drawn at the container's pixel width (re-drawn on resize), colours from
+   CSS tokens (var(--...)) so light and dark themes both work. DATA is inlined by assemble.py. */
+(function () {
+  const D = window.SLOW_DATA;
+  const NS = "http://www.w3.org/2000/svg";
+  const css = (n) => `var(--${n})`;
+  const KCOL = (k) => css("k" + k);
+  const fmtK = (v) => {
+    if (v >= 1e6) return (v / 1e6).toFixed(v % 1e6 ? 1 : 0).replace(/\.0$/, "") + "M";
+    if (v >= 1e3) return (v / 1e3).toFixed(v % 1e3 ? 1 : 0).replace(/\.0$/, "") + "k";
+    return String(+v.toPrecision(3));
+  };
+  const fmtSteps = (v) => (v >= 1e6 ? (v / 1e6).toFixed(2).replace(/0$/, "") + "M" : v >= 1e4 ? Math.round(v / 1e3) + "k" : v >= 1e3 ? (v / 1e3).toFixed(1) + "k" : Math.round(v) + "");
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, attrs) {
+    const t = el("text", Object.assign({ x, y }, attrs || {}), parent);
+    t.textContent = s;
+    return t;
+  }
+  function logTicks(lo, hi) {
+    const out = [];
+    for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) {
+      for (const m of [1, 2, 5]) {
+        const v = m * Math.pow(10, e);
+        if (v >= lo * 0.999 && v <= hi * 1.001) out.push({ v, major: m === 1 });
+      }
+    }
+    return out;
+  }
+  function linTicks(lo, hi, n) {
+    const span = hi - lo, raw = span / (n || 5), p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => span / s <= (n || 5) + 0.5);
+    const out = [];
+    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push({ v: +v.toFixed(10), major: true });
+    return out;
+  }
+
+  const TIP = document.createElement("div");
+  TIP.className = "tip";
+  TIP.style.display = "none";
+  document.body.appendChild(TIP);
+
+  /* A line/point chart. o = {x:{min,max,log,label,fmt}, y:{min,max,log,label,fmt}, series:[{name,x,y,color,dash,width,points,
+     open,label,labelAt}], refs:[{y|x|pts, color, dash, label, labelX}], notes:[{x,y,text,anchor,dy}], height, legend:true} */
+  function chart(host, o) {
+    const W = Math.max(260, host.clientWidth);
+    const H = o.height || Math.round(Math.min(330, Math.max(220, W * 0.58)));
+    const m = Object.assign({ l: 50, r: 16, t: 12, b: 42 }, o.margin || {});
+    if (W < 420) m.r = Math.min(m.r, 40);
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const sx = scale(o.x, 0, pw), sy = scale(o.y, ph, 0);
+    const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.aria || "" });
+    const g = el("g", { transform: `translate(${m.l},${m.t})` }, svg);
+    // grid + axes
+    const xt = o.x.ticks || (o.x.log ? logTicks(o.x.min, o.x.max) : linTicks(o.x.min, o.x.max, o.x.n || 5));
+    const yt = o.y.ticks || (o.y.log ? logTicks(o.y.min, o.y.max) : linTicks(o.y.min, o.y.max, o.y.n || 5));
+    const gx = el("g", { class: "axis" }, g), gy = el("g", { class: "axis" }, g);
+    const narrow = W < 480;
+    yt.forEach((t) => {
+      const y = sy(t.v);
+      el("line", { x1: 0, x2: pw, y1: y, y2: y, class: "grid" }, gy);
+      if (t.major || !o.y.log) txt(gy, -7, y + 4, (o.y.fmt || fmtK)(t.v), { "text-anchor": "end", class: "tick" });
+    });
+    xt.forEach((t) => {
+      const x = sx(t.v);
+      if (o.x.log && !t.major && narrow) return;
+      el("line", { x1: x, x2: x, y1: ph, y2: ph + 4, class: "tickline" }, gx);
+      if (o.x.rot) txt(gx, x + 3, ph + 12, (o.x.fmt || fmtK)(t.v), { "text-anchor": "end", class: "tick rot", transform: `rotate(-35 ${x + 3} ${ph + 12})` });
+      else if (t.major || !narrow) txt(gx, x, ph + 17, (o.x.fmt || fmtK)(t.v), { "text-anchor": "middle", class: "tick" + (t.major ? "" : " minor") });
+    });
+    el("line", { x1: 0, x2: pw, y1: ph, y2: ph, class: "baseline" }, g);
+    if (o.x.label) txt(g, pw / 2, ph + 35, o.x.label, { "text-anchor": "middle", class: "axlab" });
+    if (o.y.label) txt(g, -m.l + 12, -2, "", {}), txt(svg, 4, 10, "", {});
+    if (o.y.label) {
+      const t = txt(g, 0, 0, o.y.label, { class: "axlab", "text-anchor": "middle", transform: `translate(${-m.l + 13},${ph / 2}) rotate(-90)` });
+    }
+    const clipId = "c" + Math.random().toString(36).slice(2);
+    const cp = el("clipPath", { id: clipId }, svg);
+    el("rect", { x: -4, y: -4, width: pw + 8, height: ph + 8 }, cp);
+    const gd = el("g", { "clip-path": `url(#${clipId})` }, g);
+    // reference lines
+    (o.refs || []).forEach((r) => {
+      let d;
+      if (r.y !== undefined) d = `M0,${sy(r.y)}H${pw}`;
+      else if (r.x !== undefined) d = `M${sx(r.x)},0V${ph}`;
+      else d = "M" + r.pts.map((p) => `${sx(p[0])},${sy(p[1])}`).join("L");
+      el("path", { d, class: "ref", stroke: r.color || css("ref"), "stroke-dasharray": r.dash === undefined ? "5 4" : r.dash, fill: "none", "stroke-width": r.width || 1.3 }, gd);
+      if (r.label) {
+        const lx = r.labelX !== undefined ? sx(r.labelX) : r.x !== undefined ? sx(r.x) + 5 : pw - 4;
+        const ly = r.labelY !== undefined ? sy(r.labelY) : r.y !== undefined ? sy(r.y) - 6 : 12;
+        txt(g, lx, ly + (r.dy || 0), r.label, { "text-anchor": r.anchor || (r.x !== undefined ? "start" : "end"), class: "reflab" });
+      }
+    });
+    if (o.band) o.band.forEach((b) => el("rect", { x: sx(b[0]), y: 0, width: sx(b[1]) - sx(b[0]), height: ph, class: "band" }, gd));
+    // series
+    const live = [], endLabels = [];
+    o.series.forEach((s) => {
+      const pts = [];
+      for (let i = 0; i < s.x.length; i++) {
+        const xv = s.x[i], yv = s.y[i];
+        if (yv === null || yv === undefined || !isFinite(yv) || (o.y.log && yv <= 0) || (o.x.log && xv <= 0)) { pts.push(null); continue; }
+        pts.push([sx(xv), sy(yv), xv, yv]);
+      }
+      if (!s.points || s.line) {
+        let d = "", pen = false;
+        pts.forEach((p) => { if (!p) { pen = false; return; } d += (pen ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); pen = true; });
+        el("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-dasharray": s.dash || "", "stroke-linejoin": "round", "stroke-linecap": "round", opacity: s.opacity || 1 }, gd);
+      }
+      if (s.points) pts.forEach((p) => {
+        if (!p) return;
+        const rr = s.r || 4.5;
+        if (s.tri) el("path", { d: `M${p[0]},${p[1] - rr - 2}L${p[0] + rr + 1},${p[1] + rr}L${p[0] - rr - 1},${p[1] + rr}Z`, fill: css("surface"), stroke: s.color, "stroke-width": 2 }, g);
+        else el("circle", { cx: p[0], cy: p[1], r: rr, fill: s.open ? css("surface") : s.color, stroke: s.open ? s.color : css("surface"), "stroke-width": s.open ? 2 : 1.5 }, g);
+      });
+      (s.marks || []).forEach((mk) => el("circle", { cx: sx(mk[0]), cy: sy(mk[1]), r: 4, fill: s.color, stroke: css("surface"), "stroke-width": 1.5 }, g));
+      if (s.label) {
+        const last = s.labelAt ? [sx(s.labelAt[0]), sy(s.labelAt[1])] : pts.filter(Boolean).slice(-1)[0];
+        if (last) endLabels.push({ x: last[0] + (s.labelDx === undefined ? 6 : s.labelDx), y: last[1] + (s.labelDy || 4), s, fixed: !!s.labelAt });
+      }
+      if (!s.noTip) live.push({ s, pts });
+    });
+    // end labels: push apart vertically so they never overlap (min 12 px)
+    const free = endLabels.filter((l) => !l.fixed).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < free.length; i++) if (free[i].y - free[i - 1].y < 12) free[i].y = free[i - 1].y + 12;
+    endLabels.forEach((l) => txt(g, l.x, l.y, l.s.label, { class: "slab", "text-anchor": l.s.labelAnchor || "start" }));
+    (o.notes || []).forEach((n) => txt(g, sx(n.x) + (n.dx || 0), sy(n.y) + (n.dy || 0), n.text, { class: "note-t", "text-anchor": n.anchor || "start" }));
+    // hover: crosshair at nearest x, values of every series
+    const cross = el("line", { y1: 0, y2: ph, class: "cross", visibility: "hidden" }, g);
+    const hit = el("rect", { x: 0, y: 0, width: pw, height: ph, fill: "transparent" }, g);
+    const fx = o.tipX || ((v) => fmtSteps(v) + " steps"), fy = o.tipY || ((v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toPrecision(2)));
+    function move(ev) {
+      const r = svg.getBoundingClientRect();
+      const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left - m.l;
+      const rows = [];
+      let bx = null;
+      live.forEach(({ s, pts }) => {
+        let best = null;
+        pts.forEach((p) => { if (p && (!best || Math.abs(p[0] - px) < Math.abs(best[0] - px))) best = p; });
+        if (best && Math.abs(best[0] - px) < 40) { rows.push([s, best]); if (bx === null || Math.abs(best[0] - px) < Math.abs(bx - px)) bx = best[0]; }
+      });
+      if (!rows.length) { leave(); return; }
+      cross.setAttribute("x1", bx); cross.setAttribute("x2", bx); cross.setAttribute("visibility", "visible");
+      TIP.innerHTML = `<div class="l">${fx(rows[0][1][2])}</div>` + rows.map(([s, p]) => `<div><span class="sw" style="background:${s.color}"></span>${s.name}: <span class="v">${fy(p[3], s)}</span>${Math.abs(p[2] - rows[0][1][2]) / rows[0][1][2] > 0.02 ? ` <span class="l">(at ${fmtSteps(p[2])})</span>` : ""}</div>`).join("");
+      TIP.style.display = "block";
+      const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX), cy = (ev.touches ? ev.touches[0].clientY : ev.clientY);
+      const tw = TIP.offsetWidth;
+      TIP.style.left = Math.min(window.innerWidth - tw - 8, cx + 14) + "px";
+      TIP.style.top = cy + 14 + "px";
+    }
+    function leave() { cross.setAttribute("visibility", "hidden"); TIP.style.display = "none"; }
+    hit.addEventListener("mousemove", move); hit.addEventListener("mouseleave", leave);
+    hit.addEventListener("touchstart", move, { passive: true }); hit.addEventListener("touchend", leave);
+    host.innerHTML = "";
+    if (o.title) { const h = document.createElement("div"); h.className = "ph"; h.innerHTML = o.title; host.appendChild(h); }
+    host.appendChild(svg);
+    if (o.legend) {
+      const lg = document.createElement("div"); lg.className = "legend";
+      lg.innerHTML = o.legend.map((it) => `<span><span class="sw${it.dot ? " dot" : ""}${it.dash ? " dash" : ""}" style="${it.dash ? `border-top:2px dashed ${it.color};background:none` : `background:${it.color}`}"></span><span>${it.name}</span></span>`).join("");
+      host.appendChild(lg);
+    }
+  }
+  function scale(ax, a, b) {
+    if (ax.log) { const l0 = Math.log10(ax.min), l1 = Math.log10(ax.max); return (v) => a + (Math.log10(v) - l0) / (l1 - l0) * (b - a); }
+    return (v) => a + (v - ax.min) / (ax.max - ax.min) * (b - a);
+  }
+  const STEP_AX = (min, max) => ({ min, max, log: true, label: "training steps (log scale)", fmt: fmtK });
+  const col = (arr, j) => arr[j];
+  const finalOf = (y) => { const v = y.filter((q) => q !== null).slice(-3); return v.reduce((a, b) => a + b, 0) / v.length; };
+  const tAt = (x, y, lev) => { for (let i = 1; i < y.length; i++) if (y[i] !== null && y[i] >= lev && y[i - 1] !== null) { const f = (lev - y[i - 1]) / (y[i] - y[i - 1]); return Math.exp(Math.log(x[i - 1]) + f * (Math.log(x[i]) - Math.log(x[i - 1]))); } return null; };
+
+  const FIGS = {
+    twin(host) {
+      host.classList.add("two");
+      host.innerHTML = '<div class="panel f1"></div><div class="panel"><div class="f2"></div><div class="f3"></div></div>';
+      const F = D.fd;
+      chart(host.querySelector(".f1"), {
+        title: "Function distance from the TinyStories twin (bits)", height: 330, margin: { r: 18 },
+        x: STEP_AX(8000, 5e5), y: { min: 0, max: 0.15, ticks: [0, 0.05, 0.1, 0.15].map((v) => ({ v, major: 1 })), fmt: (v) => v.toFixed(2), label: "KL(twin ‖ student), bits" },
+        series: [
+          { name: "TinyStories seed vs seed", x: F.ts_seed.steps, y: F.ts_seed.kl, color: css("ink-3"), width: 1.6, dash: "5 4", points: true, line: true, r: 4, label: "two TinyStories seeds", labelAt: [2.2e4, 0.134], labelDy: -10, labelDx: 0 },
+          { name: "student seed 0", x: F.s0.steps, y: F.s0.kl, color: css("s1"), width: 2.4, points: true, line: true, r: 3.5 },
+          { name: "student seed 1", x: F.s1.steps, y: F.s1.kl, color: css("s2"), width: 2.4, points: true, line: true, r: 3.5 },
+        ],
+        tipY: (v) => v.toFixed(3) + " bits",
+        legend: [{ name: "student vs its twin, seed 0", color: css("s1") }, { name: "seed 1", color: css("s2") }, { name: "TinyStories seed 0 vs seed 1", color: css("ink-3"), dash: 1 }],
+      });
+      const C = D.curves;
+      chart(host.querySelector(".f2"), {
+        title: "Memory length ℓ (symbols), seed 0", height: 165, margin: { b: 24, r: 18 },
+        x: Object.assign(STEP_AX(8000, 4.5e5), { label: "" }), y: { min: 0, max: 4.5, ticks: [0, 2, 4].map((v) => ({ v, major: 1 })), fmt: (v) => v },
+        series: [
+          { name: "TinyStories twin", x: C.twin.ell[0], y: C.twin.ell[1], color: css("ink-2"), width: 1.6, dash: "4 3" },
+          { name: "student", x: C.student.ell[0], y: C.student.ell[1], color: css("s1"), width: 2 },
+        ], tipY: (v) => v.toFixed(2),
+      });
+      chart(host.querySelector(".f3"), {
+        title: "I<sub>&gt;4</sub>: bits from more than 4 symbols back, seed 0", height: 165, margin: { b: 40, r: 18 },
+        x: STEP_AX(8000, 4.5e5), y: { min: -0.05, max: 0.4, ticks: [0, 0.2, 0.4].map((v) => ({ v, major: 1 })), fmt: (v) => v },
+        series: [
+          { name: "TinyStories twin", x: C.twin.gain4[0], y: C.twin.gain4[1], color: css("ink-2"), width: 1.6, dash: "4 3" },
+          { name: "student", x: C.student.gain4[0], y: C.student.gain4[1], color: css("s1"), width: 2 },
+        ], tipY: (v) => v.toFixed(3) + " bits",
+        legend: [{ name: "student (χ-128 teacher's samples)", color: css("s1") }, { name: "its TinyStories twin", color: css("ink-2"), dash: 1 }],
+      });
+    },
+    rungs(host) {
+      const L = D.ladder, n = L.length;
+      const xs = L.map((_, i) => i + 1);
+      const fmtx = (v) => (L[Math.round(v) - 1] ? L[Math.round(v) - 1].label : "");
+      const ax = (lab) => ({ min: 0.5, max: n + 0.5, ticks: xs.map((v) => ({ v, major: 1 })), fmt: lab ? fmtx : () => "", label: "" });
+      host.innerHTML = '<div class="l1"></div><div class="l2"></div><div class="l3"></div>';
+      const narrow = host.clientWidth < 560;
+      const band = [[5.5, n + 0.5]];
+      const tipX = (v) => fmtx(v);
+      chart(host.querySelector(".l1"), {
+        title: "Per-lag clock: how much later each extra symbol of lag is learned (d ln t<sub>50</sub>/dk)", height: 150, margin: { b: 14, l: 50, r: 14 },
+        x: ax(false), y: { min: 0, max: 0.8, ticks: [0, 0.4, 0.8].map((v) => ({ v, major: 1 })), fmt: (v) => v }, band,
+        series: [{ name: "per-lag clock", x: xs, y: L.map((r) => r.clock), color: css("s1"), points: true, line: true, width: 1.6, r: 5 },
+                 { name: "bottom, seed 1", x: [n], y: [D.bottom_s1.clock], color: css("s1"), points: true, open: true, r: 5 }],
+        tipX, tipY: (v) => v.toFixed(2),
+      });
+      chart(host.querySelector(".l2"), {
+        title: "Memory-length growth (symbols per decade of steps)", height: 150, margin: { b: 14, l: 50, r: 14 },
+        x: ax(false), y: { min: 0, max: 5, ticks: [0, 2.5, 5].map((v) => ({ v, major: 1 })), fmt: (v) => v }, band,
+        series: [{ name: "ℓ growth", x: xs, y: L.map((r) => r.ell_slope), color: css("s3"), points: true, line: true, width: 1.6, r: 5 }],
+        tipX, tipY: (v) => v.toFixed(2) + " per decade",
+      });
+      chart(host.querySelector(".l3"), {
+        title: "Init-scale signature, log<sub>10</sub>(rms rescale fit ÷ rms shift fit): above 0 the init only delays (shift); below 0 it sets the clock (rescale)", height: narrow ? 230 : 200, margin: { b: narrow ? 92 : 64, l: 50, r: 14 },
+        x: Object.assign(ax(true), { rot: true }), y: { min: -0.85, max: 0.5, ticks: [-0.8, -0.4, 0, 0.4].map((v) => ({ v, major: 1 })), fmt: (v) => v }, band,
+        refs: [{ y: 0, color: css("ink-3"), dash: "2 3" }],
+        series: [{ name: "shift vs rescale", x: xs, y: L.map((r) => r.eps_pref), color: css("s2"), points: true, line: true, width: 1.6, r: 5 },
+                 { name: "bottom, seed 1", x: [n], y: [D.bottom_s1.eps_pref], color: css("s2"), points: true, open: true, r: 5 }],
+        tipX, tipY: (v) => v.toFixed(2),
+        legend: [{ name: "filled = seed 0, open = bottom system seed 1; shaded = 4-class steps", color: css("ink-2"), dot: 1 }],
+      });
+    },
+    eps(host) {
+      host.classList.add("two");
+      host.innerHTML = '<div class="panel e1"></div><div class="panel e2"></div>';
+      const R = D.ratios;
+      const s = (k) => ({ x: R[k].map((q) => q.ta), y: R[k].map((q) => q.ratio) });
+      chart(host.querySelector(".e1"), {
+        title: "Steps needed at ε = 0.03 ÷ steps at ε = 0.1, at equal progress", height: 300, margin: { r: 18 },
+        x: Object.assign(STEP_AX(2.2e4, 4.3e5), { label: "steps at ε = 0.1 (log scale)" }), y: { min: 0.8, max: 1.75, ticks: [0.8, 1, 1.2, 1.4, 1.6].map((v) => ({ v, major: 1 })), fmt: (v) => v.toFixed(1), label: "step ratio" },
+        refs: [{ y: 1.523, color: css("ink-3"), dash: "6 4", label: "init sets the clock (×1.52)", labelX: 4.2e5 }, { y: 1, color: css("ink-3"), dash: "2 3", label: "init scale forgotten (×1)", labelX: 2.4e4, anchor: "start", dy: 20 }],
+        series: [
+          Object.assign(s("ts_ell_0.03"), { name: "TinyStories (memory length)", color: css("s1"), width: 2.4 }),
+          Object.assign(s("bot_gain4_0.03_s0"), { name: "bottom system, seed 0 (I>4)", color: css("s2"), width: 2.4 }),
+          Object.assign(s("bot_gain4_0.03_s1"), { name: "bottom system, seed 1 (I>4)", color: css("s3"), width: 2, dash: "5 3" }),
+        ],
+        tipX: (v) => fmtSteps(v) + " steps at ε = 0.1", tipY: (v) => "×" + v.toFixed(2),
+        legend: [{ name: "TinyStories (memory length ℓ)", color: css("s1") }, { name: "bottom system, seed 0 (I<sub>&gt;4</sub>)", color: css("s2") }, { name: "bottom system, seed 1", color: css("s3"), dash: 1 }],
+      });
+      const T = D.ts_ell;
+      chart(host.querySelector(".e2"), {
+        title: "TinyStories memory length ℓ at three init scales", height: 300, margin: { r: 18 },
+        x: STEP_AX(5000, 6e5), y: { min: 0, max: 4.5, n: 5, fmt: (v) => v, label: "ℓ (bytes)" },
+        series: [
+          { name: "ε = 0.1", x: T["e0.1"].ell[0], y: T["e0.1"].ell[1], color: css("k2"), width: 1.8 },
+          { name: "ε = 0.03", x: T["e0.03"].ell[0], y: T["e0.03"].ell[1], color: css("k4"), width: 1.8 },
+          { name: "ε = 0.01", x: T["e0.01"].ell[0], y: T["e0.01"].ell[1], color: css("k7"), width: 1.8 },
+        ],
+        tipY: (v) => v.toFixed(2) + " bytes",
+        legend: [{ name: "ε = 0.1", color: css("k2") }, { name: "ε = 0.03", color: css("k4") }, { name: "ε = 0.01", color: css("k7") }],
+      });
+    },
+  };
+
+  function drawAll() {
+    document.querySelectorAll("[data-fig]").forEach((h) => {
+      const f = FIGS[h.dataset.fig];
+      if (!f) return;
+      try { f(h); } catch (e) { h.textContent = "figure error: " + e.message; console.error(e); }
+    });
+  }
+  let rt = null, lastW = 0;
+  window.addEventListener("resize", () => { if (Math.abs(window.innerWidth - lastW) < 8) return; clearTimeout(rt); rt = setTimeout(() => { lastW = window.innerWidth; drawAll(); }, 150); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { lastW = window.innerWidth; drawAll(); });
+  else { lastW = window.innerWidth; drawAll(); }
+})();
+</script>
+<script>window.addEventListener("load",()=>setTimeout(()=>{const w=document.documentElement.clientWidth;const bad=[...document.querySelectorAll("body *")].filter(e=>{const r=e.getBoundingClientRect();return r.right>w+1&&r.width>0}).slice(0,8).map(e=>e.tagName+"."+e.className+":"+Math.round(e.getBoundingClientRect().right));document.body.setAttribute("data-ov","sw="+document.documentElement.scrollWidth+" cw="+w+" "+bad.join(" "))},1500))</script></body></html>

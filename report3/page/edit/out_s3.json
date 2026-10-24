@@ -1,0 +1,37 @@
+{
+ "heading": "Exact population gradient descent reproduces sampled SGD at the bottom",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>Does the slow regime—the long phase in which our tied MPS language model slowly learns to use context further back—require minibatch sampling noise? We tested this in the bottom system, a simplified setting small enough to enumerate the full data law, by running sampled SGD (batch 512) and exact population gradient descent from the same initialisation. The halfway times t<sub>50</sub>(k) for learning long-range information I<sub>&gt;k</sub> beyond lag k agree to within one checkpoint at every k: they are identical for k = 1–6 (where checkpoints are 2–7% apart in step count) and one checkpoint apart at k = 7 (87.5k vs 90.1k steps, or 3%). Sampling noise is therefore not needed at the bottom, so analysing the deterministic gradient flow is enough to study this system's slow regime.[^1]</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section: model, bottom system, and information metrics",
+   "html": "<ul><li><b>Tied MPS language model:</b> A sequence model with one shared 3-index core applied at every position; the state after each symbol is a vector of bond dimension χ, and the next-symbol prediction is a linear readout plus softmax. We train by plain gradient descent on cross-entropy loss from a small balanced initialisation of scale ε (ε = 0.1).</li><li><b>The slow regime:</b> The long training phase after early saddle-to-saddle escapes in which the model slowly learns to use context further back in the sequence.</li><li><b>The bottom system:</b> The end of a simplification ladder that removes one ingredient at each step: a tied MPS on 4 symbol classes (consonant, vowel, separator, punctuation, obtained by clustering byte symbols) with context window 8, χ = 32, ε = 0.1, and learning rate 0.02. Because 8 context symbols plus the predicted next symbol form a 9-symbol sequence, the fixed data law has 4<sup>9</sup> = 262,144 possible windows, allowing exact population gradient descent (the gradient of the full expected loss over all 4<sup>9</sup> windows, with no sampling).</li><li><b>Long-range information I<sub>&gt;k</sub>(t) and halfway time t<sub>50</sub>(k):</b> I<sub>&gt;k</sub>(t) is the bits per symbol the model gains from context more than k symbols back (lag k)—its loss when keeping just the last k symbols (by mixing over contexts that share them) minus its loss with the full context. Because the law is enumerated here, I<sub>&gt;k</sub>(t) has no estimator noise. The halfway time t<sub>50</sub>(k) is the training step at which I<sub>&gt;k</sub>(t) reaches half of its final value.</li></ul>"
+  },
+  {
+   "type": "text",
+   "html": "<p>Because the data law is enumerated, the trajectories in the figure below have no estimator noise and can be compared directly across lags.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "gdsgd"
+  },
+  {
+   "type": "details",
+   "summary": "Halfway times for k = 1–7, exact available information, and 400k-step comparisons",
+   "html": "<p>This comparison is a single run (one seed, one shared initialisation); sampled SGD uses a batch size of 512 out of 4<sup>9</sup> = 262,144 possible length-9 windows (a smaller batch was not tested).</p><table><tr><th>Lag k</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr><tr><td><b>Available information under law (bits/symbol)</b></td><td>0.341</td><td>0.189</td><td>0.110</td><td>0.088</td><td>0.067</td><td>0.047</td><td>0.021</td></tr><tr><td><b>t<sub>50</sub>(k), exact population GD (steps)</b></td><td>5.85k</td><td>12.0k</td><td>26.5k</td><td>37.1k</td><td>47.7k</td><td>61.0k</td><td>87.5k</td></tr><tr><td><b>t<sub>50</sub>(k), sampled SGD, batch 512 (steps)</b></td><td>5.85k</td><td>12.0k</td><td>26.5k</td><td>37.1k</td><td>47.7k</td><td>61.0k</td><td>90.1k</td></tr></table><p>By 400k steps, exact population gradient descent recovers 0.875 of the information available beyond k = 4 symbols (out of 0.088 bits per symbol available), versus 0.868 for sampled SGD, a difference under 0.001 bits per symbol. The memory length ℓ—the decay length in symbols of past input's influence on the state—reaches 7.0 symbols for exact gradient descent and 7.4 symbols for sampled SGD at 400k steps (ℓ is a noisier measure). Neither run shows sharp parameter events during the slow regime.</p>"
+  }
+ ],
+ "figures": {
+  "gdsgd": {
+   "title": "Exact population gradient descent and sampled SGD track each other across lags",
+   "look": "Look for the orange dashed SGD curves lying on top of the thick solid population gradient descent curves across all four plotted lags.",
+   "caption": "Long-range information I<sub>&gt;k</sub>(t) divided by the exact available information under the law, plotted against training steps (log scale, 1k to 400k) in the bottom system for lags k = 1, 3, 5, 7 (darker curves indicate longer range), comparing exact population gradient descent (thick solid lines) with sampled SGD at batch size 512 (orange dashed lines). The sharp rise near 5k steps is the early escape before the slow regime, and the small negative values right after it are real (the model briefly does worse than the k-symbol mixture)."
+  }
+ },
+ "footnotes": [
+  "This is about the bottom system alone; whether it is the same regime as the full byte-level TinyStories setting is open."
+ ]
+}

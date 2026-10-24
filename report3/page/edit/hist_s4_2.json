@@ -1,0 +1,60 @@
+{
+ "heading": "Lone distant dependencies go unlearned; with shorter lags they learn",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>Can our tied MPS language model learn a distant dependency without shorter lags (sequence distances back) in between? We tested this in the bottom system, our smallest exactly computable version (4 symbol classes, window 8, χ 32, exact population gradient descent). A lag-6 dependency with nothing at lags 2–5 (just a strong lag-1 dependency) is not learned within 1.6M steps[^1], whereas a law with the same strong lag-1 dependency plus 0.15 at every lag 1–8 is learned by ~300k steps.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section: model, bottom system, and information measures",
+   "html": "<p><b>Tied MPS language model.</b> One shared 3-index core is applied at every sequence position; the state after each symbol is a vector of size χ (the bond dimension), and the next-symbol prediction is a linear readout plus softmax. We train by plain gradient descent on cross-entropy loss from a small balanced initialisation of scale ε (ε = 0.1 unless stated).</p><p><b>Slow regime and bottom system.</b> In the TinyStories setting (73 byte symbols, 16-byte windows, χ = 64, SGD with learning rate 0.02 and batch 512), the slow regime is the long phase after the early saddle-to-saddle escapes (from roughly 30k to beyond 1.2M steps) in which the model slowly learns to use context further back. Removing one ingredient at a time yields the <b>bottom system</b>: a tied MPS with 4 symbol classes (consonant, vowel, separator, punctuation, obtained by clustering the bytes), window 8, χ = 32, learning rate 0.02, and ε = 0.1, trained by exact population gradient descent on the full expected loss over all 4<sup>9</sup> windows of a fixed law with no sampling. Here we train it on synthetic planted laws instead of the TinyStories-derived law, and also test an exact toy (4 symbols, window 5, χ = 3) with continuous time τ = lr × steps.</p><p><b>Measures.</b> A <b>lag</b> is the distance back in the sequence. <b>Long-range information</b> I<sub>&gt;k</sub>(t) is the bits per symbol the model gains from context more than k symbols back (its loss when just the last k symbols are kept, by mixing over contexts that share them, minus its loss with the full context); because our planted laws are enumerable, all information measures are exact. The <b>halfway time</b> t<sub>50</sub>(k) is the step (or continuous time τ) at which I<sub>&gt;k</sub> reaches half of its final value (t<sub>90</sub>: 90%). <b>Memory length</b> ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) is the decay length in symbols of past input influence on the state, from the top two Lyapunov exponents of per-symbol transfer matrix products.</p>"
+  },
+  {
+   "type": "text",
+   "html": "<p>The figure below plots long-range information I<sub>&gt;1</sub>, which measures everything beyond the shared lag-1 dependency and so equals the lag-6 information in the lone law.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "iso"
+  },
+  {
+   "type": "details",
+   "summary": "Exact numbers: lone lag-6 law vs all-lag flat law in the bottom system (χ = 32, window 8)",
+   "html": "<p>We trained the bottom system (tied MPS, 4 symbol classes, window 8, χ = 32, exact population gradient descent, ε = 0.1, learning rate 0.02) on two planted laws sharing a strong lag-1 skeleton dependency of strength 1:</p><ul><li><b>Lone lag-6 law (strength 0.25 at lag 6, nothing at lags 2–5, strength 1 at lag 1):</b> We learn the lag-1 skeleton early, with loss dropping from 2.0 to 1.524 bits by 11k steps. Between 11k and 1.6M steps, total loss changes by less than 10<sup>−4</sup> bits (and by less than 3×10<sup>−5</sup> bits after 20k steps), even though 0.044 bits per symbol are available from the lag-6 dependency. Long-range information I<sub>&gt;1</sub> remains below 7×10<sup>−5</sup> bits (about 0.2% of what is available) throughout training and is about 10<sup>−7</sup> bits at 1.6M steps.</li><li><b>Flat law (strength 0.15 at every lag 1–8, plus strength 1 at lag 1):</b> Although its lag-6 dependency is weaker than in the lone law (0.15 vs 0.25), the full law is learned: every lag reaches 95% of its available information by ~193k steps and 99% by ~300k steps.</li></ul>"
+  },
+  {
+   "type": "text",
+   "html": "<p>In a smaller exact toy (window 5, χ 3), adding lag 1 gives lag 2 a roughly constant delay (72–153 τ) while lag-2-alone halfway times t<sub>50</sub> grow over 60-fold across initialisation scales ε = 0.5 … 0.05. This is consistent with the earlier escape supplying the small initial component that the later mode grows from, instead of the init—though one spare dimension (χ 4) restores log(1/ε) delay growth, and single-lag bottom-system tests remain open.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "toy"
+  },
+  {
+   "type": "details",
+   "summary": "Halfway times t₅₀, delays, and ε-scaling in the χ = 3 exact toy",
+   "html": "<p>In a tiny tied MPS (4 symbols, χ = 3, window 5) trained by exact population gradient descent with continuous time τ = lr × steps, we planted a lag-2 dependency (strength 0.1) either alone or alongside a lag-1 dependency (strength 0.5) and varied the initialisation scale ε. In the table below, <b>delay</b> is lag-2 time minus lag-1 time in the combined law, and <b>speed-up</b> is lag-2-alone time divided by lag-2-with-lag-1 time:</p><table><tr><th>ε</th><th>Lag 2 alone (τ)</th><th>Lag 1 (with lag 2)</th><th>Lag 2 (with lag 1)</th><th>Delay (lag 2 − lag 1)</th><th>Speed-up of lag 2</th></tr><tr><td>0.5</td><td>1,860</td><td>65</td><td>218</td><td>153</td><td>8.5×</td></tr><tr><td>0.3</td><td>6,106</td><td>215</td><td>298</td><td>83</td><td>20×</td></tr><tr><td>0.2</td><td>17,622</td><td>558</td><td>630</td><td>72</td><td>28×</td></tr><tr><td>0.1</td><td>113,211</td><td>2,446</td><td>2,534</td><td>88</td><td>45×</td></tr><tr><td>0.05</td><td>not escaped by 402,000</td><td>9,952</td><td>10,069</td><td>116</td><td>&gt; 40×</td></tr></table><p>Trained alone, lag 2 escapes on a steep power law in 1/ε, with the local slope of ln τ versus ln(1/ε) rising from 2.3 to 2.7. With lag 1 present, lag 2 follows lag 1 after a roughly constant delay (72–153 τ; fitted slope of ln delay versus ln ε is −0.06) that scales inversely with lag-2 strength (lag-2 strength 0.05 vs 0.2 gives a delay ratio of 3.7). Our reading is that the lag-1 escape supplies the seed for the lag-2 mode, setting its clock from the preceding escape rather than from the initialisation.</p>"
+  },
+  {
+   "type": "details",
+   "summary": "Caveat and open tests: spare capacity (χ = 4) and untested bottom-system interventions",
+   "html": "<p><b>Spare bond dimension (χ = 4 instead of 3).</b> With one spare state dimension in the exact toy, the delay between lag 1 and lag 2 grows with log(1/ε) again—taking 49, 65, and 93 τ at ε = 0.3, 0.2, and 0.1—because the extra state direction carries an init-scaled seed. Whether seeds are supplied by earlier escapes therefore depends on spare capacity.</p><p><b>Untested in the bottom system.</b> We have not yet run the direct stepping-stone interventions in the χ = 32 bottom system: adding intermediate lags back one at a time to predict each delay, or removing a single intermediate lag from the flat law to check whether later lags are delayed.</p>"
+  }
+ ],
+ "figures": {
+  "iso": {
+   "title": "Lone lag-6 law goes unlearned to 1.6M steps; all-lag law learns by ~300k",
+   "look": "Look for the lone lag-6 curve remaining flat at zero out to 1.6M steps while the all-lag curve rises in two stages to 1 by ~300k steps.",
+   "caption": "Fraction of available long-range information beyond one symbol (I<sub>&gt;1</sub>) learned versus training steps on a logarithmic axis (1k to 1.6M) in the bottom system (χ = 32, window 8). Both planted laws share a strength-1 lag-1 dependency: the all-lag flat law (strength 0.15 at every lag 1–8, run for 400k steps) reaches 1, whereas the lone lag-6 law (strength 0.25 at lag 6 and nothing at lags 2–5, extended to 1.6M steps) remains at zero."
+  },
+  "toy": {
+   "title": "Adding lag 1 gives lag 2 a roughly constant delay across init scales",
+   "look": "Look for lag 2 following just above lag 1 at every ε (delay 72–153 τ), whereas the lone lag-2 curve climbs steeply with 1/ε.",
+   "caption": "Halfway time t<sub>50</sub> (in lr × steps) versus inverse initialisation scale 1/ε on log-log axes in the χ = 3, window-5 exact toy. The three series show lag 2 (strength 0.1) trained alone—with an arrow at ε = 0.05 marking no escape by τ = 4×10<sup>5</sup>—and lag 1 (strength 0.5) and lag 2 (strength 0.1) trained together."
+  }
+ },
+ "footnotes": [
+  "This is a finite-horizon bound: a lone long-range mode may have more small factors on its path (a higher effective order in ε), so it could be astronomically slow rather than impossible."
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "heading": "Exact population gradient descent reproduces sampled SGD at the bottom",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>Does the slow regime—the long phase after early saddle-to-saddle escapes in which a tied matrix product state (MPS) language model slowly learns to use distant context—require minibatch sampling noise? In our simplified \"bottom\" system, where the data law is enumerable, we ran sampled SGD and exact population gradient descent on the full expected loss from the same small initialisation. The halfway times t<sub>50</sub>(k) at which long-range information I<sub>&gt;k</sub> (bits per symbol gained from context more than k symbols back) reaches half its final value are identical across the first six lags and 3% apart at the longest lag (87.5k vs 90.1k steps). At the bottom, sampling noise is therefore not needed for the slow regime; it is a property of the deterministic gradient flow on the population loss, so ODE-level analysis is legitimate there.[^1]</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section: model, bottom system, and information metrics",
+   "html": "<ul><li><b>Tied MPS language model:</b> A sequence model with one shared 3-index core applied at every position. The state after each symbol is a vector of bond dimension χ, and the next-symbol prediction is a linear readout plus softmax. We train by plain gradient descent on cross-entropy loss from a small balanced initialisation of scale ε (ε = 0.1 here).</li><li><b>The slow regime:</b> The long phase after early saddle-to-saddle escapes (from roughly 30k steps to beyond 1.2M steps in the full system) in which the model slowly learns to use context at larger lags (distances back in the sequence).</li><li><b>The bottom system and compared runs:</b> The end of a simplification ladder that removes one ingredient at each step from the full TinyStories setting. At the bottom, bytes are clustered into 4 symbol classes (consonant, vowel, separator, punctuation) on length-8 windows with χ = 32, ε = 0.1, and learning rate 0.02. From the exact same initial parameters, we compare sampled SGD (batch size 512 windows) against exact population gradient descent (using the gradient of the full expected loss summed over all 4<sup>9</sup> length-9 windows of the fixed data law, with no sampling).</li><li><b>Long-range information I<sub>&gt;k</sub>(t) and halfway time t<sub>50</sub>(k):</b> I<sub>&gt;k</sub>(t) is the bits per symbol the model gains from context more than k symbols back, defined as its loss when just the last k symbols are kept (by mixing over contexts that share them) minus its loss with the full context. Because the law is enumerated in the bottom system, I<sub>&gt;k</sub>(t) is measured without estimator noise. The halfway time t<sub>50</sub>(k) is the training step at which I<sub>&gt;k</sub>(t) reaches half of its final value (t<sub>90</sub>: 90%).</li><li><b>Memory length ℓ:</b> The decay length (in symbols) of the influence of past input on the state, given by ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) from the top two Lyapunov exponents of products of per-symbol transfer matrices.</li></ul>"
+  },
+  {
+   "type": "text",
+   "html": "<p>The figure below plots I<sub>&gt;k</sub>(t) normalised by the exact information available in the enumerated law, removing estimator noise. Across all lags, the dashed SGD trajectories lie on top of the solid exact gradient descent trajectories, and neither run shows sharp parameter events.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "gdsgd"
+  },
+  {
+   "type": "details",
+   "summary": "Halfway times across lags, available information, and 400k-step metrics",
+   "html": "<p>Because all 4<sup>9</sup> windows of the bottom law are enumerated, both the available information under the law and the model's recovered information I<sub>&gt;k</sub>(t) are exact.</p><table><tr><th>Lag k</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr><tr><td><b>Available information under law (bits/symbol)</b></td><td>0.341</td><td>0.189</td><td>0.110</td><td>0.088</td><td>0.067</td><td>0.047</td><td>0.021</td></tr><tr><td><b>t<sub>50</sub>(k), exact population GD (steps)</b></td><td>5.85k</td><td>12.0k</td><td>26.5k</td><td>37.1k</td><td>47.7k</td><td>61.0k</td><td>87.5k</td></tr><tr><td><b>t<sub>50</sub>(k), sampled SGD, batch 512 (steps)</b></td><td>5.85k</td><td>12.0k</td><td>26.5k</td><td>37.1k</td><td>47.7k</td><td>61.0k</td><td>90.1k</td></tr></table><p>By 400k steps, exact population gradient descent recovers 0.875 of the information available beyond k = 4 symbols (out of 0.088 bits per symbol available), compared with 0.868 for sampled SGD—a difference under 0.001 bits per symbol. At 400k steps, the memory length is ℓ = 7.0 symbols for exact population gradient descent and ℓ = 7.4 symbols for sampled SGD, with no sharp parameter events in either run.</p>"
+  }
+ ],
+ "figures": {
+  "gdsgd": {
+   "title": "Exact population gradient descent and sampled SGD track each other across all lags",
+   "look": "Look for the dashed sampled SGD curves lying directly on top of the solid exact population gradient descent curves across all seven lags from 1k to 400k steps.",
+   "caption": "Long-range information I<sub>&gt;k</sub>(t) divided by the exact available information under the law, plotted against training steps on a logarithmic axis (1k to 400k) in the bottom system (4 symbol classes, window 8, χ = 32, ε = 0.1, learning rate 0.02). Colours denote lag k = 1..7, solid lines show exact population gradient descent over all 4<sup>9</sup> windows, and dashed lines show sampled SGD (batch 512) from the same initialisation."
+  }
+ },
+ "footnotes": [
+  "This test in the bottom system says nothing by itself about the full TinyStories setting (73 byte symbols, 16-byte windows, χ = 64, trained by SGD with learning rate 0.02 and batch 512). Whether the bottom system is the same regime as TinyStories remains open; a separate section on this page shows one signature that differs between them."
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "title": "Fidelity of Simplified Models",
+ "deck": "How well simplified models reflect the TinyStories slow regime.",
+ "answer_html": "<p>Fidelity is well supported at the top of our ladder (simplified versions, one ingredient removed per step): across two seeds, a χ-64 student trained on samples from a TinyStories-trained χ-128 MPS teacher tracks its twin (the same-init TinyStories run) closer than TinyStories seeds track each other.[^1] Qualitative slow-regime signatures reach the bottom system (the last, exact-GD step), but rates jump at 4 symbol classes (consonant, vowel, separator, punctuation), leaving bottom fidelity plausible but unconfirmed.</p>",
+ "blocks": [
+  {
+   "type": "figure",
+   "id": "twin"
+  },
+  {
+   "type": "details",
+   "summary": "Twin metrics",
+   "html": "<p><b>Function distance KL(twin ‖ student) on TinyStories windows:</b> At 10k / 20k / 50k / 100k / 200k / 400k steps, seed 0 drifts by 0.024 / 0.027 / 0.026 / 0.042 / 0.053 / 0.065 bits and seed 1 by 0.007 / 0.010 / 0.040 / 0.043 / 0.058 / 0.068 bits, vs. 0.134 / 0.122 / 0.112 bits between two TinyStories seeds at 20k / 100k / 400k.</p><p><b>Early cascade and late regime (seed 0 / seed 1 vs. twins):</b> Rank-increment order matches with Kendall τ = 0.992 / 0.991 (vs. 0.98 between TinyStories seeds) and per-byte learning order with Spearman 0.99 (vs. 0.85). At 30k / 100k / 200k / 400k, I<sub>&gt;4</sub> reaches 0.153 / 0.255 / 0.280 / 0.304 vs. twin 0.157 / 0.251 / 0.278 / 0.312 (seed 0) and 0.164 / 0.278 / 0.297 / 0.314 vs. 0.166 / 0.288 / 0.304 / 0.303 (seed 1). At 30k / 100k / 400k, ℓ reaches 2.40 / 2.89 / 3.82 vs. 2.53 / 3.14 / 3.83 (seed 0; slope 1.28 vs. 1.18 bytes/decade) and 2.65 / 3.00 / 3.69 vs. 2.51 / 3.25 / 3.86 (seed 1; slope 0.90 vs. 1.10, ~0.8×). Name priming at 100k / 200k / 400k is 0.08 / 0.19 / 0.30 vs. 0.13 / 0.19 / 0.31 (seed 0) and 0.07 / 0.13 / 0.22 vs. 0.11 / 0.15 / 0.19 (seed 1). Excess loss over the teacher follows a t<sup>−0.21</sup> / t<sup>−0.22</sup> tail over 100k–400k. With a realisable χ-64 teacher and a fresh seed, we see the same slow regime ~1.2× slower (sharing the teacher's init direction is a basin confound that re-converges onto the teacher).</p>"
+  },
+  {
+   "type": "figure",
+   "id": "rungs"
+  },
+  {
+   "type": "details",
+   "summary": "Ladder metrics",
+   "html": "<p>Steps remove one ingredient at a time: TinyStories bytes → χ-128 teacher → realisable χ-64 teacher → alphabet 73 → 32 → 16 → 4 classes → window 16 → 8 (enumerable law; I<sub>&gt;4</sub> reaches ~87–94% of available information by 400k and flattens) → χ 64 → 32 → exact population GD. Here t<sub>50</sub>(k) is the step where lag-&gt;k information reaches half its final value; at 4 classes, each extra lag symbol delays learning by ~60–90% vs. ~25–35% on bytes.</p><table><tr><th>Step</th><th>Per-lag clock (d ln t<sub>50</sub>/dk)</th><th>ℓ growth (symbols/decade)</th><th>Init-scale signature of I<sub>&gt;4</sub></th></tr><tr><td>TinyStories</td><td>0.22</td><td>1.32</td><td>shift</td></tr><tr><td>χ-128 teacher student</td><td>0.26</td><td>1.34</td><td>ambiguous</td></tr><tr><td>χ-64 teacher student (seed 1)</td><td>0.31</td><td>1.00</td><td>shift</td></tr><tr><td>32 classes</td><td>0.22</td><td>0.95</td><td>shift</td></tr><tr><td>16 classes</td><td>0.14</td><td>0.79</td><td>shift</td></tr><tr><td>4 classes</td><td>0.47</td><td>3.53</td><td>ambiguous</td></tr><tr><td>window 8</td><td>0.64</td><td>2.99</td><td>rescale</td></tr><tr><td>χ 32</td><td>0.63</td><td>4.55</td><td>rescale</td></tr><tr><td>exact GD (bottom), seed 0 / 1</td><td>0.63 / 0.61</td><td>4.20 / 4.35</td><td>rescale / ambiguous</td></tr></table><p>For init scales ε = 0.1 and 0.03, the init-scale test compares whether late I<sub>&gt;4</sub>(t) aligns by an absolute time shift or a log(1/ε) time rescale. In the step-ratio curve t(ε = 0.03)/t(ε = 0.1), TinyStories drops to ~1.0–1.16 from ~40k, whereas bottom seed 0 decays from 1.59 (25k) to 1.37 (100k) and 1.22 (330k), and seed 1 to 1.06 (380k).</p>",
+   "figure": "eps"
+  },
+  {
+   "type": "h3",
+   "text": "What's solid, what isn't"
+  },
+  {
+   "type": "text",
+   "html": "<ul><li><b>Top of ladder (well supported):</b> Student–twin distance drifts up (0.01→0.07 bits) but stays below seed noise (0.11–0.13) through 400k; long-range information I<sub>&gt;4</sub> (bits beyond lag 4) and memory length ℓ (decay length) match closely (seed 1's ℓ grows ~0.8× as fast). The one clear mismatch: reading a space resets the student's memory less (0.36 / 0.43 vs 0.59 / 0.61).[^2]</li><li><b>Generic survival (necessary, not sufficient):</b> Plateau escapes, lag ordering, and late ℓ and I<sub>&gt;4</sub> growth persist at every step, which a fixed shift register with trained readout weights also produces.[^3]</li><li><b>4-class bottom (plausible, unconfirmed):</b> Coarsening from 16 to 4 classes drops space reset, about doubles the per-lag clock (delay per extra lag), and about triples ℓ growth; by window 8 the init scale goes from only delaying late learning to setting its clock, with no mechanism comparison yet.</li></ul>"
+  },
+  {
+   "type": "h3",
+   "text": "Next"
+  },
+  {
+   "type": "text",
+   "html": "<ul><li><b>Locate the flip:</b> We are testing 16, 8, and 4 classes (two seeds each) to pinpoint the init-scale flip.</li><li><b>Matched interventions:</b> We will compare adding a known amount of strength to one dependency six symbols back and removing the intermediate-distance dependencies on a TinyStories-scale student and the bottom system.</li></ul>"
+  }
+ ],
+ "figures": {
+  "twin": {
+   "title": "Student vs. TinyStories twin",
+   "look": "Look for student–twin distance drifting up slowly while staying below seed noise.",
+   "caption": "Students drift slowly from their twins while staying below TinyStories seed noise through 400k steps."
+  },
+  "rungs": {
+   "title": "Slow-regime metrics along the ladder",
+   "look": "Look for rates jumping at 4 classes and init scaling flipping by window 8.",
+   "caption": "Rates jump at 4 classes; init scaling flips between 16 classes and window 8 (bottom: one rescale, one ambiguous)."
+  },
+  "eps": {
+   "title": "Init-scale ratio in TinyStories vs. bottom",
+   "look": "Look for TinyStories dropping to ~1 by ~40–90k while the bottom decays slowly from 1.3–1.4.",
+   "caption": "TinyStories drops to ~1 by ~40–90k, while the bottom system is still at 1.3–1.4 at 100k and decays slowly."
+  }
+ },
+ "footnotes": [
+  "Two seeds of a state-size χ-64 student trained by plain SGD on fresh samples from a fixed χ-128 TinyStories-trained teacher, paired with TinyStories runs from the identical init.",
+  "Reading a space shrinks earlier input influence less in the student than the twin (saturating at 0.36 / 0.43 at 400k vs. 0.59 / 0.61), likely because the χ-128 teacher carries longer memory across spaces (ℓ = 9.4 bytes).",
+  "A fixed decaying shift register with trained per-lag output weights also produces a log-t frontier, lag ordering, smooth motion, and strength-independent learning times; no sharp parameter events are detected on the ladder, though broad events can be missed. Ladder ℓ uses concatenated windows (TinyStories reads 4.09 at 400k vs. 3.83 on contiguous text)."
+ ]
+}

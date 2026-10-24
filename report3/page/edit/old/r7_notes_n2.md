@@ -1,0 +1,1 @@
+- Word count now 322. Target ≤ 280: tighten each item's prose to one or two sentences and shorten captions.

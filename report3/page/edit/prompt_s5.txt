@@ -1,0 +1,177 @@
+You are the writer and editor of one section of a single web page that presents research evidence about the "slow regime"
+of a tied matrix product state (MPS) language model. You have full editorial control over wording, order and presentation inside this
+section. The facts below are the only content: do not add claims, numbers, mechanisms or interpretations that they do not contain
+(you may drop minor facts).
+
+The reader: a theoretical ML researcher who knows deep-linear-network and saddle-to-saddle learning theory very well, skeptical, wants
+evidence that is both important and quick to be convinced by, dislikes descriptive "interpretability slop" and overclaiming. They skim
+first, then open the details they care about.
+
+The reader's own instructions: "Be selective. Maximise information value per unit of reading time. Inline details go in collapsibles and
+footnotes, not in the mainline. No references to previous versions, other documents or internal codenames. Don't overclaim. No mechanism
+is established. The page presents what we know, the evidence and its strength, and what's open."
+
+Voice. Write the way this reader writes: direct, active, first person plural for what we did ("we planted...", "we removed..."),
+plain words, normal sentence lengths that carry linked logic (not chopped one-idea-per-sentence fragments, which this reader called
+"really passive and stilted"). An example of the reader's own voice: "Be selective. Maximise information value per unit of reading
+time (importance × how quickly it can be conveyed). Everything below the bar goes in an appendix." Another: "this seems cool but is a
+bit overwhelming and hard to follow - hard to separate whats important from what's not."
+
+Section shape:
+- Mainline = the question and the answer in 2–4 sentences, then 1–2 sentences of lead-in per figure saying what to look at. Keep only
+  the 1–3 numbers that carry the claim in the mainline; roughly 80–180 words of mainline prose per section, besides figure text.
+- Right after the opening, one collapsible "How to read this section" (or a more specific summary line) holding the setup and the
+  definitions this section uses.
+- Exact numbers, tables, controls and secondary results go into collapsible "details" blocks, each with a short, specific summary line.
+- Caveats that change how a claim should be read are footnotes on that claim ([^1] markers).
+- Re-introduce the model in one short phrase and define every term the first time this section uses it (the reader may land here
+  without reading anything else). Never refer to other sections by number, never say "as above"/"earlier"/"see previous", never refer
+  to figures by id ("the figure below" is fine). Mention the appendix only as "the appendix at the bottom of the page".
+- Hedge exactly as much as the facts do: "consistent with", "suggests", "we have not tested" where the facts say so. Never "proves",
+  "demonstrates the mechanism", "confirms", "perfectly", "only", "zero role".
+- Figure text: a title that states what the figure shows (≤ 14 words), a one-sentence "look for" line (start with "Look for"), and a
+  caption of ≤ 2 sentences saying exactly what is plotted (axes, what each line is). Keep the given figure ids.
+- Notation: write the long-range information as I<sub>&gt;k</sub>, halfway times as t<sub>50</sub>, memory length as ℓ, init scale as
+  ε, bond dimension as χ. Allowed HTML inside strings: <p>, <b>, <i>, <ul>, <ol>, <li>, <sub>, <sup>, <code>, <table>, <tr>, <th>, <td>.
+  Mark footnote references as [^1], [^2] … in the text and give the footnote texts in "footnotes", in order.
+
+Output a single JSON object, no preamble, no code fences:
+{"heading": "<section heading: a claim or a plain question, ≤ 10 words, no numbering>",
+ "blocks": [ {"type": "text", "html": "..."},
+             {"type": "figure", "id": "<figure id>"},
+             {"type": "details", "summary": "<one specific line>", "html": "..."} ... ],
+ "figures": {"<figure id>": {"title": "...", "look": "Look for ...", "caption": "..."}},
+ "footnotes": ["...", ...]}
+Every figure id listed in the facts must appear exactly once in blocks. If the facts list no figure, use no figure blocks.
+
+=== FACTS FOR THIS SECTION ===
+# Section: strength does not set the order, and matters weakly (evidence item)
+
+## Purpose (your outline)
+Rule out the simple hypothesis that later lags are learned later because they are weaker, and show that learning time depends on
+strength much more weakly than independent Saxe-like channels predict.
+
+## Facts, part 1: equal strengths are still learned in lag order
+- System: the bottom system (tied MPS, 4 symbol classes, window 8, χ 32, exact population gradient descent, ε = 0.1) on a planted "flat"
+  law: one dependency at every lag 1–8, all of strength 0.15, plus a strong lag-1 skeleton dependency.
+- In natural text strength falls with lag, so lag and strength are confounded; this law removes the confound.
+- t<sub>50</sub> of I<sub>&gt;k</sub> = 45.1k / 71.6k / 76.9k / 79.5k / 81.9k / 92.8k / 119k steps for k = 1..7: strictly increasing. Every lag is
+  eventually learned (99.5–99.8% of the available information at 400k).
+
+## Facts, part 2: a direct strength intervention
+- Same bottom system, now on the TinyStories-derived 4-class law. Multiply the law by exp(β Σ<sub>t</sub> φ(x<sub>t</sub>) ψ(x<sub>t+6</sub>))
+  (φ = ψ = vowel-class minus consonant-class): this adds exactly β to one lag-6 feature of the true log-odds and leaves the rest of the law
+  as it was (renormalised). Same init for all runs. Track Δa(t): the learned amplitude of that feature in the model's last-position
+  log-probabilities, tilted run minus untilted run. It converges to 0.89–0.97 β.
+  | β | 0.05 | 0.1 | 0.2 | 0.4 |
+  |---|---|---|---|---|
+  | t<sub>50</sub> (steps) | 28.5k | 23.8k | 18.5k | 13.3k |
+  | t<sub>90</sub> (steps) | not reached by 400k | 47.7k | 31.8k | 18.5k |
+- Exponents: d ln t / d ln β = −0.37 (t<sub>50</sub>) and −0.68 (t<sub>90</sub>). Independent Saxe-like modes (learning time ∝
+  1/strength) give −1. Doubling β shortens t<sub>50</sub> only 1.20× / 1.28× / 1.40×.
+- Caveats (collapsible or footnotes):
+  - The exponent drifts between t<sub>50</sub> and t<sub>90</sub>.
+  - The planted feature is learned earlier (t<sub>50</sub> 13–28k) than the law's own long-range information (t<sub>50</sub> of
+    I<sub>&gt;5</sub>: 47.7k), so it may probe a somewhat different object.
+  - −1 is the prediction for independent channels. Coupled saddle dynamics (for example, a late lag that must wait for shorter lags) are
+    not excluded by a shallower exponent; this rules out the independent-channel picture, not saddle dynamics in general.
+  - A hand-built minimal model gives the same picture (interventional exponents of magnitude 0.29–0.41).
+
+## Figures (already built; you write the titles, "look for" lines and captions)
+- `flat`: bottom system, flat law: I<sub>&gt;k</sub>(t)/available vs steps (log axis), k = 1..7, dots at the halfway times.
+- `beta`: log-log: t<sub>50</sub> (filled) and t<sub>90</sub> (open) vs β, with fitted slopes labelled (−0.37, −0.68) and a dashed
+  slope −1 reference line through the β = 0.1 points labelled "independent channels (t ∝ 1/β)".
+
+## Shared definitions (re-introduce briefly whatever this section uses; the reader may land here first)
+- The model: a tied matrix product state (MPS) language model: one shared 3-index core applied at every position; the state after
+  each symbol is a vector of size χ (the bond dimension); the next-symbol prediction is a linear readout plus softmax. Trained by
+  plain gradient descent on cross-entropy from a small balanced initialisation of scale ε (ε = 0.1 unless stated).
+- TinyStories setting: bytes (73 distinct symbols), 16-byte windows, χ = 64, SGD with learning rate 0.02 and batch 512.
+- The slow regime: the long phase after the early saddle-to-saddle escapes (from roughly 30k steps to beyond 1.2M) in which the model
+  slowly learns to use context further back.
+- Long-range information I<sub>&gt;k</sub>(t): the bits per symbol the model gains from context more than k symbols back (its loss when
+  only the last k symbols are kept, by mixing over contexts that share them, minus its loss with the full context). "Lag" = distance
+  back in the sequence. t<sub>50</sub>(k) = the step at which I<sub>&gt;k</sub> reaches half of its final value (t<sub>90</sub>: 90%).
+- Memory length ℓ: the decay length (in symbols) of the influence of past input on the state, ℓ = 1/(λ<sub>1</sub> − λ<sub>2</sub>) from
+  the top two Lyapunov exponents of the products of per-symbol transfer matrices.
+- The bottom system (the end of a simplification ladder, each step removing one ingredient): tied MPS, 4 symbol classes
+  (consonant / vowel / separator / punctuation, obtained by clustering the bytes), window 8, χ = 32, trained by exact population
+  gradient descent (the full expected loss over all 4<sup>9</sup> windows of a fixed law, no sampling), lr 0.02, ε = 0.1. Because the
+  law is enumerable, all information measures are exact there.
+
+
+=== YOUR PREVIOUS DRAFT ===
+{
+ "heading": "Strength does not set lag order, and matters weakly",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>In natural text, correlations weaken with distance back in the sequence (lag), so does our tied MPS language model learn distant context later in the slow regime simply because distant dependencies are weaker? No: in the bottom system, our smallest exactly computable version (4 symbol classes, window 8, χ = 32, exact population gradient descent), equal-strength dependencies are still learned in lag order, with halfway times t<sub>50</sub> rising from 71.6k to 119k steps across lags k = 2..7. Directly varying the strength β of a single lag-6 feature changes learning time with a log-log slope of about −0.4 at halfway and −0.7 at 90%, ruling out independent Saxe-like channels (slope −1) though not coupled saddle dynamics.[^1]</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section: model, exact-gradient bottom system, and information measures",
+   "html": "<ul><li><b>Tied matrix product state (MPS) language model:</b> one shared 3-index core applied at every sequence position; the state after each symbol is a vector of size χ (the bond dimension), and the next-symbol prediction is a linear readout plus softmax. Trained by plain gradient descent on cross-entropy from a small balanced initialisation of scale ε (ε = 0.1 unless stated).</li><li><b>The slow regime:</b> the long phase after the early saddle-to-saddle escapes in which the model slowly learns to use context further back.</li><li><b>The bottom system:</b> the end of a simplification ladder where each step removes one ingredient: a tied MPS on 4 symbol classes (consonant, vowel, separator, punctuation, obtained by clustering the bytes of TinyStories), window 8, χ = 32, trained by exact population gradient descent (the full expected loss over all 4<sup>9</sup> windows of a fixed law, no sampling) with learning rate 0.02 and ε = 0.1. Because the law is enumerable, all information measures are exact.</li><li><b>Long-range information I<sub>&gt;k</sub>(t) and times t<sub>50</sub>, t<sub>90</sub>:</b> I<sub>&gt;k</sub>(t) is the bits per symbol the model gains from context more than k symbols back (its loss when the last k symbols alone are kept, by mixing over contexts that share them, minus its loss with the full context). Lag is distance back in the sequence; t<sub>50</sub> and t<sub>90</sub> are the steps at which a measure reaches 50% and 90% of its final value.</li></ul>"
+  },
+  {
+   "type": "text",
+   "html": "<p>We first plant a law with one dependency of strength 0.15 at every lag 1–8 alongside a strong lag-1 dependency (strength 1); because k = 1 includes that lag-1 link, the ordering of long-range information I<sub>&gt;k</sub> across k = 2..7 is the informative test.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "flat"
+  },
+  {
+   "type": "details",
+   "summary": "Equal-strength planted law: protocol, t<sub>50</sub> table for lags 1–7, and 400k-step saturation",
+   "html": "<p>We train a single run of the bottom system from a single ε = 0.1 initialisation on the planted flat law (one dependency of strength 0.15 at each lag 1–8 plus a lag-1 skeleton dependency of strength 1). Every lag is eventually learned, reaching 99.5–99.8% of the available information by 400k steps, with halfway times t<sub>50</sub> ordered by lag across k = 1..7 (lags k = 3, 4, 5 are separated by 2.6k and 2.4k steps):</p><table><tr><th>Lag cutoff k</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr><tr><td>t<sub>50</sub> of I<sub>&gt;k</sub> (steps)</td><td>45.1k</td><td>71.6k</td><td>76.9k</td><td>79.5k</td><td>81.9k</td><td>92.8k</td><td>119k</td></tr></table>"
+  },
+  {
+   "type": "text",
+   "html": "<p>Next, on the TinyStories-derived 4-class law, we add β to one lag-6 feature of the true log-odds across four β values (0.05 to 0.4) and track the learned feature amplitude Δa(t), which emerges earlier than the law's bulk long-range information.[^2]</p>"
+  },
+  {
+   "type": "figure",
+   "id": "beta"
+  },
+  {
+   "type": "details",
+   "summary": "Lag-6 strength intervention (β): protocol, Δa(t) convergence, and exact t<sub>50</sub> and t<sub>90</sub> values",
+   "html": "<p>In the bottom system on the TinyStories-derived 4-class law (single run per β from the same ε = 0.1 initialisation), we multiply the law by <code>exp(β Σ<sub>t</sub> φ(x<sub>t</sub>) ψ(x<sub>t+6</sub>))</code> with φ = ψ equal to vowel-class minus consonant-class, and renormalise. This adds β to one lag-6 feature of the true log-odds and leaves the rest of the law unchanged. We track Δa(t), the learned amplitude of that feature in the model's last-position log-probabilities (tilted run minus untilted run), which converges to 0.89–0.97 β. Successive doublings of β shorten t<sub>50</sub> by factors of 1.20×, 1.28×, and 1.40×:</p><table><tr><th>Tilt strength β</th><th>0.05</th><th>0.1</th><th>0.2</th><th>0.4</th></tr><tr><td>t<sub>50</sub> (steps)</td><td>28.5k</td><td>23.8k</td><td>18.5k</td><td>13.3k</td></tr><tr><td>t<sub>90</sub> (steps)</td><td>not reached by 400k</td><td>47.7k</td><td>31.8k</td><td>18.5k</td></tr></table>"
+  }
+ ],
+ "figures": {
+  "flat": {
+   "title": "Equal-strength dependencies are still learned in lag order",
+   "look": "Look for the left-to-right ordering of the halfway dots from k = 1 to k = 7, with k = 3, 4, 5 closely spaced near 77k–82k steps.",
+   "caption": "Fraction of available long-range information I<sub>&gt;k</sub>(t)/available versus training steps (log axis) on the planted equal-strength law in the bottom system, coloured from light to dark for lags k = 1..7 with dots marking halfway times t<sub>50</sub>. The slight dip of the k = 7 curve below zero near 80k steps before rising is a real transient."
+  },
+  "beta": {
+   "title": "Learning time scales much more weakly with feature strength β than 1/β",
+   "look": "Look for how much shallower the fitted slopes for t<sub>50</sub> (−0.37) and t<sub>90</sub> (−0.68) are than the two dashed slope −1 reference lines.",
+   "caption": "Halfway time t<sub>50</sub> (filled markers) and 90% time t<sub>90</sub> (open markers) of the tilted lag-6 feature amplitude Δa(t) versus tilt strength β on log-log axes. Solid thin lines show the power-law fits (slopes −0.37 and −0.68), while the two dashed lines show slope −1 references for independent channels (t ∝ 1/β) anchored at the β = 0.1 points of t<sub>50</sub> and t<sub>90</sub>."
+  }
+ },
+ "footnotes": [
+  "Four-point log-log fits give d ln t / d ln β = −0.37 at t<sub>50</sub> and −0.68 at t<sub>90</sub>, so the empirical exponent drifts between halfway and 90% completion; a hand-built minimal model gives a similar picture (interventional exponents of magnitude 0.29–0.41). Because −1 is the prediction for independent channels (learning time ∝ 1/strength), these shallower slopes rule out the independent-channel picture rather than coupled saddle dynamics in general (for example, a late lag that must wait for shorter lags).",
+  "The planted lag-6 feature is learned earlier (t<sub>50</sub> = 13.3k–28.5k steps across β) than the law's own long-range information (t<sub>50</sub> of I<sub>&gt;5</sub> is 47.7k steps), so Δa(t) may probe a somewhat different object."
+ ]
+}
+
+=== REVIEW NOTES ON THAT DRAFT (fix all of these in your own words; keep what works) ===
+- Define "strength" once where planted dependencies first appear: a planted dependency of strength s at lag d adds s·φ(x<sub>t+1−d</sub>)ψ(y) to the log-odds of the next symbol y, where φ and ψ are ±1 patterns over the 4 symbols (so strength is a log-odds coefficient; 0.15–0.25 is weak, 1 is strong).
+- The heading bundles two results; keep it short and make both halves plain, e.g. "Equal strengths are still learned in lag order, and strength matters weakly".
+- Mainline says k = 2..7 while the figure shows k = 1..7: say the figure shows all k and that k = 1 includes the strong lag-1 dependency.
+- Use the same numbers in the mainline as in the figure (−0.37 and −0.68), not "about −0.4 / −0.7".
+- Lags 3, 4, 5 differ by only ~2.5k steps in one run: say "ordered, with k = 3–5 close together".
+- Move the caveat that Δa(t) may probe a different object (learned earlier than the law's own long-range information) into the mainline
+  sentence about the β result in a few words.
+- The fitted-line labels in the β figure overlap a dashed line; I am moving them. No action needed beyond the caption.
+## Editor's guidance for this round (applies to every section)
+- Cold readers now mostly complain that this section refers to things defined elsewhere on the page. That is expected; do not try to
+  re-explain the whole page. Fix only: (a) terms this section's claim depends on (define in a clause), (b) phrases that read as
+  contradictions, (c) any statement stronger than the facts.
+- Do not add length. If you add a clarifying clause, cut something else. Numbers beyond the 1–3 that carry the claim belong in
+  collapsibles.
+- Each experiment here is a single run (one seed, one init) unless the facts say two seeds; say so once, briefly, in a collapsible or a
+  footnote, not in every sentence.

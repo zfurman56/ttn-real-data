@@ -1,0 +1,56 @@
+{
+ "heading": "Strength does not set lag order, and matters weakly",
+ "blocks": [
+  {
+   "type": "text",
+   "html": "<p>In natural text, correlations weaken with distance back in the sequence (lag), so does our tied MPS language model learn distant context later in the slow regime simply because distant dependencies are weaker? No: in the bottom system, our smallest exactly computable version (4 symbol classes, window 8, χ = 32, exact population gradient descent), equal-strength dependencies are still learned in lag order, with halfway times t<sub>50</sub> rising from 71.6k to 119k steps across lags k = 2..7. Directly varying the strength β of a single lag-6 feature changes learning time with a log-log slope of about −0.4 at halfway and −0.7 at 90%, ruling out independent Saxe-like channels (slope −1) though not coupled saddle dynamics.[^1]</p>"
+  },
+  {
+   "type": "details",
+   "summary": "How to read this section: model, exact-gradient bottom system, and information measures",
+   "html": "<ul><li><b>Tied matrix product state (MPS) language model:</b> one shared 3-index core applied at every sequence position; the state after each symbol is a vector of size χ (the bond dimension), and the next-symbol prediction is a linear readout plus softmax. Trained by plain gradient descent on cross-entropy from a small balanced initialisation of scale ε (ε = 0.1 unless stated).</li><li><b>The slow regime:</b> the long phase after the early saddle-to-saddle escapes in which the model slowly learns to use context further back.</li><li><b>The bottom system:</b> the end of a simplification ladder where each step removes one ingredient: a tied MPS on 4 symbol classes (consonant, vowel, separator, punctuation, obtained by clustering the bytes of TinyStories), window 8, χ = 32, trained by exact population gradient descent (the full expected loss over all 4<sup>9</sup> windows of a fixed law, no sampling) with learning rate 0.02 and ε = 0.1. Because the law is enumerable, all information measures are exact.</li><li><b>Long-range information I<sub>&gt;k</sub>(t) and times t<sub>50</sub>, t<sub>90</sub>:</b> I<sub>&gt;k</sub>(t) is the bits per symbol the model gains from context more than k symbols back (its loss when the last k symbols alone are kept, by mixing over contexts that share them, minus its loss with the full context). Lag is distance back in the sequence; t<sub>50</sub> and t<sub>90</sub> are the steps at which a measure reaches 50% and 90% of its final value.</li></ul>"
+  },
+  {
+   "type": "text",
+   "html": "<p>We first plant a law with one dependency of strength 0.15 at every lag 1–8 alongside a strong lag-1 dependency (strength 1); because k = 1 includes that lag-1 link, the ordering of long-range information I<sub>&gt;k</sub> across k = 2..7 is the informative test.</p>"
+  },
+  {
+   "type": "figure",
+   "id": "flat"
+  },
+  {
+   "type": "details",
+   "summary": "Equal-strength planted law: protocol, t<sub>50</sub> table for lags 1–7, and 400k-step saturation",
+   "html": "<p>We train a single run of the bottom system from a single ε = 0.1 initialisation on the planted flat law (one dependency of strength 0.15 at each lag 1–8 plus a lag-1 skeleton dependency of strength 1). Every lag is eventually learned, reaching 99.5–99.8% of the available information by 400k steps, with halfway times t<sub>50</sub> ordered by lag across k = 1..7 (lags k = 3, 4, 5 are separated by 2.6k and 2.4k steps):</p><table><tr><th>Lag cutoff k</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr><tr><td>t<sub>50</sub> of I<sub>&gt;k</sub> (steps)</td><td>45.1k</td><td>71.6k</td><td>76.9k</td><td>79.5k</td><td>81.9k</td><td>92.8k</td><td>119k</td></tr></table>"
+  },
+  {
+   "type": "text",
+   "html": "<p>Next, on the TinyStories-derived 4-class law, we add β to one lag-6 feature of the true log-odds across four β values (0.05 to 0.4) and track the learned feature amplitude Δa(t), which emerges earlier than the law's bulk long-range information.[^2]</p>"
+  },
+  {
+   "type": "figure",
+   "id": "beta"
+  },
+  {
+   "type": "details",
+   "summary": "Lag-6 strength intervention (β): protocol, Δa(t) convergence, and exact t<sub>50</sub> and t<sub>90</sub> values",
+   "html": "<p>In the bottom system on the TinyStories-derived 4-class law (single run per β from the same ε = 0.1 initialisation), we multiply the law by <code>exp(β Σ<sub>t</sub> φ(x<sub>t</sub>) ψ(x<sub>t+6</sub>))</code> with φ = ψ equal to vowel-class minus consonant-class, and renormalise. This adds β to one lag-6 feature of the true log-odds and leaves the rest of the law unchanged. We track Δa(t), the learned amplitude of that feature in the model's last-position log-probabilities (tilted run minus untilted run), which converges to 0.89–0.97 β. Successive doublings of β shorten t<sub>50</sub> by factors of 1.20×, 1.28×, and 1.40×:</p><table><tr><th>Tilt strength β</th><th>0.05</th><th>0.1</th><th>0.2</th><th>0.4</th></tr><tr><td>t<sub>50</sub> (steps)</td><td>28.5k</td><td>23.8k</td><td>18.5k</td><td>13.3k</td></tr><tr><td>t<sub>90</sub> (steps)</td><td>not reached by 400k</td><td>47.7k</td><td>31.8k</td><td>18.5k</td></tr></table>"
+  }
+ ],
+ "figures": {
+  "flat": {
+   "title": "Equal-strength dependencies are still learned in lag order",
+   "look": "Look for the left-to-right ordering of the halfway dots from k = 1 to k = 7, with k = 3, 4, 5 closely spaced near 77k–82k steps.",
+   "caption": "Fraction of available long-range information I<sub>&gt;k</sub>(t)/available versus training steps (log axis) on the planted equal-strength law in the bottom system, coloured from light to dark for lags k = 1..7 with dots marking halfway times t<sub>50</sub>. The slight dip of the k = 7 curve below zero near 80k steps before rising is a real transient."
+  },
+  "beta": {
+   "title": "Learning time scales much more weakly with feature strength β than 1/β",
+   "look": "Look for how much shallower the fitted slopes for t<sub>50</sub> (−0.37) and t<sub>90</sub> (−0.68) are than the two dashed slope −1 reference lines.",
+   "caption": "Halfway time t<sub>50</sub> (filled markers) and 90% time t<sub>90</sub> (open markers) of the tilted lag-6 feature amplitude Δa(t) versus tilt strength β on log-log axes. Solid thin lines show the power-law fits (slopes −0.37 and −0.68), while the two dashed lines show slope −1 references for independent channels (t ∝ 1/β) anchored at the β = 0.1 points of t<sub>50</sub> and t<sub>90</sub>."
+  }
+ },
+ "footnotes": [
+  "Four-point log-log fits give d ln t / d ln β = −0.37 at t<sub>50</sub> and −0.68 at t<sub>90</sub>, so the empirical exponent drifts between halfway and 90% completion; a hand-built minimal model gives a similar picture (interventional exponents of magnitude 0.29–0.41). Because −1 is the prediction for independent channels (learning time ∝ 1/strength), these shallower slopes rule out the independent-channel picture rather than coupled saddle dynamics in general (for example, a late lag that must wait for shorter lags).",
+  "The planted lag-6 feature is learned earlier (t<sub>50</sub> = 13.3k–28.5k steps across β) than the law's own long-range information (t<sub>50</sub> of I<sub>&gt;5</sub> is 47.7k steps), so Δa(t) may probe a somewhat different object."
+ ]
+}
