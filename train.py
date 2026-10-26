@@ -723,7 +723,12 @@ def run(cfg):
     if steer and cfg.get("emb_row_scale_at", "pre") == "pre":
         p = scale_emb_rows(p, cfg, task)
     if cfg["init"] == "small_balanced":
-        p = balance_init(p, cfg, tree)
+        if cfg.get("balance_cpu"):  # opt-in: the min-norm L-BFGS can hang on the GPU at small chi (report 3, 2026-10-25)
+            with jax.default_device(jax.devices("cpu")[0]):
+                p = balance_init(jax.device_put(p, jax.devices("cpu")[0]), cfg, tree)
+            p = jax.device_put(p, jax.devices()[0])
+        else:
+            p = balance_init(p, cfg, tree)
         if cfg.get("init_rank"):
             p = reproject_lowrank(p, cfg, tree)
     elif cfg["init"] != "default":

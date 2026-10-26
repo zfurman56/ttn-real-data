@@ -190,6 +190,17 @@ def g_A3_pairs():
     return out
 
 
+def g_A3_pairs_smallchi():
+    """chi-ladder fingerprint (2026-10-25): the A3 word-pair dose-response at chi 16 and 8 (seeds 0, 1), same recipe."""
+    out = []
+    for chi in (16, 8):
+        for corpus in A3_CORPORA:
+            for seed in (0, 1):
+                cfg = dict(EMG_SGD, name=f"r3_a3_{corpus}_c{chi}_s{seed}", corpus=corpus, seed=seed, chi=chi, balance_cpu=True)
+                out.append(job(cfg, "gpu", gpu_min(160000, sps=420, n_ckpt=31), ["--minnorm-every", "1"], ""))
+    return out
+
+
 GROUPS = {k[2:]: v for k, v in dict(globals()).items() if k.startswith("g_")}
 
 

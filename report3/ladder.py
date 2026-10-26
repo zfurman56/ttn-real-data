@@ -1067,7 +1067,7 @@ if __name__ == "__main__":
     elif cmd == "measure":
         o = measure(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
         print(json.dumps({k: v for k, v in o.items() if not k.startswith("_")}, default=_jdef, indent=1)[:6000])
-    elif cmd not in ("classmap", "assemble", "enum", "export_minimal", "tilt", "classteacher", "planted", "c3"):
+    elif cmd not in ("classmap", "assemble", "enum", "export_minimal", "tilt", "classteacher", "planted", "c3", "sslaws", "ssmodes", "ssanalyse", "flip", "klfsmc", "klfrung", "klfassemble", "smallchi"):
         raise SystemExit(__doc__)
 
 
@@ -1200,6 +1200,11 @@ def assemble():
             teach[s] = t
     notes = json.load(open(os.path.join(CACHE, "notes.json"))) if os.path.exists(os.path.join(CACHE, "notes.json")) else []
     out = dict(_notes=notes, summary_table=[table_line(r) for r in rows], rungs=rows, teacher_profiles=teach)
+    for key, fn in (("stepstone_prereg", "stepstone_prereg.json"), ("stepstone_results", "stepstone_results.json"),
+                    ("flip_prereg", "flip_prereg.json"), ("flip_results", "flip_results.json"), ("kl_fidelity", "kl_fidelity.json"),
+                    ("smallchi_prereg", "smallchi_prereg.json"), ("smallchi_results", "smallchi_results.json")):
+        if os.path.exists(os.path.join(CACHE, fn)):
+            out[key] = json.load(open(os.path.join(CACHE, fn)))
     fc3 = os.path.join(CACHE, "c3_intervention.json")
     if os.path.exists(fc3):
         c3 = json.load(open(fc3))
@@ -1501,3 +1506,492 @@ def c3_intervention(base, tilts):
 
 if __name__ == "__main__" and sys.argv[1] == "c3":
     c3_intervention(sys.argv[2], {r: float(b) for r, b in (x.split("=") for x in sys.argv[3:])})
+
+
+# ============================================================================ stepping-stone study (pre-registered: _dyn/ladder/stepstone_prereg.json)
+def stepstone_laws():
+    os.environ["MINIMAL_CORE"] = os.environ.get("LADDER_CORE", "24")
+    import minimal as MN
+    pre = json.load(open(os.path.join(CACHE, "stepstone_prereg.json")))
+    for nm, modes in pre["laws"].items():
+        modes = [tuple(m) for m in modes]
+        K = max(m[0] for m in modes)
+        P = MN.window_probs(4, K, modes, 9)
+        P = P / P.sum()
+        np.savez(os.path.join(CACHE, "enum", f"{nm}.npz"), P=P, V=4, space=-1, src=f"stepstone {modes}", modes=np.array(modes, float))
+        log(nm, "info beyond k", {k: round(v, 4) for k, v in law_info_beyond(P, 4, 8).items()})
+
+
+if __name__ == "__main__" and sys.argv[1] == "sslaws":
+    stepstone_laws()
+
+
+def ss_modes(run):
+    """Per-mode learned amplitudes a_m(t) / a_m* and exact gains, every checkpoint -> _dyn/ladder/ss/<run>.npz"""
+    cfg = run_cfg(run)
+    law = os.path.basename(cfg["enum_dist"])[:-4]
+    z = np.load(cfg["enum_dist"])
+    modes = [tuple(m) for m in z["modes"]]
+    L = law_of(f"E{law}_n8")
+    X, Pc, Py, V, n = L["X"], L["Pc"], L["Py"], L["V"], 8
+    walsh = lambda S_, V_: np.array([(-1.0) ** bin(int(v) & int(S_)).count("1") for v in range(V_)])  # = minimal.walsh (no x64 import)
+    F = np.stack([walsh(int(pS), V)[X[:, n - int(d)].astype(int)][:, None] * walsh(int(qS), V)[None, :] for d, s, pS, qS in modes], -1)
+    F = F - F.mean(1, keepdims=True)  # [C, V, M]
+    G = np.einsum("c,cym,cyk->mk", Pc, F, F)
+    Gi = np.linalg.inv(G)
+    amp = lambda Z: Gi @ np.einsum("c,cym,cy->m", Pc, F, Z - Z.mean(1, keepdims=True))
+    a_star = amp(np.log(np.maximum(Py, 1e-300)))
+    model = Model(cfg)
+    st, A, GX = [], [], []
+    for s_ in ckpt_steps(run):
+        p = load_params(run, s_)
+        pj = {k: model.jnp.asarray(v, model.jnp.float32) for k, v in p.items()}
+        A.append(amp(model.lp_last(pj, X, V)))
+        GX.append(law_metrics(pj, model, L, V)["gain_x"])
+        st.append(s_)
+    os.makedirs(os.path.join(CACHE, "ss"), exist_ok=True)
+    np.savez(os.path.join(CACHE, "ss", f"{run}.npz"), steps=np.array(st), amp=np.array(A), a_star=a_star, modes=np.array(modes, float),
+             gain_x=np.array(GX))
+    log(run, "a*", np.round(a_star, 3), "final a/a*", np.round(A[-1] / a_star, 3))
+
+
+if __name__ == "__main__" and sys.argv[1] == "ssmodes":
+    ss_modes(sys.argv[2])
+
+
+def ss_analyse():
+    """Per-mode t10/t50/t90, chain delays, eps alignment and the pre-registered verdicts -> _dyn/ladder/stepstone_results.json"""
+    pre = json.load(open(os.path.join(CACHE, "stepstone_prereg.json")))
+    D = {}
+    for f in sorted(os.listdir(os.path.join(CACHE, "ss"))):
+        z = dict(np.load(os.path.join(CACHE, "ss", f)))
+        D[f[:-4]] = z
+    lab = lambda m: f"lag{int(m[0])}" + ("_skel" if m[1] == 1.0 else "") + (f"_p{int(m[2])}{int(m[3])}")
+    def tq(st, y, q):
+        i = np.where(y >= q)[0]
+        return float(st[i[0]]) if len(i) else None
+    res = {"runs": {}}
+    for run, z in D.items():
+        st, A, a = z["steps"].astype(float), z["amp"], z["a_star"]
+        R_ = A / a
+        r = {}
+        for j, m in enumerate(z["modes"]):
+            r[lab(m)] = dict(t10=tq(st, R_[:, j], 0.1), t50=tq(st, R_[:, j], 0.5), t90=tq(st, R_[:, j], 0.9), final=float(R_[-1, j]),
+                             a_star=float(a[j]))
+        res["runs"][run] = r
+    # A: learnability, chain order, delays, eps alignment
+    A_ = {}
+    for law in ("SS2", "SS23", "SS24", "SS25", "SS26"):
+        o = {}
+        for e in ("0.1", "0.03", "0.01"):
+            run = f"r3_SS_{law}_eps{e}"
+            if run not in res["runs"]:
+                continue
+            r = res["runs"][run]
+            tg = r["lag6_p23"]
+            chain = sorted([(int(k[3]), v["t50"]) for k, v in r.items() if k.startswith("lag") and "skel" not in k and not k.endswith("_p31")])
+            sk = r["lag1_skel_p11"]["t50"]
+            stones = [v for _, v in chain if v is not None][:-1]
+            last = max(stones) if stones else None
+            o[e] = dict(target_learnable=bool(tg["t50"] is not None), target_t50=tg["t50"], target_t90=tg["t90"], target_final=tg["final"],
+                        skeleton_t50=sk, last_stone_t50=last, first_stone_t50=(min(stones) if stones else None),
+                        target_delay_after_last_stone=(tg["t50"] - last if tg["t50"] and last else None),
+                        stones_after_skeleton=(last - sk if last and sk else None),
+                        chain_t50=chain, chain_ordered=bool(all(b is not None and a_ is not None and b >= a_ for (_, a_), (_, b) in zip(chain, chain[1:]))),
+                        delays={f"{d1}->{d2}": (b - a_ if a_ and b else None) for (d1, a_), (d2, b) in zip(chain, chain[1:])})
+        # eps alignment of each mode curve onto eps 0.1
+        ref = D.get(f"r3_SS_{law}_eps0.1")
+        al = {}
+        if ref is not None:
+            for e in ("0.03", "0.01"):
+                z = D.get(f"r3_SS_{law}_eps{e}")
+                if z is None:
+                    continue
+                for j, m in enumerate(ref["modes"]):
+                    yr, yy = ref["amp"][:, j] / ref["a_star"][j], z["amp"][:, j] / z["a_star"][j]
+                    t10 = tq(ref["steps"].astype(float), yr, 0.1)
+                    if t10 is None:
+                        continue
+                    f_ = fit_shift_rescale(ref["steps"].astype(float), yr, z["steps"].astype(float), yy, t10, float(z["steps"][-1]))
+                    f_["verdict"] = ("shift" if f_["rms_shift"] < 0.75 * f_["rms_factor"] else "rescale" if f_["rms_factor"] < 0.75 * f_["rms_shift"]
+                                     else "ambiguous")
+                    al[f"{lab(m)}@{e}"] = f_
+            # delay ratios vs eps 0.1
+            rat = {}
+            for e in ("0.03", "0.01"):
+                if e in o and "0.1" in o:
+                    rr = [o[e]["delays"][k] / o["0.1"]["delays"][k] for k in o["0.1"]["delays"]
+                          if o[e]["delays"].get(k) and o["0.1"]["delays"].get(k) and o["0.1"]["delays"][k] > 0]
+                    rat[e] = dict(ratios=rr, median=(float(np.median(rr)) if rr else None),
+                                  seed_clock_prediction=float(np.log(1 / float(e)) / np.log(10)))
+            o["delay_ratio_vs_eps0.1"] = rat
+            for key in ("target_delay_after_last_stone", "skeleton_t50", "last_stone_t50", "target_t50"):
+                o[f"{key}_ratio_vs_eps0.1"] = {e: (o[e][key] / o["0.1"][key] if e in o and o[e][key] and o["0.1"][key] else None)
+                                               for e in ("0.03", "0.01")}
+            o["onset_ratio_vs_eps0.1"] = {e: (o[e]["chain_t50"][0][1] / o["0.1"]["chain_t50"][0][1]
+                                               if e in o and o[e]["chain_t50"] and o[e]["chain_t50"][0][1] and o["0.1"]["chain_t50"][0][1] else None)
+                                          for e in ("0.03", "0.01")}
+        o["alignment"] = al
+        A_[law] = o
+    res["A"] = A_
+    # B: removal of lag 3
+    B_ = {}
+    for e in ("0.1", "0.03"):
+        f0, f1 = res["runs"].get(f"r3_SS_SF7_eps{e}"), res["runs"].get(f"r3_SS_SF7no3_eps{e}")
+        if not (f0 and f1):
+            continue
+        rows = {}
+        for k in f0:
+            if k in f1:
+                a_, b = f0[k]["t50"], f1[k]["t50"]
+                rows[k] = dict(t50_full=a_, t50_no3=b, ratio=(b / a_ if a_ and b else None), final_no3=f1[k]["final"])
+        lo = [v for k, v in rows.items() if int(k[3]) <= 2]
+        hi = [v for k, v in rows.items() if int(k[3]) >= 4]
+        lo_ok = all(v["ratio"] is not None and abs(v["ratio"] - 1) < 0.2 for v in lo)
+        hi_ok = all(v["t50_no3"] is None or (v["ratio"] or 0) >= 1.5 for v in hi)
+        B_[e] = dict(per_mode=rows, lags_1_2_unchanged=lo_ok, lags_ge4_delayed_or_blocked=hi_ok)
+    res["B"] = B_
+    jdump(res, os.path.join(CACHE, "stepstone_results.json"))
+    return res
+
+
+if __name__ == "__main__" and sys.argv[1] == "ssanalyse":
+    r = ss_analyse()
+    for law, o in r["A"].items():
+        print(law, {e: (v["target_t50"], v["chain_t50"]) for e, v in o.items() if e in ("0.1", "0.03", "0.01")}, o.get("delay_ratio_vs_eps0.1"))
+    print(json.dumps(r["B"], default=_jdef)[:2000])
+
+
+def flip_analyse():
+    """eps-signature flip test (pre-registered in flip_prereg.json): C5 fits and per-lag clock for K = 16 / 8 / 4, seeds 0 / 1."""
+    out = {"rows": []}
+    for K in (16, 8, 4):
+        for s in ("", "_s1"):
+            a, b = f"r3_L5_T2c64_K{K}_eps0.1{s}", f"r3_L5_T2c64_K{K}_eps0.03{s}"
+            if not all(os.path.isdir(os.path.join(CACHE, "m", r)) for r in (a, b)):
+                out["rows"].append(dict(K=K, seed=1 if s else 0, status="pending"))
+                continue
+            ra, rb = checklist(a), checklist(b)
+            c = c5(ra, rb)
+            out["rows"].append(dict(K=K, seed=1 if s else 0,
+                                    gain4=dict(rms_shift=c["gain4"]["rms_shift"], rms_rescale=c["gain4"]["rms_factor"], best_shift=c["gain4"]["best_shift"],
+                                               best_factor=c["gain4"]["best_factor"], rms_none=c["gain4"]["rms_none"], verdict=c["gain4"]["verdict"]),
+                                    ell=dict(rms_shift=c["ell"]["rms_shift"], rms_rescale=c["ell"]["rms_factor"], best_shift=c["ell"]["best_shift"],
+                                             best_factor=c["ell"]["best_factor"], rms_none=c["ell"]["rms_none"], verdict=c["ell"]["verdict"]),
+                                    escape_ratio=c["escape_ratio"],
+                                    dln_t50_dk_eps0p1=ra["C2"].get("dln_t50_dk_k1to4"), dln_t50_dk_eps0p03=rb["C2"].get("dln_t50_dk_k1to4")))
+    jdump(out, os.path.join(CACHE, "flip_results.json"))
+    for r in out["rows"]:
+        print(json.dumps(r, default=_jdef))
+    return out
+
+
+if __name__ == "__main__" and sys.argv[1] == "flip":
+    flip_analyse()
+
+
+# ============================================================================ KL fidelity curve down the ladder (function distance to TinyStories)
+KLF = os.path.join(CACHE, "klfid")
+KLF_STEPS = (10000, 20000, 50000, 100000, 200000, 400000)
+TS0, TS1 = "r3_a2_chi64_eps0.1_lr0.02", "r3_d_base_s1"
+
+
+def klf_windows(N=2000):
+    os.makedirs(KLF, exist_ok=True)
+    fn = os.path.join(KLF, "windows.npy")
+    if not os.path.exists(fn):
+        import data as D_
+        arrs, _ = D_.load_text()
+        val = arrs["val"]
+        pos = D_.text_eval_positions(val, 16, N, seed=4242)
+        X, Y = D_.text_windows(val, pos, 16)
+        np.save(fn, np.concatenate([X, Y[:, None]], 1).astype(np.uint8))
+    return np.load(fn)
+
+
+def nearest(run, t):
+    st = np.array(ckpt_steps(run))
+    s = int(st[np.argmin(np.abs(st - t))])
+    return s if abs(s - t) <= 0.15 * t else None
+
+
+def klf_smc(mapname, M=2048, chunk=16, teacher="T2"):
+    """Class-level teacher predictive p(c_{t+1} | c_1..c_t) at EVERY position of the fixed TinyStories windows (byte teacher marginalised over
+    byte histories by SMC, as class_teacher_lp, recording the predictive before each resampling) -> klfid/smc_<teacher>_<map>.npy [N, 16, K]"""
+    import jax
+    import jax.numpy as jnp
+    fn = os.path.join(KLF, f"smc_{teacher}_{mapname}.npy")
+    if os.path.exists(fn):
+        return np.load(fn)
+    W = klf_windows()
+    cm = class_map(mapname)
+    C = cm[W.astype(np.int64)]
+    z = np.load(teacher_file(teacher))
+    p = {k: jnp.asarray(z[str(i)], jnp.float32) for i, k in enumerate(KEYS)}
+    K = int(cm.max()) + 1
+    arrs, meta, V = ts_meta()
+    uni = np.bincount(arrs["train"], minlength=V) / len(arrs["train"])
+    onehot = jnp.asarray(np.eye(K)[cm].T, jnp.float32)
+    lu = jnp.asarray(np.log(np.maximum(uni, 1e-300)), jnp.float32)
+    n = 16
+
+    def run(Cb, key):
+        B = Cb.shape[0]
+        R_ = B * M
+        cls = jnp.repeat(Cb, M, axis=0)
+        key, k0 = jax.random.split(key)
+        x = jax.random.categorical(k0, lu[None, :] + jnp.where(onehot[cls[:, 0]] > 0, 0.0, -1e30)).astype(jnp.int32)
+        h = jnp.broadcast_to(p["h0"], (R_, p["h0"].shape[0]))
+        lg = jnp.zeros(R_)
+        ls = jnp.zeros(R_)
+
+        def consume(h, lg, ls, x):
+            leaf = jnp.concatenate([jnp.ones((R_, 1)), p["emb"][x]], -1)
+            nl = jnp.linalg.norm(leaf, axis=-1)
+            v = jnp.einsum("bi,bj,ijk->bk", h, leaf / nl[:, None], p["A"])
+            vn = jnp.linalg.norm(v, axis=-1, keepdims=True) + 1e-30
+            h, lg, ls = v / vn, lg + jnp.log(vn[:, 0]), ls + jnp.log(nl)
+            zz = ((h @ p["B"]) * jnp.exp(jnp.clip(lg, -60.0, 60.0))[:, None]) * jnp.exp(ls)[:, None]
+            return h, lg, ls, jax.nn.log_softmax(zz, -1)
+
+        h, lg, ls, lpx = consume(h, lg, ls, x)
+        preds = []
+        for t in range(1, n + 1):
+            preds.append((jnp.exp(lpx) @ onehot.T).reshape(B, M, K).mean(1))  # predictive of c_{t+1} (window index t)
+            if t == n:
+                break
+            c = cls[:, t]
+            mask = jnp.where(onehot[c] > 0, 0.0, -1e30)
+            lw = jax.scipy.special.logsumexp(lpx + mask, -1)
+            key, k1, k2 = jax.random.split(key, 3)
+            idx = jax.random.categorical(k1, lw.reshape(B, M)[:, None, :].repeat(M, 1), axis=-1)
+            src = (jnp.arange(B)[:, None] * M + idx).reshape(-1)
+            h, lg, ls, lpx = h[src], lg[src], ls[src], lpx[src]
+            x = jax.random.categorical(k2, lpx + mask).astype(jnp.int32)
+            h, lg, ls, lpx = consume(h, lg, ls, x)
+        return jnp.stack(preds, 1)  # [B, 16, K]
+
+    f = jax.jit(run)
+    out = []
+    key = jax.random.PRNGKey(7)
+    t0 = time.time()
+    for i in range(0, len(C), chunk):
+        key, k = jax.random.split(key)
+        out.append(np.asarray(f(jnp.asarray(C[i:i + chunk], jnp.int32), k)))
+        if i % (chunk * 10) == 0:
+            log("smc", mapname, i, f"{time.time() - t0:.0f}s")
+    P = np.concatenate(out).astype(np.float64)
+    np.save(fn, np.log(np.maximum(P, 1e-30)))
+    return np.load(fn)
+
+
+def _kl(lp, lq):
+    return float(np.mean(np.sum(np.exp(lp) * (lp - lq), -1)) / LN2)
+
+
+def klf_byte_lp(run, step, W):
+    cfg = run_cfg(run)
+    model = Model(cfg)
+    p = load_params(run, step)
+    pj = {k: model.jnp.asarray(v, model.jnp.float32) for k, v in p.items()}
+    return model.lp_all(pj, W[:, :16].astype(np.int64), 73)
+
+
+def klf_ts(run, step):
+    """cached TinyStories-run byte log-probs on the fixed windows"""
+    fn = os.path.join(KLF, f"ts_{run}_{step}.npy")
+    if not os.path.exists(fn):
+        np.save(fn, klf_byte_lp(run, step, klf_windows()).astype(np.float32))
+    return np.load(fn).astype(np.float64)
+
+
+def project(lp_byte, cm):
+    K = int(cm.max()) + 1
+    P = np.exp(lp_byte) @ np.eye(K)[cm]
+    return np.log(np.maximum(P, 1e-30))
+
+
+def class_model_lp(run, step, C, n):
+    """coarse model on class windows; window n: positions < n use the prefix, positions >= n the last n symbols."""
+    cfg = run_cfg(run)
+    model = Model(cfg)
+    V = int(C.max()) + 1 if "enum_dist" not in cfg else int(np.load(cfg["enum_dist"])["V"])
+    V = src_V(parse_src(src_of_cfg(cfg)))
+    p = load_params(run, step)
+    pj = {k: model.jnp.asarray(v, model.jnp.float32) for k, v in p.items()}
+    if n >= 16:
+        return model.lp_all(pj, C[:, :16], V)
+    out = np.zeros((len(C), 16, V))
+    out[:, :n] = model.lp_all(pj, C[:, :n], V)
+    for t in range(n, 16):
+        out[:, t] = model.lp_last(pj, C[:, t - n + 1:t + 1], V)
+    return out
+
+
+def law_lp(law, C, n=8):
+    """enumerated window law's conditionals on class windows (window n: prefix marginals, then the last n symbols)."""
+    z = np.load(os.path.join(CACHE, "enum", f"{law}.npz"))
+    P, V = np.asarray(z["P"], np.float64), int(z["V"])
+    P = P / P.sum()
+    out = np.zeros((len(C), 16, V))
+    for t in range(16):
+        L_ = min(t + 1, n)
+        Pm = P.reshape(V ** (L_ + 1), -1).sum(1).reshape(V ** L_, V)
+        Pm = Pm / np.maximum(Pm.sum(1, keepdims=True), 1e-300)
+        ctx = C[:, t - L_ + 1:t + 1].astype(np.int64)
+        out[:, t] = np.log(np.maximum(Pm[np.ravel_multi_index(ctx.T, (V,) * L_)], 1e-30))
+    return out
+
+
+KLF_RUNGS = {  # rung: (run, twin TS run, map or None, window, target kind, target name)
+    "L2": ("r3_st_T2_eps0.1", TS0, None, 16, "byte", "T2"),
+    "L3": ("r3_st_T1_eps0.1_s1", TS1, None, 16, "byte", "T1"),
+    "L4a": ("r3_L4_A64c32_eps0.1", TS0, None, 16, "byte", "A64"),
+    "L4b": ("r3_L4_A32c16_eps0.1", TS0, None, 16, "byte", "A32"),
+    "L4c": ("r3_L4_A16c8_eps0.1", TS0, None, 16, "byte", "A16"),
+    "Ls-untied": ("r3_Ls_T1_untied_s1", TS1, None, 16, "byte", "T1"),
+    "Ls-mse": ("r3_Ls_T1_mse_s1", TS1, None, 16, "byte", "T1"),
+    "L5a": ("r3_L5_T2c64_K32_eps0.1", TS0, "A16K32", 16, "smc", "T2"),
+    "L5b": ("r3_L5_T2c64_K16_eps0.1", TS0, "A16K16", 16, "smc", "T2"),
+    "L5c": ("r3_L5_T2c64_K4_eps0.1", TS0, "A16K4", 16, "smc", "T2"),
+    "L6": ("r3_L6_T2c64_K4_eps0.1_n8", TS0, "A16K4", 8, "law", "T2K4w8"),
+    "L6-c32": ("r3_L6_T2c32_K4_eps0.1_n8", TS0, "A16K4", 8, "law", "T2K4w8"),
+    "L6-c16": ("r3_L6_T2c16_K4_eps0.1_n8", TS0, "A16K4", 8, "law", "T2K4w8"),
+    "L7-gd": ("r3_L7_T2K4w8_c32_gd_eps0.1", TS0, "A16K4", 8, "law", "T2K4w8"),
+    "L7-sgd": ("r3_L7_T2K4w8_c32_sgd_eps0.1", TS0, "A16K4", 8, "law", "T2K4w8"),
+    "L8-untied": ("r3_L8_T2K4w8_c32_untied_eps0.1", TS0, "A16K4", 8, "law", "T2K4w8"),
+    "L8-mse": ("r3_L8_T2K4w8_c32_mse_eps0.1", TS0, "A16K4", 8, "law", "T2K4w8"),
+    "L8-definit": ("r3_L8_T2K4w8_c32_definit_eps0.1", TS0, "A16K4", 8, "law", "T2K4w8"),
+}
+
+
+def klf_rung(rid):
+    run, twin, mp, n, tk, tname = KLF_RUNGS[rid]
+    W = klf_windows()
+    other = TS1 if twin == TS0 else TS0
+    cm = class_map(mp) if mp else None
+    C = cm[W.astype(np.int64)] if mp else None
+    if tk == "byte":
+        z = np.load(teacher_file(tname))
+        pT = {k: np.asarray(z[str(i)], np.float64) for i, k in enumerate(KEYS)}
+        model = Model({"model": "mpslm", "loss": "ce"})
+        tgt = model.lp_all({k: model.jnp.asarray(v, model.jnp.float32) for k, v in pT.items()}, W[:, :16].astype(np.int64), 73)
+    elif tk == "smc":
+        tgt = klf_smc(mp)
+    else:
+        tgt = law_lp(tname, C, n)
+    rows = {}
+    for t in KLF_STEPS:
+        s_m, s_t, s_o = nearest(run, t), nearest(twin, t), nearest(other, t)
+        if s_m is None or s_t is None:
+            continue
+        lt = klf_ts(twin, s_t)
+        lo = klf_ts(other, s_o) if s_o else None
+        if mp:
+            lt, lo = project(lt, cm), (project(lo, cm) if lo is not None else None)
+            lm = class_model_lp(run, s_m, C, n)
+        else:
+            lm = klf_byte_lp(run, s_m, W)
+        rows[f"{t // 1000}k"] = dict(kl_ts_model=_kl(lt, lm), kl_seed_noise=(_kl(lt, lo) if lo is not None else None),
+                                     kl_floor_ts_target=_kl(lt, tgt), kl_target_model=_kl(tgt, lm), steps=[s_m, s_t, s_o])
+    out = dict(rung=rid, run=run, twin=twin, map=mp, window=n, target=f"{tk}:{tname}", curve=rows)
+    jdump(out, os.path.join(KLF, f"rung_{rid}.json"))
+    log(rid, {k: {a: round(b, 4) for a, b in v.items() if isinstance(b, float)} for k, v in rows.items()})
+    return out
+
+
+if __name__ == "__main__" and sys.argv[1] == "klfsmc":
+    klf_windows()
+    klf_smc(sys.argv[2])
+if __name__ == "__main__" and sys.argv[1] == "klfrung":
+    for r in sys.argv[2:]:
+        klf_rung(r)
+
+
+def klf_assemble():
+    out = {"_method": "Fixed set of 2000 TinyStories val windows (seed 4242), all 16 positions. Byte rungs: KL(TS twin(t) || model(t)) per next byte. "
+                      "Class rungs: text mapped to classes; TS next-byte prediction (full byte context) projected onto classes by summing byte "
+                      "probabilities; coarse model predicts from the class context (window-8 rungs: the last 8 classes). Yardsticks on the same "
+                      "windows, projected identically: seed noise = KL(TS twin || other TS seed); floor = KL(TS twin || the rung's own target) "
+                      "(byte teacher / class-level teacher by SMC, M=2048, T2 byte teacher marginalised over byte histories / enumerated window-8 "
+                      "law); model-to-target = KL(target || model). Twin = TS seed 0 (r3_a2_chi64_eps0.1_lr0.02) for seed-0 rungs, TS seed 1 "
+                      "(r3_d_base_s1) for the seed-1 rungs (L3, untied, squared loss). Bits per symbol, averaged over positions.", "rungs": {}}
+    for rid in KLF_RUNGS:
+        fn = os.path.join(KLF, f"rung_{rid}.json")
+        if not os.path.exists(fn):
+            out["rungs"][rid] = {"status": "pending"}
+            continue
+        d = json.load(open(fn))
+        c = d["curve"]
+        last = c.get("400k") or c[list(c)[-1]]
+        m, s, f_, tm = last["kl_ts_model"], last["kl_seed_noise"], last["kl_floor_ts_target"], last["kl_target_model"]
+        ex = m - f_
+        if m <= (s or 0):
+            v = f"within TS seed noise ({m:.3f} vs {s:.3f} bits)"
+        elif ex < 0:
+            v = (f"closer to TS than its own target is: {m:.3f} vs floor {f_:.3f} (seed noise {s:.3f}); the target (class-level teacher) is not "
+                 f"the ideal coarse predictor, so the floor is not a strict bound here")
+        elif ex <= max(0.25 * (s or 0), 0.01):
+            v = (f"at its information floor: {m:.3f} = floor {f_:.3f} + {ex:.3f}; the floor itself is {f_ / max(s, 1e-9):.1f}x TS seed noise "
+                 f"({s:.3f}), i.e. the gap is the coarse context/target, not the dynamics")
+        else:
+            v = (f"above both: {m:.3f} vs seed noise {s:.3f} and floor {f_:.3f} (excess {ex:.3f} bits; model->target {tm:.3f})")
+        out["rungs"][rid] = dict(run=d["run"], twin=d["twin"], map=d["map"], window=d["window"], target=d["target"], curve=c, verdict=v)
+    jdump(out, os.path.join(CACHE, "kl_fidelity.json"))
+    for k, v in out["rungs"].items():
+        print(k, v.get("verdict", v.get("status")))
+    return out
+
+
+if __name__ == "__main__" and sys.argv[1] == "klfassemble":
+    klf_assemble()
+
+
+# ============================================================================ same-size TinyStories twins for the small-chi students
+SC = {32: dict(ts=("r3_TS_chi32_s0", "r3_TS_chi32_s1"), st=("r3_L4_A64c32_eps0.1", "r3_L4_A64c32_eps0.1_s1"), old=0.241),
+      16: dict(ts=("r3_TS_chi16_s0", "r3_TS_chi16_s1"), st=("r3_L4_A32c16_eps0.1", "r3_L4_A32c16_eps0.1_s1"), old=0.589)}
+
+
+def smallchi_analyse():
+    W = klf_windows()
+    out = {"a_checklist": {}, "b_kl": {}, "c_rebaseline": {}, "verdicts": {}}
+    pick = lambda o: dict(ell_at=o["C1"]["ell_at"], ell_slope_40_130k=o["C1"]["ell_slope_40_130k"], ell_slope_130k_end=o["C1"]["ell_slope_130k_end"],
+                          gain4_at=o["C1"]["gain4_at"], gain_final_by_k=o["C1"]["gain_final_by_k"], C1=o["C1"]["verdict"],
+                          t50_by_k=o["C2"]["t50_by_k"], dln_t50_dk=o["C2"].get("dln_t50_dk_k1to4"), final_bits=o["C0"]["final_bits"])
+    for r in ("r3_a2_chi64_eps0.1_lr0.02", "r3_d_base_s1", "r3_c_rankfix22k") + SC[32]["ts"] + SC[16]["ts"] + SC[32]["st"] + SC[16]["st"]:
+        try:
+            out["a_checklist"][r] = pick(checklist(r))
+        except Exception as ex:
+            out["a_checklist"][r] = {"error": repr(ex)[:200]}
+    for chi, d in SC.items():
+        rows = {}
+        for t in KLF_STEPS:
+            row = {}
+            for s in (0, 1):
+                tw, st = d["ts"][s], d["st"][s]
+                a, b = nearest(tw, t), nearest(st, t)
+                if a and b:
+                    row[f"kl_twin_student_s{s}"] = _kl(klf_ts(tw, a), klf_byte_lp(st, b, W))
+            a, b = nearest(d["ts"][0], t), nearest(d["ts"][1], t)
+            if a and b:
+                row["seed_noise_same_chi"] = _kl(klf_ts(d["ts"][0], a), klf_ts(d["ts"][1], b))
+            a, b = nearest(TS0, t), nearest(TS1, t)
+            row["seed_noise_chi64"] = _kl(klf_ts(TS0, a), klf_ts(TS1, b))
+            rows[f"{t // 1000}k"] = row
+        out["b_kl"][f"chi{chi}"] = rows
+        late = [rows[k] for k in ("100k", "200k", "400k") if k in rows]
+        flags = [r_[f"kl_twin_student_s{s}"] <= r_["seed_noise_same_chi"] for r_ in late for s in (0, 1)
+                 if f"kl_twin_student_s{s}" in r_ and "seed_noise_same_chi" in r_]
+        out["verdicts"][f"chi{chi}"] = ("faithful" if flags and all(flags) else "unfaithful" if flags and not any(flags) else "partial") + \
+            f" ({sum(flags)}/{len(flags)} late points at or below same-chi seed noise)"
+        r4 = rows.get("400k", {})
+        out["c_rebaseline"][f"chi{chi}"] = dict(old_distance_to_chi64_TS=d["old"], same_size_twin_s0=r4.get("kl_twin_student_s0"),
+                                                same_size_twin_s1=r4.get("kl_twin_student_s1"), same_chi_seed_noise=r4.get("seed_noise_same_chi"),
+                                                fraction_removed_s0=(1 - r4["kl_twin_student_s0"] / d["old"]) if "kl_twin_student_s0" in r4 else None)
+    jdump(out, os.path.join(CACHE, "smallchi_results.json"))
+    print(json.dumps({k: out[k] for k in ("b_kl", "c_rebaseline", "verdicts")}, default=_jdef, indent=0)[:4000])
+    return out
+
+
+if __name__ == "__main__" and sys.argv[1] == "smallchi":
+    smallchi_analyse()

@@ -68,6 +68,16 @@ def spec(name):
         if "T" in extra:  # T<k>: steps in thousands (checkpoint spacing scaled)
             c["steps"] = int(extra["T"]) * 1000
             c["ckpt_every"] = int(2650 * c["steps"] / 400000)
+    # stepping-stone study: r3_SS_<law>_eps<e> (exact GD, chi 32, 600k steps)
+    elif name.startswith("r3_SS_"):
+        law, eps = name[6:].rsplit("_eps", 1)
+        c.update(enum_dist=f"{R}/ladder/enum/{law}.npz", chi=32, init_scale=float(eps), n=8, exact_gd=True, steps=600000,
+                 ckpt_every=3975)
+    # same-size TinyStories twins: r3_TS_chi<chi>_s<seed>[_eps<e>] (r3_a2 recipe exactly, eps 0.1 unless given)
+    elif name.startswith("r3_TS_chi"):
+        chi, rest = name[9:].split("_s", 1)
+        seed, eps = (rest.split("_eps") + ["0.1"])[:2]
+        c.update(chi=int(chi), seed=int(seed), init_scale=float(eps))
     elif name == "r3_Ls_T1_untied_s1":
         c.update(teacher=f"{ST}/T1.npz", model="mpslm_untied", seed=1, init_scale=0.1)
     elif name == "r3_Ls_T1_mse_s1":
