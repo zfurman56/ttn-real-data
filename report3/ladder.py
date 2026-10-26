@@ -117,6 +117,8 @@ def src_of_cfg(cfg):
     n = int(cfg.get("n", 16))
     if cfg.get("enum_dist"):
         return f"E{os.path.basename(cfg['enum_dist'])[:-4]}_n{n}"
+    if cfg.get("corpus"):  # reset ladder (2026-10-26): data/corpora/<corpus>.npz; '_' -> '-' so the src key stays '_'-separated
+        return f"C{cfg['corpus'].replace('_', '-')}_n{n}"
     if not cfg.get("teacher"):
         return f"TS_n{n}"
     key = os.path.basename(cfg["teacher"])[:-4]
@@ -136,6 +138,9 @@ def parse_src(src):
     s = dict(key=src, n=n, teacher=None, markov=None, temp=1.0, classes=None, enum=None)
     if parts[0] == "TS":
         s["kind"] = "TS"
+    elif parts[0].startswith("C"):
+        s["kind"] = "corpus"
+        s["corpus"] = parts[0][1:].replace("-", "_")
     elif parts[0].startswith("E"):
         s["kind"] = "enum"
         s["enum"] = os.path.join(CACHE, "enum", f"{'_'.join(parts[:-1])[1:]}.npz")
@@ -245,8 +250,11 @@ def enum_draw(S, N, seed, with_lp=False):
 
 
 def draw_windows(S, N, seed, with_lp=False):
-    if S["kind"] == "TS":
-        arrs, _, _ = ts_meta()
+    if S["kind"] in ("TS", "corpus"):
+        if S["kind"] == "TS":
+            arrs, _, _ = ts_meta()
+        else:
+            arrs = np.load(os.path.join(ROOT, "data", "corpora", S["corpus"] + ".npz"))
         a = arrs["train"] if seed < 500 else arrs["val"]
         rng = np.random.default_rng(seed)
         pos = rng.integers(0, len(a) - S["n"] - 1, N)
@@ -284,7 +292,7 @@ def prep(src):
     fpool = os.path.join(d, "pool.npy")
     if not os.path.exists(fpool):
         t0 = time.time()
-        P, _ = draw_windows(S, NPOOL, seed=77 if S["kind"] == "TS" else 4242, with_lp=False)
+        P, _ = draw_windows(S, NPOOL, seed=77 if S["kind"] in ("TS", "corpus") else 4242, with_lp=False)
         np.save(fpool, P)
         log(src, "pool", P.shape, f"{time.time() - t0:.0f}s")
     fm = os.path.join(d, "matched.npz")

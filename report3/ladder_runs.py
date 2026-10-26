@@ -65,6 +65,9 @@ def spec(name):
         extra = {p[0]: p[1:] for p in parts[4:]}
         if "s" in extra:
             c["seed"] = int(extra["s"])
+        if "C" in extra:  # C<c>: global-norm clipping (reset-ladder bottom rung BW*, 2026-10-26: deterministic transitions)
+            c["clip"] = float(extra["C"])
+            c["balance_cpu"] = True
         if "T" in extra:  # T<k>: steps in thousands (checkpoint spacing scaled)
             c["steps"] = int(extra["T"]) * 1000
             c["ckpt_every"] = int(2650 * c["steps"] / 400000)
@@ -73,6 +76,18 @@ def spec(name):
         law, eps = name[6:].rsplit("_eps", 1)
         c.update(enum_dist=f"{R}/ladder/enum/{law}.npz", chi=32, init_scale=float(eps), n=8, exact_gd=True, steps=600000,
                  ckpt_every=3975)
+    # reset ladder (2026-10-26): r3_W<chi>_<corpus>_s<seed>[_eps<e>] = the r3_a2 recipe on data/corpora/<corpus>.npz
+    elif name.startswith("r3_W"):
+        chi, rest = name[4:].split("_", 1)
+        corpus, rest = rest.rsplit("_s", 1)
+        seed, *opt = rest.split("_")
+        opt = {o[:3] if o.startswith("eps") else o[:2]: o[3:] if o.startswith("eps") else o[2:] for o in opt}
+        c.update(corpus=corpus, chi=int(chi), seed=int(seed), init_scale=float(opt.get("eps", 0.1)), balance_cpu=True)
+        if "lr" in opt:  # _lr<x>: lower lr with lr*steps (and the checkpoint grid) held at the r3_a2 values
+            f = 0.02 / float(opt["lr"])
+            c.update(lr=float(opt["lr"]), steps=int(400000 * f), ckpt_every=int(2650 * f), ckpt_dense=[int(250 * f), int(25000 * f)])
+        if "cl" in opt:  # _clip<c>: global-norm gradient clipping at c (the K=10 corpus diverges at its first escape without it)
+            c["clip"] = float(opt["cl"][2:])
     # same-size TinyStories twins: r3_TS_chi<chi>_s<seed>[_eps<e>] (r3_a2 recipe exactly, eps 0.1 unless given)
     elif name.startswith("r3_TS_chi"):
         chi, rest = name[9:].split("_s", 1)
