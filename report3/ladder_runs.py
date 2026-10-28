@@ -68,6 +68,12 @@ def spec(name):
         if "C" in extra:  # C<c>: global-norm clipping (reset-ladder bottom rung BW*, 2026-10-26: deterministic transitions)
             c["clip"] = float(extra["C"])
             c["balance_cpu"] = True
+        if "U" in extra:  # U: untied student (exact GD on the untied MPS LM; realizable-teacher study, 2026-10-27)
+            c["model"] = "mpslm_untied"
+        if "D" in extra:  # D<d>: leaf dimension (d = V = 4: no redundant input-leg directions)
+            c["d"] = int(extra["D"])
+        if "W" in extra:  # W<sigma>: warm start at the gauge-fixed teacher plus relative noise sigma (report3/realiz.py warm)
+            c["init_params"] = f"{R}/ladder/enum/{en}_warm{extra['W']}{'_U' if 'U' in extra else ''}_s{c.get('seed', 0)}.npz"
         if "T" in extra:  # T<k>: steps in thousands (checkpoint spacing scaled)
             c["steps"] = int(extra["T"]) * 1000
             c["ckpt_every"] = int(2650 * c["steps"] / 400000)

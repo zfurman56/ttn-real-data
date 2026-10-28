@@ -766,8 +766,9 @@ def run(cfg):
         raise ValueError(cfg["opt"])
     state = opt.init(p)
 
-    if cfg.get("exact_gd"):  # opt-in (enum_dist, tied mpslm, CE): exact population gradient of the every-position CE
-        assert cfg.get("enum_dist") and cfg["model"] == "mpslm" and cfg.get("loss") == "ce"
+    if cfg.get("exact_gd"):  # opt-in (enum_dist, tied or untied mpslm, CE): exact population gradient of the every-position CE
+        assert cfg.get("enum_dist") and cfg["model"] in ("mpslm", "mpslm_untied") and cfg.get("loss") == "ce"
+        untied_ = cfg["model"] == "mpslm_untied"
         Vn, nn_ = task["V"], cfg["n"]
         Pw = np.asarray(np.load(cfg["enum_dist"])["P"], np.float64)
         Pw = Pw / Pw.sum()
@@ -775,17 +776,18 @@ def run(cfg):
         Pm = [jnp.asarray(Pw.reshape(Vn ** (t + 2), -1).sum(1).reshape(Vn ** (t + 1), Vn), jnp.float32) for t in range(nn_)]
 
         def pop_loss(p, x, y):  # prefix-tree contraction with mpslm_apply's arithmetic (normalised state, log-norm, leaf norms)
-            leaf = jnp.concatenate([jnp.ones((Vn, 1)), p["emb"]], -1)
-            nl = jnp.linalg.norm(leaf, axis=-1)
-            leafn = leaf / nl[:, None]
-            h, lg, ls, tot = p["h0"][None], jnp.zeros(1), jnp.zeros(1), 0.0
+            h, lg, ls, tot = p["h0"][None], jnp.zeros(1), jnp.zeros(1), 0.0  # untied: position t uses A[t], B[t], emb[t]
             for t in range(nn_):
-                v = jnp.einsum("pi,xj,ijk->pxk", h, leafn, p["A"]).reshape(-1, h.shape[-1])
+                At, Bt, Et = (p["A"][t], p["B"][t], p["emb"][t]) if untied_ else (p["A"], p["B"], p["emb"])
+                leaf = jnp.concatenate([jnp.ones((Vn, 1)), Et], -1)
+                nl = jnp.linalg.norm(leaf, axis=-1)
+                leafn = leaf / nl[:, None]
+                v = jnp.einsum("pi,xj,ijk->pxk", h, leafn, At).reshape(-1, h.shape[-1])
                 vn = jnp.linalg.norm(v, axis=-1) + 1e-30
                 h = v / vn[:, None]
                 lg = jnp.repeat(lg, Vn) + jnp.log(vn)
                 ls = jnp.repeat(ls, Vn) + jnp.tile(jnp.log(nl), ls.shape[0])
-                z = (h @ p["B"]) * jnp.exp(jnp.clip(lg, -60.0, 60.0))[:, None] * jnp.exp(ls)[:, None]
+                z = (h @ Bt) * jnp.exp(jnp.clip(lg, -60.0, 60.0))[:, None] * jnp.exp(ls)[:, None]
                 tot = tot - jnp.sum(Pm[t] * jax.nn.log_softmax(z, -1))
             return tot / nn_
         step_loss = pop_loss

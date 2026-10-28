@@ -58,7 +58,7 @@ from ladder import KEYS, RESULTS, ckpt_steps, jdump, log, run_cfg  # noqa: E402
 OUTD = os.path.join(HERE, "data", "quadfc")
 os.makedirs(OUTD, exist_ok=True)
 RUNS = {"chi16": "r3_TS_chi16_s0", "chi64": "r3_a2_chi64_eps0.1_lr0.02"}
-T0S = (50350, 100700)
+T0S = (50350, 100700, 198750, 299450)
 NPANEL, CHUNK, PANEL_SEED, T_MIN = 131072, 4096, 20261026, 30000
 PANEL_ALT = int(os.environ.get("QF_PANEL_ALT", "0"))  # > 0: an independent train panel (panel-resampling check of the spectrum)
 LN2 = np.log(2.0)
