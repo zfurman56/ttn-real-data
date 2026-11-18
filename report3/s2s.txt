@@ -1,0 +1,2099 @@
+Note: AI slop, do not
+take too seriously
+
+Saddle-to-saddle dynamics of tree tensor networks
+on the balanced manifold
+
+Research note, October 13, 2026
+Abstract
+We study gradient flow on tree tensor networks (TTNs) trained from a small initialization on
+a target that is a sum of orthonormal basis tensors. We combine two notes: the main note (TS),
+which solves the balanced dynamics of a three-core TTN and reduces rank-one channels on any
+tree to an orientation flow and quadratures, and the saddle-order note (SO), which computes the
+order of the saddle at which one component of the target has been learned. On the three-core
+model the two describe the same saddles: the Hessian block of SO has the linear rates of TS, and
+the order-three descent of SO is the creation of a mode in TS. We then find an exact invariant
+manifold of the flow on any tree, carrying a learned channel and one dormant channel on a
+Steiner subtree. On it the flow reduces to three amplitudes and an orientation flow, and exact
+identities show that both channels run on a common clock, set by the cores they share. We solve
+the orientation flow of the dormant channel in closed form for any number of input-carrying
+cores. For a two-component target this describes the whole saddle-to-saddle trajectory: the
+escape time from the saddle, with an explicit geometric factor; the plateau between the two
+acquisitions, which recovers the leading-order law of SO and extends it to non-aligned starts; the
+duration and end state of the transition, in which the shared cores rebalance; and the resulting
+change in the clocks of components not yet learned. For targets with more components we state
+a conjectural budget rule: a dormant channel that sees a single component is acquired when
+its own clock exhausts a budget. Under the conditions of SO, at a saddle with one learned
+component, components are then acquired in order of locality on the tree before order of weight.
+A learned component can also serve as a stepping stone for later ones, so budgets must be
+recomputed at each saddle, and a dormant channel that sees several components is acquired as
+the strongest of them. Simulations of full TTNs confirm the exact statements to integration
+accuracy, the asymptotic ones with bounded remainders, and the budget rule to 0.02% in isolated
+three-component examples. They also show long stalls when the bond dimension equals the rank
+of the target. We end with research questions.
+
+Contents
+1 Introduction and summary
+1.1 Main results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+1.2 Assumptions and what they mean . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+2
+3
+4
+
+2 Setting
+2.1 Tree tensor networks and gradient flow . . . . . . . . . . . . . . . . . . . . . . . . . .
+2.2 Basis targets, saddles and their order . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2.3 The three-core model . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+5
+5
+6
+7
+
+3 How the two notes fit together
+
+7
+1
+
+4 An exact reduction: the two-channel manifold
+
+8
+
+5 Near the saddle: a common clock and the plateaus
+5.1 The common clock . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+5.2 The orientation of a dormant channel . . . . . . . . . . . . . . . . . . . . . . . . . . .
+5.3 Escape from a saddle . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+5.4 Plateaus from a small initialization . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+10
+10
+11
+12
+12
+
+6 Away from the saddle: transitions
+6.1 Where a transition ends . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+6.2 How a transition proceeds . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+6.3 How a transition changes the other clocks . . . . . . . . . . . . . . . . . . . . . . . .
+
+13
+13
+13
+14
+
+7 Saddle-to-saddle sequences
+7.1 Isolated channels and the budget rule . . . . . . . . . . . . . . . . . . . . . . . . . .
+7.2 Consequences at a one-component saddle . . . . . . . . . . . . . . . . . . . . . . . .
+7.3 Relative orders and stepping stones . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+7.4 Bond capacity . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+15
+15
+15
+16
+17
+
+8 Numerical evidence
+
+17
+
+9 Research questions
+
+19
+
+A Proofs
+A.1 Proposition 4.2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.2 Proposition 5.2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.3 Corollaries 5.4 and 5.5 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.4 Propositions 6.1 and 6.2(i) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.5 Proposition 7.2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+20
+20
+21
+21
+22
+23
+
+1
+
+Introduction and summary
+
+From a small initialization, gradient flow on a deep linear network (DLN) learns the singular modes
+of its target one at a time, and stalls near a saddle point before each (Saxe et al., 2014; Jacot et al.,
+2021). All plateaus have the same exponent, σ −(K−2) for a depth K and an initialization scale σ,
+because every mode needs every layer. Tree tensor networks also learn from a small initialization
+in a saddle-to-saddle fashion (Razin et al., 2022; Furman et al., 2026), but each of their cores sees
+only some of the inputs. Once a first component of the target has been learned, most cores are
+large, and the next component only needs the cores of a subtree to grow from small values. The
+saddle-order note (SO) makes this precise. At the saddle at which one basis-tensor component j has
+been learned, the order of the saddle is the number kr of cores of the smallest subtree that connects
+the cores on which an unlearned component r differs from j, and the plateau before r lasts a time
+proportional to σ −(kr −2) , or to log(1/σ) if kr = 2 [SO, Theorem 1 and eq. (10)].
+The main note (TS) approaches the same flow from the opposite end. On the balanced manifold,
+where the conserved quantities of the flow vanish, it solves the dynamics of a three-core TTN for
+aligned modes and for a non-aligned channel of bond rank one, reduces a rank-one channel of any
+tree to an autonomous orientation flow and quadratures, and computes the linear rates of the
+three-core model at its critical points [TS, Sections 3.6 and 4].
+
+2
+
+This note combines the two to describe a whole saddle-to-saddle trajectory on the balanced
+manifold, both near the saddles, where the plateaus are spent, and away from them, during the
+transitions. Each statement is labelled as exact, as a leading-order asymptotic, as an approximation, or as a numerical observation. The numerical checks, in checks/s2s_checks.py and
+checks/s2s_symbolic.py, are summarized in Section 8.
+
+1.1
+
+Main results
+
+Throughout, the target is W ⋆ = r sr Ur , a sum of distinct products of standard basis vectors with
+weights sr > 0, as in SO; K is the number of cores, σ the initialization scale, j the component
+learned first, and, for a component r, S is the Steiner subtree of the cores on which r differs from j,
+with k = |S| cores (Section 2).
+P
+
+R1. The two notes describe the same saddles (Section 3). The three-core model of TS is
+the binary tree with four sites of SO. At its saddle with one learned mode, the rotation block
+1/3
+Hrot = sj (sj I − M1 ) of SO has exactly the rates of [TS, Proposition 4.4(iii)–(iv)]; the descent
+of order two is the hyperbolic instability of TS (an unlearned mode stronger than the learned
+one), and the descent of order three along a new channel is the degenerate creation of a mode,
+with the same escape time. TS contributes what SO does not compute: balance, the motion
+of the dormant directions, and a geometric factor in the escape time. SO contributes what a
+three-core model cannot show: the order depends on the tree.
+R2. An exact reduction on any tree (Proposition 4.2). For a target sj Uj + sr Ur , possibly with
+further components that differ from Uj on at least two cores outside S, the set of parameters
+with one learned channel on all cores and one dormant channel on S is invariant under gradient
+flow. On it the flow reduces to three amplitudes, a for the learned channel off S, x for the
+learned channel on S and b for the dormant channel, and to the directions of the dormant
+channel on the cores of S that carry inputs. On the balanced manifold, a2 = x2 + b2 : the cores
+off S are shared by both channels.
+R3. A common clock (Proposition 5.1). With C(t) :=
+
+R t K−k
+, exactly,
+0a
+
+d −(k−2)
+d −(k−2)
+x
+= −(k − 2)(sj − ωj ),
+b
+= −(k − 2)(ρ − ωr ),
+dC
+dC
+where ωj and ωr are the amplitudes of the two channels and ρ is the signal seen by the dormant
+one. Both channels run on the clock C, which is set by the K − k shared cores, and the direction
+of the dormant channel follows an autonomous flow in a time that is a function of C alone.
+While j is being learned, the dormant channel therefore grows and rotates on the same clock.
+This is the origin of the factor 1 − sr /sj in the plateau law of SO, and the identities make that
+law exact up to O(1) in the clock C.
+R4. Closed-form alignment and the geometric factor (Proposition 5.2). For the signal of a
+basis component, we solve the orientation flow for any number m of input-carrying cores in S
+(TS solved it for m = 2 and treated equal overlaps for m ≥ 3): Reach overlap pv of the dormant
+τ
+
+direction with its target satisfies 1 − pv (τ )2 = (1 − pv (0)2 ) e−2 0 ρ . The escape time involves
+Iκ =
+
+1
+sr
+
+Z 1
+0
+
+uκ−1
+
+Y
+
+1 − cv u2
+
+−1/2
+
+du,
+
+cv = 1 − pv (0)2 ,
+
+κ = k − 2,
+
+v
+
+which equals 1/(κsr ) for an aligned start. Misalignment multiplies it by a factor of order
+D(m−2)/2 when the overlaps are of order D−1/2 , D being the dimension of the physical legs,
+and m ≥ 3; for k = 2 it adds the shift Λ = log(2/(p1 + p2 )) to log(1/b(0)).
+3
+
+R5. Escape times and plateaus (Corollaries 5.4 and 5.5, leading order). From the saddle with
+(K−k)/K
+a dormant amplitude δ, the escape takes δ −(k−2) Ik−2 /sj
+for k ≥ 3, and [log(1/δ) +
+(K−2)/K
+
+Λ]/(sr sj
+) for k = 2. From a balanced initialization of scale σ, the plateau between the
+acquisitions of j and of r lasts
+∆t ≃ σ −(k−2)
+
+Ik−2 − 1/((k − 2)sj )
+(K−k)/K
+
+,
+
+sj
+
+which is the law (10) of SO for an aligned start, Ik−2 = 1/((k − 2)sr ), and extends it to
+non-aligned starts.
+R6. Transitions (Section 6). A transition between two saddles takes a time that does not depend
+2/k
+2/k
+on σ, and it ends at the rebalanced state a∗ = (sj + sr )k/(2K) (exact): the shared cores
+grow and the cores of the learned channel on S shrink. Learning even a weak component moves
+the shared cores by a relative amount of order (sr /sj )2/k , which is not small for moderate k. If
+the learned channel follows adiabatically, the transition reduces to a scalar equation, accurate
+to 0.3% in our tests. If moreover (sr /sj )2/k ≪ 1, it is the learning curve of an isolated network
+2−2/k
+(K−k)/K
+of depth k, ω̇r = k c2/k ωr
+(sr − ωr ) with c = sj
+. The first acquisition after j changes
+the clocks of the components not yet learned by an explicit factor (Proposition 6.3): it speeds
+up those whose subtree contains S and slows down those in disjoint parts of the tree.
+R7. Saddle-to-saddle sequences: a conjectural budget rule (Section 7). For a two-component
+target, R2–R6 describe the whole trajectory. For more components we state a conjecture. A
+dormant channel that sees a single component r (a residual-isolated channel, the analogue of
+the condition in R2) has a clock Cr (t), the time integral of the product of the learned entries
+that it uses outside its subtree, and a budget Br , fixed by its amplitude and direction. It is
+acquired when Cr reaches Br . In our simulations of three-component targets with isolated
+channels, this holds to within 0.02% for kr ≥ 4, including after a change of clock rate. The rule
+needs two qualifications. A dormant channel that sees several components, as in the three-core
+model, follows the orientation flow of the whole residual it sees, is acquired as the strongest of
+them, and has a budget computed from that flow. And when a learned component opens a
+shorter path, a stepping stone (Proposition 7.2), budgets must be recomputed at that saddle;
+in our example the flow finds the shorter path by itself, and the plateau becomes 275 times
+shorter. Under the conditions of SO, at a saddle with one learned component and for dormant
+amplitudes proportional to σ, the next component as σ → 0 is the one with the smallest kr ,
+whatever its weight: locality comes before weight, and weights decide only between components
+of equal order or above a crossover scale. The same target is therefore learned in different
+orders by different trees. Finally, in a pilot experiment, a bond dimension equal to the rank
+that the target needs on a bond stalled the last component for very long times, and one spare
+bond direction removed the effect.
+
+1.2
+
+Assumptions and what they mean
+
+A1. Population loss with whitened, independent inputs, L = 12 ∥W − W ⋆ ∥2 [TS, Section 3.2].
+The data geometry is trivial, and all the structure comes from the target and the tree.
+Correlated inputs replace W ⋆ by a moment tensor during the escapes and change the optimum
+[TS, Section 4.6]; they are not treated here.
+A2. Basis-tensor targets, as in SO. The components are products of standard basis vectors with
+distinct index strings. They are therefore orthonormal and interact only through the network,
+4
+
+and their locality on a tree is measured by Steiner subtrees. This idealizes a teacher whose
+atoms are aligned with a known basis; general teachers, with rotated or entangled atoms, are
+not covered.
+A3. Balance. The conserved quantities of the flow vanish. In general, balance equates Gram
+matrices across each bond, not the amplitudes of individual channels; on the two-channel
+manifold of R2 it means that each channel has equal amplitudes on the cores where it is
+alone, and that the shared cores carry the sum of the squares of both channels. A small
+random initialization is balanced only up to O(σ 2 ), which is the order of the squared dormant
+amplitudes themselves; Remark 5.6 gives the budget of an unbalanced, aligned dormant channel.
+Exact balance also freezes channels that are absent at initialization [TS, Remark 3.11(ii)], so
+we assume that every dormant channel needed is present at initialization.
+A4. One dormant channel per candidate component, with a rank-one structure on its Steiner
+subtree, as on the invariant manifold of R2. With large bond dimensions, several dormant
+channels per bond coexist after a random initialization; we assume that one of them dominates.
+A5. Two-component targets for the exact statements. The statements about more components are conjectural and use three further assumptions. (i) Residual isolation: each dormant
+channel sees a single component, i.e. every other unlearned component differs from the learned
+one on at least two cores outside its subtree, as in R2. (ii) The conditions of SO at a onecomponent saddle: µℓ < sj for every ℓ < k ∗ /2, so that neither rotations nor mixed descents
+beat the new channels, together with the nondegeneracy and edge-capacity conditions of
+[SO, Theorem 1]. For two components (ii) holds when the larger one is learned first [SO,
+Corollary 1(iii)]. (iii) Dormant channels do not interact while they are small.
+A6. Small initialization, σ → 0, for the asymptotic statements: the dormant amplitudes are
+br (0) = cr σ with fixed constants cr > 0, and the dormant directions lie in the basin of their
+target, i.e. the products of overlaps are positive (Proposition 5.2(v) treats the other case). The
+plateaus, of order σ −(k−2) or log(1/σ), are then long compared with the transitions, which are
+of order one.
+A7. Enough bond dimension: χe ≥ 2 on the edges of a Steiner subtree for one dormant channel,
+and enough unused indices for all dormant channels at once. Section 7.4 suggests that a spare
+direction beyond the rank required by the target also matters.
+Outline. Section 2 sets up the notation of both notes. Section 3 relates them. Section 4 introduces
+the invariant two-channel manifold, Section 5 analyses the plateaus, Section 6 the transitions, and
+Section 7 whole saddle-to-saddle sequences. Section 8 collects the numerical evidence and Section 9
+the research questions. Proofs are in Appendix A.
+
+2
+
+Setting
+
+2.1
+
+Tree tensor networks and gradient flow
+
+Let T be a tree with K nodes. Node v holds a core Gv , a tensor with one leg for each edge at
+v and possibly a physical leg of dimension Dv ; the leg of an edge e has the bond dimension χe .
+N
+Contracting all edge legs gives W (θ) ∈ v RDv , where θ collects all core entries and the product
+runs over the cores with a physical leg. In SO the inputs are N sites of dimension d and core v
+
+5
+
+carries nv of them, Dv = dnv ; the matrix product state (MPS) has one site per core, the hierarchical
+Tucker (HT) tree one site per leaf and none on internal cores. The loss is
+L(θ) = 21 ∥W (θ) − W ⋆ ∥2 ,
+
+(2.1)
+
+the population square loss for whitened independent inputs, and we study the gradient flow
+θ̇ = −∇L(θ).
+Conserved quantities and balance.
+Gu with the leg of e as columns. Then
+
+⟨e⟩
+
+For an edge e = {u, v}, let Gu be the matricization of
+
+⟨e⟩⊤ ⟨e⟩
+Qe := G⟨e⟩⊤
+G⟨e⟩
+Gv ∈ Rχe ×χe
+u
+u − Gv
+
+(2.2)
+
+is constant along gradient flow. This is the TTN version of the balance of deep linear networks (Du
+et al., 2018), proved for the three-core model in [TS, Proposition 3.6]; it follows from the invariance
+⟨e⟩
+⟨e⟩
+of W under Gu 7→ Gu g, Gv 7→ g −1 Gv . The balanced manifold is the invariant set on which Qe = 0
+for every edge.
+
+2.2
+
+Basis targets, saddles and their order
+
+Following [SO, Section 2], the target is
+W⋆ =
+
+X
+
+sr Ur ,
+
+Ur =
+
+r
+
+O
+
+eπr (v) ,
+
+sr > 0,
+
+(2.3)
+
+v
+
+where πr is a string of basis indices, one per site, and eπr (v) ∈ RDv is the basis vector that Ur has
+on the sites of core v. Distinct strings make the Ur orthonormal. Fix a learned component j, write
+Q
+qv := eπj (v) , and let θj (θS in SO) be the point with cores Gv = av qv ⊗ e0 ⊗ · · · ⊗ e0 , v av = sj , so
+that W (θj ) = sj Uj through one channel, index 0, on every edge. The points of this form are related
+1/K
+by diagonal gauge transformations, and we use the balanced one, av = sj . For r ̸= j, let
+Vr := {v : the strings πr and πj differ on the sites of v},
+
+Sr := St(Vr ),
+
+kr := |Sr |, (2.4)
+
+where St(B) is the smallest subtree containing B (the Steiner subtree), and k ∗ := minr̸=j kr . The
+point θj is critical if and only if k ∗ ≥ 2 [SO, Lemma 1]. Its order is the exponent of the fastest local
+decrease of the loss, min∥θ−θj ∥≤ϵ L(θ) − L(θj ) ∼ −c ϵord .
+SO computes this order. A new channel along Sr , with entries of size ϵ on its kr cores, lowers
+(K−kr )/K kr
+the loss by sr sj
+ϵ [SO, eq. (5)]. Combined perturbations, built from rotations of single
+cores and from new channels on smaller subtrees, are recorded in coupling matrices Mℓ , with largest
+eigenvalues µℓ and ℓ∗ := min{ℓ : µℓ > sj } [SO, Definition 1]. For ℓ = 1, the Hessian block of the
+rotations is
+(K−2)/K
+
+Hrot = sj
+
+sj I − M1
+
+
+
+at the balanced point [SO, eq. (8)].
+
+(2.5)
+
+Theorem 2.1 (SO, Theorem 1). Under mild nondegeneracy and bond-dimension conditions,
+ord(θj ) = min(k ∗ , 2ℓ∗ ). In particular, for W ⋆ = sj Uj + sr Ur with sr < sj , the order is kr .
+SO then derives, at leading order and without proof, the escape time from θj along a descent of
+order p with coefficient c from a perturbation of size δ, log(1/δ)/c for p = 2 and δ −(p−2) /((p − 2)c)
+for p ≥ 3 [SO, eq. (9)], and, for two components from an aligned initialization of scale σ, the plateau
+between the acquisitions of j and r:
+∆t ≃
+
+1 − sr /sj
+(K−2)/K
+sr sj
+
+log
+
+1
+σ
+
+(kr = 2),
+
+∆t ≃
+
+1 − sr /sj
+(K−kr )/K
+(kr − 2)sr sj
+
+6
+
+σ −(kr −2)
+
+(kr ≥ 3).
+
+(2.6)
+
+2.3
+
+The three-core model
+
+The model of [TS, Section 3] is M = ACB ⊤ , with a core A carrying the legs {1, 2}, a core B carrying
+the legs {3, 4}, and an internal core C. This is the binary tree with four sites of SO: two bottom
+cores with two sites each and a root without sites. A basis target is a matrix with the entries sr
+at the positions (πr (1, 2), πr (3, 4)). A component that shares its row or its column with j differs
+from j on a single core, kr = 1, and θj is then not critical. If all components have distinct rows and
+columns, kr = 3 = K for all r, and the singular value decomposition of M ⋆ is in the standard basis,
+with singular values sr .
+
+3
+
+How the two notes fit together
+
+Table 1 lists the correspondences. The next proposition checks the central one.
+SO (any tree, basis targets)
+
+TS (three-core model, balanced)
+
+Relation
+
+binary tree with four sites, K = 3
+
+M = ACB ⊤ , single cut
+{1, 2}|{3, 4}
+
+identical
+
+saddle θj , one channel per edge
+
+critical point M{j}
+
+identical (balanced gauge)
+
+unused channels, χe − 1 per edge
+
+bond directions outside range C;
+absent modes
+
+on the balanced manifold, a channel
+absent at t = 0 stays absent [TS,
+Remark 3.11(ii)]
+
+Hrot = sj (sj I − M1 )
+
+rates of [TS,
+Proposition 4.4(iii),(iv)]
+
+Hrot has eigenvalues minus these
+rates (Proposition 3.1)
+
+order 2 (µ1 > sj )
+
+hyperbolic saddle (learned mode
+weaker than an unlearned one)
+
+identical
+
+order kr = 3, new channel along
+St(Vr )
+
+creation of a mode; degenerate
+
+identical
+
+escape law (9), p = 3: 1/(sr δ)
+
+tη = I/s(0) + O(1) [TS,
+Corollary 4.3]
+
+TS adds the factor sr I ≥ 1
+
+plateau law (2.6), kr = K = 3
+
+independent aligned modes [TS,
+Proposition 3.10]
+
+no shared core:
+∆t = (1/sr − 1/sj )/σ
+
+order kr = | St(Vr )| ≤ K
+
+rank-one channel of any tree,
+escape ∝ s(0)−(N −2) [TS,
+Section 4.7]
+
+TS treats the escape from the origin;
+SO the later saddles
+
+—
+
+balance, Qe , rank freezing
+
+SO uses balance only as a gauge
+choice
+
+1/3
+
+Table 1: Dictionary between the saddle-order note (SO) and the main note (TS).
+Proposition 3.1 (The two analyses agree on the three-core model). Let K = 3, let both bond
+dimensions be at least 2, and let the components of W ⋆ have distinct rows and columns (Section 2.3),
+with sr ̸= sj for every r ̸= j; let j be learned at the balanced point.
+(i) M1 couples the rotation of A towards the row of r with the rotation of B towards the column
+of r, with weight sr , for every r =
+̸ j, and has no other entries. Its eigenvalues are ±sr , r =
+̸ j,
+1/3
+1/3
+4/3
+and 0. Hence Hrot has the eigenvalues sj (sj − sr ), sj (sj + sr ) and sj , which are minus
+the rates of [TS, Proposition 4.4(iii),(iv)], with σi⋆ = sj and σq⋆ = sr .
+(ii) k ∗ = 3 and ℓ∗ ∈ {1, ∞}, so the order of θj is 2 if some unlearned singular value exceeds sj ,
+and 3 otherwise: the hyperbolic and the degenerate saddles of [TS, Section 4.3].
+
+7
+
+(iii) The escape law of SO for p = 3 is the aligned case of [TS, Corollary 4.3], applied to the
+dormant channel, which for K = 3 shares no core with the learned one: tη = I/s(0) + O(1)
+with I = 1/sr .
+Proof. (i) A single-core rotation changes the row (rotation of A) or the column (rotation of B)
+of Uj . A pair of rotations on disjoint cores produces the component r if and only if they move
+the row and the column of Uj to those of Ur , which defines the entries of M1 [SO,
+ eq. (6)]. Each
+rotation is coupled to at most one other, so M1 is a direct sum of 2 × 2 blocks s0r s0r and zeros.
+Substituting into (2.5) with K = 3 gives the eigenvalues; in TS, the same blocks appear as the
+equations ε̇L = si (σj⋆ εR − σi⋆ εL ), ε̇R = si (σj⋆ εL − σi⋆ εR ) in the proof of [TS, Proposition 4.4]. (ii)
+follows from (i) and Theorem 2.1, whose nondegeneracy condition µ1 =
+̸ sj is the assumption sr ̸= sj ,
+and whose capacity condition is the assumption on the bond dimensions; k ∗ = 3 restricts ℓ to
+ℓ < 3/2. (iii) For K = 3 the dormant channel shares no core with the learned one, and for aligned
+modes the two are exactly decoupled [TS, Proposition 3.10]; [TS, Corollary 4.3] therefore applies to
+the dormant mode as to a rank-one channel started at amplitude δ, with I = 1/sr for the aligned
+direction. The descent of order three has the coefficient sr s0j = sr , and [SO, eq. (9)] gives the same
+time, δ −1 /sr .
+What each note contributes. SO determines the order of every saddle visited after one
+component is learned, on any tree. Its plateau law (2.6) is derived at leading order, for aligned
+initializations, and it rests on the assumption that the cores of the learned channel share a common
+size. TS works on the balanced manifold, where these sizes are fixed by the conserved quantities, and
+it follows the directions of the modes as well as their amplitudes: the escape time of a non-aligned
+channel carries a geometric factor I, which can be large [TS, Corollary 4.3]. But TS solves only the
+escape from the origin and the three-core model, in which every component needs every core (kr = K)
+and the plateaus cannot depend on the tree. What is missing on both sides is an exact description
+of the later saddles on a general tree: the shared cores, the non-aligned dormant directions, the
+transitions and the sequence. This is the subject of the rest of the note.
+
+4
+
+An exact reduction: the two-channel manifold
+
+Fix the learned component j and a component r with |Vr | ≥ 2; write S := Sr , k := kr ≥ 2, ES for
+the edges of S, and Sϕ for the m cores of S that carry a physical leg. Every leaf of S lies in Vr ,
+and so does at least one core of every connected component of S \ {v}, for any v ∈ S. For a core v,
+(v)
+write eF for the bond multi-index of v that is 1 on the edges in F and 0 on the other edges at v.
+Definition 4.1 (Two-channel manifold). Assume χe ≥ 2 for e ∈ ES . The set Mj,r consists of the
+parameters
+(v)
+
+Gv = av qv ⊗ e∅
+
+(v ∈
+/ S),
+
+(v)
+
+(v)
+
+Gv = xv qv ⊗ e∅ + Vv ⊗ eES
+
+(v ∈ S),
+
+(4.1)
+
+with av , xv > 0 and vectors Vv ∈ RDv such that Vv ⊥ qv for v ∈ Vr ; for a core without physical
+leg, qv = 1 and Vv is a scalar. Up to the positivity of av and xv , this is a linear subspace of the
+parameters. Where Vv ̸= 0 we write Vv = bv wv with bv > 0 and a unit vector wv (wv = 1 for a core
+without physical leg). The first channel uses index 0 on every edge; the second uses index 1 on the
+edges of S and index 0 on the edges that leave S (Figure 1).
+
+8
+
+0
+0
+
+1
+
+2
+
+1
+
+2
+
+3
+
+4
+
+5
+
+3
+
+(a) HT tree: k = 3, m = 2
+
+(b) MPS: k = m = 3
+
+Figure 1: The two-channel manifold. Shaded cores form the Steiner subtree S of Vr : (a) Vr consists
+of the leaves of sites 0 and 1, and S adds their parent, which has no site; (b) Vr = {1, 3}, and S
+adds core 2, which carries a site on which r agrees with j. The learned channel uses index 0 on
+every edge; the dormant channel uses index 1 on the edges of S (thick) and index 0 on the edges
+that leave S (dashed), where it shares the cores of the learned channel. On a dashed edge balance
+reads a2 = x2 + b2 .
+On Mj,r the network is
+W = ωj Uj + ωr D,
+
+ωj =
+
+Y
+
+Y
+
+av
+
+xv ,
+
+v∈S
+
+v ∈S
+/
+
+ωr =
+
+Y
+
+av
+
+Y
+
+bv ,
+
+(4.2)
+
+v∈S
+
+v ∈S
+/
+
+where D := v∈Sϕ wv ⊗ v∈S
+/ qv is a unit tensor orthogonal to Uj . Indeed, in each term of the
+contraction the two cores at an edge of S use entries with the same index on that edge, so the cores
+of S, which form a connected set, use either all their first entries or all their second ones; the cores
+off S have a single entry. The dormant channel sees the signal
+N
+
+N
+
+ρ := ⟨W ⋆ , D⟩ = sr P,
+
+P :=
+
+Y
+
+pv ,
+
+pv := ⟨wv , tv ⟩,
+
+tv := eπr (v) .
+
+(4.3)
+
+v∈Sϕ
+
+The coefficient of the component r in the network is ω̂r := ⟨Ur , W ⟩ = P ωr ; it is ω̂r , not ωr , that
+measures the acquisition of r.
+Proposition 4.2 (Invariance and reduced flow; exact). Let W ⋆ = sj Uj + sr Ur + W ′ , where W ′
+is a sum of components r′ each of which differs from Uj on at least two cores outside S (possibly
+W ′ = 0). Then Mj,r is invariant under gradient flow as long as the amplitudes av and xv stay
+positive, the loss on it is
+L = 12 (ωj − sj )2 + 21 ωr2 − ωr ρ + 12 s2r + ∥W ′ ∥2 ,
+
+
+(4.4)
+
+and, where all bv > 0, the flow reads
+ωj (sj − ωj ) + ωr (ρ − ωr )
+ωj (sj − ωj )
+(v ∈
+/ S), ẋv =
+(v ∈ S),
+av
+xv
+
+ωr (ρ − ωr )
+ωr
+ḃv =
+(v ∈ S),
+ẇv = 2 I − wv wv⊤ ∇wv ρ (v ∈ Sϕ ).
+bv
+bv
+
+ȧv =
+
+(4.5)
+
+On Mj,r the conserved quantities (2.2) reduce to a2u − a2v on the edges between cores off S, to
+a2v − x2u − b2u on the edges that leave S (u ∈ S), and to x2u − x2v and b2u − b2v on the edges of S. On
+the balanced manifold, therefore, av ≡ a, xv ≡ x, bv ≡ b, with
+a2 = x2 + b2 ,
+
+ωj = aK−k xk ,
+9
+
+ωr = aK−k bk .
+
+(4.6)
+
+When k = K there is no core off S; then ωj = xK and ωr = bK , and a := (x2 + b2 )1/2 is bookkeeping
+only, entering through aK−k = 1.
+The proof (Appendix A.1) shows that the gradient vanishes at every entry outside the support
+of (4.1) and preserves Vv ⊥ qv on Vr . Three facts are used: every connected component of S \ {v}
+contains a core of Vr , on which w ⊥ q; |Vr | ≥ 2; and the components in W ′ differ from Uj on two
+cores outside S, so that no single core can produce them.
+Remark 4.3 (Reading the reduction).
+(i) Shared cores couple the channels. The two channels interact only through the cores off S,
+whose amplitude a is driven by both: by (4.6), the bond on an edge that leaves S carries
+x2 + b2 . When k = K, as in the three-core model, there is no shared core, the channels
+decouple, and (4.5) gives ẋ = xK−1 (sj − xK ) and ḃ = bK−1 (ρ − bK ), i.e. [TS, Proposition 3.10]
+for each mode and [TS, eq. (4.15)] for the dormant one.
+(ii) Which cuts change. Across an edge of S, both sides contain cores of Vr , and the matricization
+of W has the two singular values ωj and ωr . Across an edge outside S, Uj and D agree on
+the side away from S, and the matricization has rank one, with singular value (ωj2 + ωr2 )1/2 .
+Acquiring r therefore adds a singular value on the edges of S, simultaneously on all of them,
+and increases the leading singular value on all other edges. The edges of S are those on which
+the rank of the model must grow [SO, Section 6, item (2)].
+(iii) What the reduction excludes. The manifold contains one dormant channel. It does not describe
+several dormant channels sharing entries, rotations of the learned channel towards other
+components (excluded here by the condition on W ′ ), or targets that are not sums of basis
+tensors.
+
+5
+
+Near the saddle: a common clock and the plateaus
+
+5.1
+
+The common clock
+
+The identities below need balance only inside S (xv ≡ x, bv ≡ b on S); the amplitudes off S may be
+unbalanced. Define the clock and the orientation time
+C(t) :=
+
+Z t
+0
+
+A(t′ ) dt′ ,
+
+Z t
+
+τ (t) :=
+
+A(t′ ) b(t′ )k−2 dt′ ,
+
+0
+
+A :=
+
+Y
+
+av
+
+(= aK−k if balanced). (5.1)
+
+v ∈S
+/
+
+Proposition 5.1 (Common clock; exact). On Mj,r with balance inside S:
+
+dx
+db
+dwv
+(i)
+= xk−1 (sj − ωj ),
+= bk−1 (ρ − ωr ), and
+= I − wv wv⊤ ∇wv ρ, an autonomous flow
+dC
+dC
+dτ
+on the product of spheres.
+d −(k−2)
+d −(k−2)
+(ii) For k ≥ 3,
+x
+= −(k − 2)(sj − ωj ) and
+b
+= −(k − 2)(ρ − ωr ); for k = 2,
+dC
+dC
+d
+d
+log x = sj − ωj and
+log b = ρ − ωr , and τ = C.
+dC
+dC
+Rτ
+R
+′
+(iii) Let A(τ ) := 0 (ρ − ωr ) dτ ′ along the trajectory, and G(τ ) := 0τ e−(k−2)A(τ ) dτ ′ . Then
+b = b(0)eA and
+G(τ (t)) = b(0)k−2 C(t)
+for all t.
+(5.2)
+Proof. (i) follows from (4.5), since ωj /x = Axk−1 , ωr /b = Abk−1 and ωr /b2 = Abk−2 . (ii) follows
+from (i). (iii) By (i), d log b/dτ = ρ − ωr , so b = b(0)eA ; then dG/dt = e−(k−2)A Abk−2 = b(0)k−2 A =
+b(0)k−2 dC/dt.
+
+10
+
+Both channels are thus driven on the clock C, the time integral of the product of the shared
+cores. The direction of the dormant channel runs on τ , and by (5.2) its progress is a function of
+C alone: everything the dormant channel does during a plateau or during the acquisition of j is
+indexed by C. When j is being learned, the shared cores grow and C accelerates, and the dormant
+channel profits from it in the same way as the learned channel. This is the growth before the plateau
+of [SO, Section 7.6], which the identities make exact.
+
+5.2
+
+The orientation of a dormant channel
+Q
+
+The flow of Proposition 5.1(i) is projected gradient ascent of the multilinear form ρ = sr v pv on a
+product of m spheres. For m = 2 it is Oja’s flow on the dilation of a rank-one matrix, solved in [TS,
+Proposition 4.2]; for m ≥ 3, TS reduces it to a single equation for equal overlaps and estimates the
+alignment time [TS, Section 4.7]. For a rank-one target it can be solved in general.
+Proposition 5.2 (Orientation flow of a rank-one dormant channel; exact). Let E(τ ) := exp −2 0τ ρ
+and cv := 1 − pv (0)2 , and assume pv (0) ̸= 0 for all v ∈ Sϕ . Flipping the signs of two directions wu
+and wv changes neither W nor the flow; when P (0) > 0 we use this gauge to make all pv (0) > 0.
+Q
+(i) p′v = sr u̸=v pu (1 − p2v ), the component of wv orthogonal to tv keeps its direction, and
+R
+
+1 − pv (τ )2 = cv E(τ )
+
+for every v ∈ Sϕ .
+
+(5.3)
+
+(ii) If P (0) > 0, then in this gauge all pv stay positive, E decreases from 1 to 0, E ′ = −2sr E
+cv E)1/2 , and pv → 1.
+(iii) If P (0) > 0, then for κ > 0,
+Z ∞
+
+Iκ :=
+
+E(τ )κ/2 dτ =
+
+0
+
+and the delay of
+
+1
+sr
+
+Z 1
+
+uκ−1
+
+0
+
+Y
+
+1 − cv u2
+
+
+
+−1/2
+
+du,
+
+Q
+
+v (1−
+
+(5.4)
+
+v∈Sϕ
+
+Rτ
+
+0 ρ behind its aligned value sr τ has the finite limit
+
+Λ := lim
+
+τ →∞
+
+
+
+sr τ −
+
+Z τ 
+
+Z 1 Y
+
+0
+
+0
+
+ρ =
+
+1 − cv u2
+
+v∈Sϕ
+
+−1/2
+
+−1
+
+ du
+
+u
+
+.
+
+(5.5)
+
+κ κ
+2
+For equal overlaps pv (0) = p, Iκ = κs1r 2 F1 m
+2 , 2 ; 2 + 1; 1 − p . In all cases Iκ ≥ 1/(κsr ), with
+equality if and only if the start is aligned.
+(iv) For m = 2, E = 1/Z with
+Z given by [TS, eq. (4.7)] for the rank-one teacher, and Λ =
+
+log 2/(|p1 (0)| + |p2 (0)|) .
+(v) If P (0) < 0 and the smallest |pv (0)| is attained once, at cmax = maxv cv , then E first increases
+to 1/cmax , when that overlap crosses zero, and then decreases to 0; and
+
+
+
+1/cmax 
+Y
+1  1/cmax
+−1/2
++
+E κ/2−1
+1 − cv E
+dE.
+2sr 1
+0
+v
+
+Z
+
+Iκ =
+
+Z
+
+R
+
+The proof is in Appendix A.2. The variable u = E 1/2 = e− ρ is b(0)/b in the absence of the
+self-interaction ωr , so (5.4) integrates over the growth of the dormant amplitude: u ≈ 1 while the
+channel searches for its direction, and u → 0 as it escapes.
+Remark 5.3 (Size of the geometric factor). For overlaps pv (0)2 = 1/D, typical of random directions
+in physical legs of dimension D, the integrand of (5.4) is concentrated near u = 1 when D is large,
+and
+
+D(m−2)/2
+sr Iκ =
+1 + o(1) (m ≥ 3),
+sr Iκ = 12 log D + O(1) (m = 2),
+m−2
+11
+
+(m−2)/2
+
+independently of κ at leading order. For m ≥ 3 this is the alignment time dg
+/((m − 2)σ ⋆ ) of
+[TS, Section 4.7]; for m = 2 it is the logarithmic search of [TS, eq. (4.11)]. The geometric factor
+κsr Iκ by which misalignment multiplies the escape time from a saddle thus grows polynomially
+in D when the Steiner subtree has three or more input-carrying cores. This is an analogue of the
+information exponent (Ben Arous et al., 2021), here m, set by the tree and by the component.
+
+5.3
+
+Escape from a saddle
+
+Corollary 5.4 (Escape time; leading order). Start on the balanced two-channel manifold with
+the learned channel at rest, aK−k xk = sj and a2 = x2 + δ 2 , a dormant amplitude b(0) = δ and a
+direction with P (0) > 0. For η ∈ (0, 1) let tη be the first time at which ω̂r = ⟨Ur , W ⟩ = ηsr . As
+δ → 0 with the direction fixed:
+δ −(k−2) Ik−2
+
+k≥3:
+
+C(tη ) = δ −(k−2) Ik−2 + O(1),
+
+tη =
+
+k=2:
+
+C(tη ) =
+
+log(1/δ) + Λ
++ O(1),
+sr
+
+tη =
+
+(K−k)/K
+sj
+
+
+
+(5.6)
+
++ O(1),
+
+(5.7)
+
+1 + o(1) ;
+
+log(1/δ) + Λ
+(K−2)/K
+
+sr sj
+
+where, for k = 2, the O(1) term does not depend on the initial direction. For an aligned start,
+Ik−2 = 1/((k − 2)sr ) and Λ = 0, which is the escape law of [SO, eq. (9)] with p = k and coefficient
+(K−k)/K
+sr sj
+.
+(K−k)/K
+
+The o(1) in (5.6) comes from the slow growth of the shared cores as b grows: aK−k = sj
+(1+
+2
+2
+2
+O(b )). Formally, it is O(δ) for k = 3, O(δ log(1/δ)) for k = 4 and O(δ ) for k ≥ 5, whereas the
+clock C(tη ) is accurate to O(1). These orders assume that the learned channel stays slaved to the
+dormant one, ωj = sj + O(b2 ), which we have not proved uniformly. Numerically, C(tη ) − δ −(k−2) Ik−2
+stays bounded, and the remainder in physical time is bounded for k = 3 and grows like log(1/δ)
+for k = 4, as predicted (Section 8). For k ≥ 3 misalignment multiplies the escape time by the
+geometric factor (k − 2)sr Ik−2 ≥ 1; for k = 2 it adds a constant delay, as if the initial amplitude
+were δe−Λ = δ (p1 + p2 )/2.
+
+5.4
+
+Plateaus from a small initialization
+
+Corollary 5.5 (Plateau between two acquisitions; leading order). Let W ⋆ be as in Proposition 4.2,
+and start on Mj,r with balance inside S, x(0) = x0 , b(0) = b0 , amplitudes av (0) of order x0 whose
+conserved differences (2.2) are O(x20 ), and a direction with P (0) > 0. Let tj and tr be the first times
+−(k−2)
+−(k−2)
+at which ωj = ηsj and ω̂r = ηsr . Assume that j is learned first: b0
+Ik−2 > x0
+/((k − 2)sj )
+for k ≥ 3, and (log(1/b0 ) + Λ)/sr > log(1/x0 )/sj for k = 2, which for fixed b0 /x0 and x0 → 0 means
+sr < sj . As x0 , b0 → 0 with b0 /x0 and the direction fixed,
+k≥3:
+
+−(k−2)
+C(tr ) − C(tj ) = b0
+Ik−2 −
+
+−(k−2)
+
+x0
++ O(1),
+(k − 2)sj
+
+tr − tj =
+
+C(tr ) − C(tj )
+(K−k)/K
+sj
+
+
+
+1 + o(1) ;
+(5.8)
+
+k=2:
+
+C(tr ) − C(tj ) =
+
+log(1/b0 ) + Λ log(1/x0 )
+−
++ O(1),
+sr
+sj
+
+tr − tj =
+
+C(tr ) − C(tj )
+(K−2)/K
+
++ O(1).
+
+sj
+
+(5.9)
+
+12
+
+For x0 = b0 = σ and an aligned start, these are (2.6). For x0 = b0 = σ and a non-aligned start,
+tr − tj ≃ σ −(k−2)
+
+Ik−2 − 1/((k − 2)sj )
+(K−k)/K
+
+(k ≥ 3).
+
+(5.10)
+
+sj
+
+The first term of (5.8) is the budget of the dormant channel, the second is the clock spent while
+−(k−2)
+j was being learned, C(tj ) = x0
+/((k − 2)sj ) + O(1), which follows from Proposition 5.1(ii)
+applied to x. The head start of SO is thus the statement that both channels run on the same clock
+from t = 0. It requires neither aligned initial directions (the dormant direction rotates on the clock
+as well, by (5.2)) nor a particular growth law of the shared cores, since C absorbs it. Misalignment
+raises the budget from 1/((k − 2)sr ) to Ik−2 and leaves the head start unchanged, so it lengthens
+(K−k)/K
+the plateau by σ −(k−2) (Ik−2 − 1/((k − 2)sr ))/sj
+.
+Remark 5.6 (Unbalanced dormant amplitudes). A small random initialization is balanced only up
+to O(σ 2 ), the order of b2v itself. For an aligned dormant channel with unequal initial amplitudes
+bv (0) on S, the differences b2v − b2u are conserved, and writing b2v = β + bv (0)2 gives dβ/dC =
+Q
+−(k−2)
+2 v∈S (β + bv (0)2 )1/2 (sr − ωr ). The budget b0
+/((k − 2)sr ) is then replaced by
+B=
+
+1
+2sr
+
+Z ∞Y
+0
+
+β + bv (0)2
+
+−1/2
+
+dβ
+
+(k ≥ 3),
+
+v∈S
+
+a mean of the bv (0) that reduces to the former for equal amplitudes; for k = 2, log(1/b0 ) is replaced
+by log(1/b̄) with the arithmetic mean b̄ = (b1 (0)
++ b2 (0))/2. For non-aligned and unbalanced
+R
+channels, each direction wv runs on its own time ωr /b2v , and Proposition 5.2 no longer applies.
+
+6
+
+Away from the saddle: transitions
+
+6.1
+
+Where a transition ends
+
+Proposition 6.1 (Rebalancing law; exact). On the balanced two-channel manifold with P (0) > 0,
+every trajectory with x(0), b(0) > 0 converges to
+2/k
+
+a∗ = sj
+
++ s2/k
+r
+
+k/(2K)
+
+,
+
+1/k −(K−k)/k
+
+x∗ = sj a∗
+
+,
+
+−(K−k)/k
+
+b∗ = s1/k
+r a∗
+
+,
+
+(6.1)
+
+with pv = 1, the unique critical point with x, b > 0, at which W = sj Uj + sr Ur (= W ⋆ when
+W ′ = 0).
+1/K
+
+k/(2K)
+
+Let f := a∗ /sj
+= 1 + (sr /sj )2/k
+> 1. The shared cores grow by the factor f , the
+cores of the learned channel on S shrink by the factor f −(K−k)/k , and b∗ /x∗ = (sr /sj )1/k . Since the
+amplitude of a component is spread over k cores, the per-core amplitude of a weak component is
+not small: for k = 3 and sr /sj = 0.1, b∗ /x∗ = 0.46, and the shared cores move by a relative amount
+of order (sr /sj )2/k = 0.22. In TS’s terms, the singular values change as in Remark 4.3(ii).
+
+6.2
+
+How a transition proceeds
+
+After alignment, which is complete up to O(δ) by the time the dormant channel escapes (Corollary 5.4), the transition is described by the two amplitudes (x, b), with a = (x2 + b2 )1/2 and ρ = sr .
+We state the exact part for an aligned dormant channel, ρ = sr throughout; for a non-aligned start,
+the misalignment left at the end of the plateau vanishes as δ → 0, and the transition converges to
+the same limit.
+13
+
+Proposition 6.2 (The transition; exact in (i), approximations in (ii)–(iii)).
+(i) Duration. In the clock C, the flow is the planar system dx/dC = xk−1 (sj − ωj ), db/dC =
+bk−1 (sr − ωr ). At the saddle (xs , 0), x is attracted at a rate of order one, while b grows as
+sr bk−1 . Exactly one orbit leaves the saddle into b > 0, and it ends at (x∗ , b∗ ). The trajectory
+started at the saddle with dormant amplitude δ converges to this orbit as δ → 0, uniformly on
+{b ≥ b1 } for every b1 > 0. Hence the time between the crossings of ωr = ε1 sr and ωr = ε2 sr ,
+0 < ε1 < ε2 < 1, has a finite limit as δ → 0.
+(ii) Adiabatic reduction. If the learned channel relaxes faster than the dormant one grows, ωj ≈ sj
+along the transition. Then x and a are functions of b, defined by aK−k xk = sj and a2 = x2 + b2 ,
+and
+
+ḃ = a(b)K−k bk−1 sr − a(b)K−k bk .
+(6.2)
+1/K
+
+during the transition,
+(iii) Frozen background. If in addition (sr /sj )2/k ≪ 1, then a ≈ x ≈ sj
+and ωr follows the learning curve of an isolated balanced network of depth k,
+ω̇r = k c2/k ωr2−2/k sr − ωr ,
+
+
+(K−k)/K
+
+c = sj
+
+,
+
+(6.3)
+
+with a relative error of order (sr /sj )2/k . For k = K there is no shared core and (6.3) is exact;
+for k = K = 3 it is [TS, Proposition 3.10].
+Part (i) is proved in Appendix A.4; (ii) and (iii) are approximations, whose accuracy we measured.
+For K = 7, k = 3, the duration of the transition from 10% to 90% of sr given by (6.2) is within
+0.3% of the exact one for sr /sj ≤ 0.6. Law (6.3) overestimates it by 42%, 13%, 2.9% and 0.64% for
+sr /sj = 0.6, 0.1, 10−2 and 10−3 , which is the predicted scaling (sr /sj )2/3 . The growth of the shared
+cores during the transition therefore accelerates it noticeably, even for weak components. The shape
+of the transition is that of a depth-k network: the exponent 2 − 2/k in (6.3) is set by the same k as
+2−2/k
+the plateau, and the transition lasts of order 1/(k c2/k sr
+).
+
+6.3
+
+How a transition changes the other clocks
+
+Let a further component r′ be dormant when r is acquired, with Steiner subtree S ′ of k ′ cores, and
+let its dormant channel be attached to the learned channel j and residual-isolated. Its clock is then
+the product of the amplitudes of the learned channel on the cores off S ′ . When r is acquired from
+the balanced one-component saddle, these amplitudes change by (6.1).
+Proposition 6.3 (Change of clock rates; exact given (6.1)). Let nout := K−|S∪S ′ | and nS := |S\S ′ |.
+After the transition to r, the clock rate of r′ is multiplied by
+R = f nout −nS (K−k)/k ,
+In particular R = f
+
+K−k′
+
+f = 1 + (sr /sj )2/k
+
+> 1 if S ⊆ S ′ , and R = f
+
+−k′
+
+k/(2K)
+
+.
+
+(6.4)
+
+< 1 if S ∩ S ′ = ∅.
+
+(K−k′ )/K
+
+Proof. Before the transition the rate is sj
+. After it, the cores off S ∪ S ′ contribute an∗ out ,
+the cores of S \ S ′ contribute xn∗ S , and the cores of S ′ do not contribute. Substituting (6.1) and
+nout + nS = K − k ′ gives (6.4).
+Learning a component therefore speeds up the components whose subtree contains it, since only
+shared cores enter their clocks, and slows down those in disjoint parts of the tree, whose clocks
+include the shrunken cores of S. The plateaus of later components thus depend on the history of
+acquisitions, not only on their own budgets. Proposition 6.3 describes the first acquisition after
+j only. After several acquisitions, balance equates sums of Gram matrices of several channels on
+shared bonds, and no single factor f describes the rebalancing; we have not derived the general law.
+14
+
+7
+
+Saddle-to-saddle sequences
+
+For a two-component target, Sections 4–6 describe the whole trajectory: the first acquisition, through
+the identity of Proposition 5.1(ii) for x; the plateau (Corollary 5.5); the transition (Proposition 6.2);
+and its end (Proposition 6.1). This section concerns targets with more components. Its general
+statements are conjectural; we give the conditions under which we expect them, and the evidence.
+
+7.1
+
+Isolated channels and the budget rule
+
+A dormant channel for r, attached to the learned channel along Sr , is residual-isolated if every other
+unlearned component differs from Uj on at least two cores outside Sr . By Proposition 4.2, the other
+components then exert no force on it: it sees the rank-one signal of r alone.
+Rule 7.1 (Budget rule; conjecture, exact for one dormant channel). At a saddle with one learned
+component j, let every unlearned component r have a residual-isolated dormant channel on Sr ,
+with kr cores, balanced amplitudes br (0) and a direction with Pr (0) > 0, and assume A5(ii)–(iii)
+and A7. RLet Ar (t) be the product of the learned entries that the channel of r uses outside Sr , and
+Cr (t) := 0t Ar . Then r is acquired when its clock exhausts its budget,
+Cr (tr ) = Br + O(1),
+
+
+br (0)−(kr −2) I (r) ,
+kr −2
+Br :=
+ log(1/b (0)) + Λ /s ,
+r
+
+r
+
+r
+
+kr ≥ 3,
+
+(7.1)
+
+kr = 2,
+
+with I (r) and Λr given by Proposition 5.2. The clocks depend on the history, through the learned
+amplitudes (Proposition 6.3); the budgets are fixed until a learned component opens a shorter path,
+at which point they must be recomputed (Section 7.3).
+For a single dormant channel the rule is Corollaries 5.4 and 5.5. For several, it neglects the
+interactions between dormant channels, which are of higher order in their small amplitudes when
+the channels are isolated. In our simulations of three-component targets with isolated channels
+(Section 8), Cr (tr ) matches Br to within 0.02% for kr ≥ 4, including after a change of clock rate
+caused by a previous acquisition, and up to the expected O(1) for kr ≤ 3.
+Channels that see several components. A dormant channel on a subtree S is not isolated if
+other unlearned components can be produced on S, for instance those whose strings differ from πj
+only on cores of S. Its signal is then the part of the residual that it sees, which is not of rank one.
+Its orientation flow is the corresponding tensor power flow (for m = 2, Oja’s flow on the dilation of
+that residual, solved by [TS, Proposition 4.2]). It converges to the strongest Rvisible component with
+τ
+
+which it has a nonzero overlap, and its budget is the integral 0∞ e−(k−2) 0 ρ dτ computed along
+that flow. In the three-core model every dormant channel sees every unlearned component. In the
+example of Section 8, a channel that starts with overlaps about 0.9 with a component of weight 0.6,
+and about 0.2 with one of weight 0.8, learns the latter, and its escape time agrees with the budget
+computed from the full Z of [TS, eq. (4.7)] to 10−4 . Which component a dormant channel acquires
+is then an outcome of the dynamics, as in the deflated normal form of [TS, Section 4.4], and the
+rule (7.1) applies with this budget.
+R
+
+7.2
+
+Consequences at a one-component saddle
+
+(a) Locality before weight. Assume A5(ii)–(iii), dormant amplitudes br (0) = cr σ with fixed
+cr > 0, and isolated channels. At the saddle, the clock rates are of order one, and both the budget
+15
+
+Br and the head start Cr (tj ) are of order σ −(kr −2) (or log(1/σ) for kr = 2). The time from the first
+acquisition to that of r is therefore proportional to σ −(kr −2) for kr ≥ 3 and to log(1/σ) for kr = 2,
+and as σ → 0 the next component is the one with the smallest kr , whatever its weight. This is the
+dynamical counterpart of the fact that the order of θj is k ∗ [SO, Theorem 1]. Weights, alignment
+and head start decide between components of equal order. Between components of different orders,
+they decide above a crossover scale. For k1 = 2 < k2 , weights s1 < s2 < sj , equal constants cr and
+aligned starts, Corollary 5.5 gives the crossover from
+1
+
+s1
+
+−(k −2)
+
+−
+
+1  log(1/σc )  1
+1
+σc 2
+=
+−
+.
+sj s(K−2)/K
+s2 sj (k2 − 2)s(K−k2 )/K
+j
+
+(7.2)
+
+j
+
+With q := k2 − 2, this reads σcq log(1/σc ) = β for a constant β > 0. The left side vanishes at σ = 0
+and σ = 1 and is maximal, equal to 1/(eq), at σ = e−1/q . There are therefore two roots if β < 1/(eq)
+and none if β > 1/(eq); only the smaller root is in the regime of small σ where the asymptotics hold,
+and we call it σc . It is small when the local component is much weaker. For σ < σc , the weaker,
+more local component is learned first.
+(b) The tree decides the order. The orders kr depend on how the tree groups the sites, so the
+same target can be learned in different orders by different trees. For W ⋆ = U0000 +0.3 U0110 +0.6 U1001 ,
+the MPS has k = 2 for the weak component and k = 4 for the strong one, and learns the weak one
+first; the binary and HT trees give both components the same order (three and five), and learn the
+strong one first (Section 8). In the MPS, the dormant channel of the strong component covers the
+whole chain and also sees the weak one; with aligned starts this does not change the order.
+(c) The first phase. From the origin, all cores are small and every component has order K. For
+a network of bond rank one, the first component learned is chosen by the orientation flow of the
+whole network, a tensor power flow over all input-carrying cores [TS, Section 4.7]; from an aligned
+initialization with equal scales it is the largest component. From a small initialization of full bond
+rank, several channels interact during the first phase [TS, Section 4.4], and which component is
+learned first is an open question (Section 9).
+(d) Head start with several components. With a single dormant component, Cr (tj ) is given
+by the learned channel alone (Corollary 5.5). With several, a dormant channel that shares the
+cores of the learned one also grows them during the first phase, and j is acquired earlier: in our
+simulations, tj is 8% (MPS) and 13% (HT tree) shorter than σ −(K−2) /((K − 2)sj ). Budgets are
+unaffected, but the plateaus measured from tj are correspondingly longer than (5.8): by 12% for
+the component of order four on the MPS, and by 6% for the one of order five on the HT tree. The
+rule (7.1) is the robust statement.
+
+7.3
+
+Relative orders and stepping stones
+
+After several acquisitions, a dormant channel need not attach to the first learned component.
+Proposition 7.2 (Upper bound on relative orders). Let θJ be a critical point with nonnegative
+P
+entries at which W (θJ ) = i∈J si Ui , and let r be an unlearned component. For i ∈ J, let Vr (i) be
+the set of cores on which πr and πi differ, and assume that the channel of i is a path of nonzero
+entries that produces Ui . If every edge of St(Vr (i)) has an index at which all cores have zero entries,
+then
+ord(θJ ) ≤ St(Vr (i)) .
+16
+
+The proof (Appendix A.5) is that of [SO, Proposition 1], with the channel of i in place of that
+of j; nonnegativity excludes cancellations. A learned component thus serves as a stepping stone: a
+component close to it on the tree, in the sense of a small Steiner subtree of disagreement, has a
+lower order once it is learned. We have not proved a matching lower bound. Mixed constructions
+that use pieces of several learned channels can lower the order further, as the descents of order 2ℓ∗
+of SO do; the order of saddles with several learned components is open [SO, Section 8].
+In a six-core MPS with W ⋆ = U000000 + 0.3 U110000 + 0.6 U100100 , the third component has a
+subtree of four cores relative to j and of three relative to the second component. From the saddle at
+which j and the second component are learned, with the dormant entries of the third component on
+the branch off the second, its escape time scales as δ −1 and matches the budget of that branch to
+0.3%. When its dormant entries start on the branch off j instead, the escape time still scales as
+δ −1 : the flow builds the shorter path by itself, from a mixed entry whose gradient is not zero. A
+budget fixed at initialization along the longer path would predict δ −2 ; budgets must therefore be
+recomputed at each saddle, along the shortest available path. Without the second component in the
+target, the same branch escapes as δ −2 , and at δ = 10−3 it takes 275 times longer.
+
+7.4
+
+Bond capacity
+
+Observation 7.3 (Numerical pilot). For the HT tree and the target of (b), we ran five fixed seeds
+of a small random initialization biased towards j: every entry is Gaussian of scale σ = 0.07, and σ
+is added to the entries of the channel of j. With χ = 3 on every bond, the rank that the target
+needs on the two bonds of the root, the third component was learned within 6 · 103 time units after
+j in one run, after 3–6 · 106 in two runs, and not within 3 · 107 in two runs. With χ = 4, all five
+runs learned it within 2 · 104 .
+A plausible mechanism, which we have not verified, is the following. When χe equals the rank
+needed on e, the last unlearned component must use the single bond direction left free by the
+learned channels. Its dormant channel can no longer rotate in bond space, so an unfavourable sign
+or a small projection on the free direction cannot be corrected. A spare bond direction restores the
+rotation. Five runs do not establish a general law. They suggest that overparameterizing the bond
+dimension, beyond what is needed to represent the target, may be needed for timely saddle escapes.
+
+8
+
+Numerical evidence
+
+All simulations integrate the gradient flow of the full TTN, with every core entry free, using adaptive
+Runge–Kutta or LSODA integrators with relative tolerances 10−10 to 10−13 . The reduced equations
+are integrated in the clock C when the plateaus are long, since the first acquisition from scale σ
+takes a time of order σ −(K−2) . Table 2 summarizes the checks. The script checks/s2s_checks.py
+runs 92 asserted checks, all passing; the accuracies in the table are the tolerances asserted there,
+with the measured values in parentheses where they are much smaller. Some results are printed
+but not asserted, because they are observations rather than predictions: the order of acquisition
+between components of equal order from random initializations, and the stalls of Observation 7.3.
+The script checks/s2s_symbolic.py verifies the algebra with SymPy (28 checks): invariance and
+the reduced loss on an MPS and an HT tree, the conserved quantities and the reduced flow, the
+clock identities, the orientation invariants and the integrals of Proposition 5.2, the rebalancing law,
+the clock factor R, the frozen-background law, and Hrot for K = 3, 4, 5.
+
+17
+
+Statement
+
+Setting
+
+Result
+
+Proposition 4.2
+
+HT (K = 7, k = 3), MPS (K = 6,
+k = 3 with a core of S \ Vr , and
+k = 2), three-core model; d = 3
+HT tree, extra component with two
+(one) cores outside S
+reduced flow, K = 7, k = 3
+m = 2, 3, 4, mixed signs; 2 F1 ;
+p2 = 1/D
+(K, k, m) =
+(7, 3, 2), (6, 3, 3), (9, 5, 2), (8, 4, 4),
+non-aligned
+
+off-manifold entries stay exactly 0;
+max |Wfull − Wred | ≤ 10−9 ; symbolic on an
+MPS and an HT tree
+invariance holds exactly (breaks:
+off-manifold entries reach 0.2)
+identities to 3 · 10−15 ; symbolic
+invariants to 10−11 ; Iκ , Λ to 10−8 ; large-D
+asymptotics within 0.5% (0.16%) at D = 106
+δ k−2 C(tη ) within 0.1% of Ik−2 , δ k−2 tη
+within 0.2%; C(tη ) − δ −(k−2) Ik−2 bounded
+and convergent; physical-time remainder
+bounded (k = 3), growing like log(1/δ)
+(k = 4); k = 2: shift = Λ to 10−6
+σ k−2 ∆C within 0.2%, σ k−2 ∆t within 0.3%;
+clock remainder bounded; k = 2 slope within
+0.2% (0.015%); full HT tree equals reduced
+flow to 4 · 10−9
+escape time → mean budget, error O(δ)
+(0.2% at δ = 10−3 ); k = 2: arithmetic mean,
+to 3 · 10−9
+final amplitudes to 10−6
+
+condition on W ′
+Proposition 5.1
+Proposition 5.2
+Corollary 5.4
+
+Corollary 5.5
+
+aligned k = 3, 4, 5; non-aligned
+m = 2, 3; k = 2
+
+Remark 5.6
+
+full HT tree, bv (0) = δ (1, 2, 0.6); MPS,
+k=2
+
+Proposition 6.1
+Proposition 6.2
+
+reduced, (K, k) = (7, 3), (6, 2), (9, 5);
+full HT tree
+K = 7, k = 3
+
+off-manifold
+perturbations
+
+HT tree, χ = 3, random perturbation
+of norm ε on all 99 entries
+
+(2.5), Prop. 3.1
+Locality vs weight,
+Prop. 6.3
+
+MPS, K = 4, 5, χ = 1; symbolic
+K = 3, 4, 5
+MPS K = 6, k1 = 2 (s = 0.1), k2 = 3
+(s = 0.8), from the saddle
+
+Rule 7.1, consequence
+(b)
+
+MPS (K = 4), binary (K = 3), HT
+(K = 7); three components, aligned
+
+residual competition
+
+three-core model, χ = 2, overlaps 0.9
+with the component of weight 0.6
+MPS K = 6, stepping stone
+
+Proposition 7.2
+
+random initialization
+
+same three trees, five fixed seeds,
+biased towards j
+
+duration independent of δ (10−3 to 10−5 );
+(ii) within 0.3%; (iii) error ∝ (sr /sj )2/3
+response linear in ε; max |∆W | ≈ 3 · 102 ε,
+set by the sensitivity of the escape time to
+the dormant amplitude
+(K−2)/K
+lowest eigenvalue sj
+(sj − sr )
+winner switches between δ = 0.1 and 0.05;
+first escape = single-candidate prediction
+within 2%; delay of the second predicted by
+R = 0.9535 to 2 · 10−3 (6.5 · 10−4 )
+orders as predicted; Cr (tr ) = Br within
+0.02% (kr ≥ 4), |Cr − Br | < 5 (kr = 3,
+Br ≈ 130–270); HT clock ratio 0.8467 vs
+R = 0.8434
+learns the component of weight 0.8; escape
+time = budget from the full Z to 10−4
+δ −1 with the stone (budget within 0.3%),
+also from the longer branch (rerouting); δ −2
+without the stone
+MPS: order j,r1,r2 in all runs (asserted);
+equal orders: stronger first in 4/5 (printed);
+HT: Observation 7.3 (χ = 4 asserted)
+
+Table 2: Numerical and symbolic checks.
+
+18
+
+9
+
+Research questions
+
+The analysis above raises the following questions, ordered by how much we expect them to clarify
+the dynamics.
+Q1. Persistence of the reduction. Does a generic small initialization follow the reduced dynamics
+at leading order? This asks for the transverse stability of the two-channel manifold, and of its
+multi-channel analogues, under perturbations of order σ off the manifold, under the imbalance
+of order σ 2 of a random initialization, and in the presence of several dormant channels of
+full bond rank. In our one test (Section 8), off-manifold perturbations change the trajectory
+linearly in their size; a proof, and the multi-channel case, are open. The answer decides whether
+the results of this note describe typical training runs.
+Q2. A rigorous saddle-to-saddle limit with several time scales. Prove that, as σ → 0,
+the trajectory follows the sequence of saddles predicted by the budget rule, with plateaus
+∝ σ −(k−2) or log(1/σ) and transitions of order one, as was done for diagonal and deep linear
+networks (Pesme and Flammarion, 2023; Jacot et al., 2021). Unlike there, plateaus of different
+orders coexist, so no single time rescaling captures the limit, which is a sequence of saddles
+ordered first by order and then by budget.
+Q3. Saddles with several learned components. Determine the order of θJ for a set J of
+learned components. Proposition 7.2 gives an upper bound by stepping stones; mixed paths
+and the coupling matrices of SO for several learned channels should give the exact value. The
+rebalancing law after several acquisitions, where balance involves sums of Gram matrices on
+shared bonds, is also needed. Together these would turn the budget rule into an algorithm for
+the whole sequence.
+Q4. Bond capacity. When the bond dimension equals the rank the target needs, can dormant
+channels be stalled indefinitely (Observation 7.3)? What is the mechanism, how does the
+stall scale with σ and with the number of spare directions, and is one spare direction always
+sufficient? This bears on how to choose bond dimensions in practice.
+Q5. Random initialization and the first phase. From a small random initialization of full
+bond rank, which component is learned first, and with what probability? Several channels
+interact during the first phase, so this is not the question of a single tensor power flow. Do
+the later budgets inherit the geometric factors Ik−2 ∝ D(m−2)/2 of Remark 5.3, and how do
+several dormant channels per bond, and the imbalance of order σ 2 , change them?
+Q6. Beyond basis targets. For teachers whose components are products of non-basis vectors, or
+are not orthogonal, a point representing one component is generically not critical: the gradient
+Q
+at core v contains sr tv u̸=v ⟨qu , tu ⟩. The saddles are instead rank-deficient critical points such
+as the MS of TS, and there is no discrete set of cores on which two components differ. What
+replaces the Steiner subtree? A natural candidate is the order of contact of the residual with
+the tangent directions of the learned channels, i.e. the smallest set of cores on which a new
+channel has a nonzero first-order coupling to the residual. How does this connect to the atoms
+of the hierarchical singular value decomposition of the teacher, and to their acquisition times
+in the teacher–student experiments of TS?
+Q7. Locality in deep networks. Deep networks with polynomial activations are weight-tied TTNs
+on repeated inputs [TS, Section 2.6]. Tying removes the independent gauges, the conserved
+quantities and the independent perturbations of the cores of a Steiner subtree on which this
+19
+
+note relies, and repeated inputs change the geometry of the loss; equation (7.2) is therefore not
+yet a prediction for them. Does an analogous mechanism, in which components that need fewer
+small factors are acquired first, survive tying, or appear in networks with smooth activations
+through their local TTN surrogates? An experiment would plant components of controlled
+locality and weight and measure their order of acquisition as the initialization scale varies.
+Q8. Transitions with comparable weights. When sr is comparable to sj , the learned channel
+does not follow adiabatically, and transitions can overlap with the escape of the next component,
+as near the crossover in Section 8. Is there a closed form for the orbit of Proposition 6.2(i),
+and what governs overlapping transitions?
+Q9. Data geometry and discrete steps. How do correlated inputs, for which the moment
+tensor replaces W ⋆ during escapes [TS, Section 4.6], and the step size and noise of (stochastic)
+gradient descent change the budgets? Noise might shorten the plateaus of high order, whose
+escape is algebraic rather than exponential.
+
+A
+
+Proofs
+
+A.1
+
+Proposition 4.2
+
+The gradient of (2.1) with respect to Gv is the contraction of the residual R := W − W ⋆ with the
+environment of v, the contraction of all the other cores, which has the physical legs of the other
+cores and the bond legs at v. We evaluate it on Mj,r , for each bond multi-index β at v.
+Core v ∈
+/ S. The neighbours of v have nonzero entries only with index 0 on the edges they
+share with v, since these edges are not in ES ; so only β = 0 contributes. Since S is connected and
+does not contain v, the cores of S use either all their first entries or all their second ones, and the
+(−v)
+ω
+environment at β = 0 is avj Uj
++ ωavr D(−v) , where the superscript (−v) removes the factor of v. For
+ω
+
+(−v)
+
+a physical index i, the gradient is avj ⟨R, ei ⊗ Uj
+
+(−v)
+
+⟩ + ωavr ⟨R, ei ⊗ D(−v) ⟩. Here ⟨Ur , ei ⊗ Uj
+
+⟩ = 0,
+
+(−v)
+since Ur differs from Uj on at least two cores; ⟨D, ei ⊗ Uj ⟩ = 0, since wu ⊥ qu for u ∈ Vr ; and
+(−v)
+every component of W ′ is orthogonal to both ei ⊗ Uj
+and ei ⊗ D(−v) , since it differs from q
+(−v)
+on two cores outside S, at most one of which is v. Hence ⟨R, ei ⊗ Uj ⟩ = (ωj − sj )δi,qv and
+⟨R, ei ⊗ D(−v) ⟩ = (ωr − ρ)δi,qv , using πr (v) = πj (v) off Vr . The gradient is supported on the entry
+
+(qv , 0), and ȧv is as stated.
+Core v ∈ S. Edges leaving S carry index 0 as before. Each edge of S at v leads to a connected
+component of S \ {v}, which uses either all its first or all its second entries; so β is 0 or 1 on each
+edge of S at v, independently. If β is 1 on all of them, the environment is ωbvr D(−v) , and the gradient
+
+at the physical index i is ωbvr ωr (wv )i − (∇wv ρ)i . Indeed ⟨Uj , ei ⊗ D(−v) ⟩ = 0, since Vr \ {v} ̸= ∅;
+⟨sr Ur , ei ⊗ D(−v) ⟩ = (∇wv ρ)i ; and W ′ does not contribute. The vector Vv := bv wv therefore moves
+by V̇v = ωbvr (∇wv ρ − ωr wv ). Its projection on qv vanishes for v ∈ Vr , since ∇wv ρ ∥ tv ⊥ qv and
+wv ⊥ qv . Taking the radial and tangential parts, and using ⟨wv , ∇wv ρ⟩ = ρ, gives ḃv and ẇv ; for
+a core without physical leg, the same computation with wv = 1 gives ḃv . If β = 0, the same
+computation as for v ∈
+/ S gives the support (qv , 0) and ẋv . If β is mixed, the environment is a
+product in which some components Sc of S \ {v} carry q’s and the others w’s, and every component
+contains a core of Vr . The environment is therefore orthogonal to Uj , because a component that
+carries w’s contains a core on which w ⊥ q; to D, because a component that carries q’s contains
+such a core; to Ur , because a component that carries q’s contains a core on which πr differs from πj ;
+
+20
+
+and to W ′ , whose components differ from q on two cores outside S. Since W = ωj Uj + ωr D, the
+gradient vanishes there. Entries with indices other than 0 and 1 have zero environment.
+The gradient therefore maps the linear subspace of parameters supported on the entries of (4.1),
+with bv wv ⊥ qv for v ∈ Vr , into itself. Since it is polynomial, uniqueness of solutions shows that
+this subspace is invariant, and so is Mj,r as long as the amplitudes stay positive, which holds on
+the balanced manifold, where a2 = x2 + b2 . The loss (4.4) follows from (4.2), ⟨Uj , D⟩ = 0 and
+⟨e⟩
+⟨W ⋆ , D⟩ = ρ. For the conserved quantities: on an edge of S, the two columns of Gu are xu qu and
+bu wu placed at different positions, or at the same position with wu ⊥ qu when u is a leaf of S, so
+⟨e⟩⊤ ⟨e⟩
+that Gu Gu = diag(x2u , b2u ) on the indices {0, 1}. On an edge leaving S, the column 0 of the core
+in S contains both entries, with squared norm x2u + b2u , and that of the outer core has squared norm
+a2v .
+
+A.2
+
+Proposition 5.2
+
+(i) With gv := sr u̸=v pu , the flow is wv′ = gv (tv − pv wv ). So p′v = gv (1 − p2v ), and the component
+wv⊥ := wv − pv tv satisfies (wv⊥ )′ = −gv pv wv⊥ ; it shrinks without rotating. Then (p2v )′ = 2ρ(1 − p2v ), i.e.
+(log(1 − p2v ))′ = −2ρ = (log E)′ , which integrates to (5.3). (ii) Flipping the signs of two directions
+leaves P and the flow of |pv | unchanged, so we may take all pv (0) > 0. By (i), pv = (1 − cv E)1/2
+as long as E ≤ 1/cv ; E ′ = −2ρE < 0 while P > 0, so E decreases and no overlap reaches
+Q
+0. Since E ′ ≤ −2sr E v (1 − cv )1/2 , E → 0 and pv → 1. (iii) Changing variables
+from τ to E,
+R
+Q
+dτ = −dE/(2sr E v (1−cv E)1/2 ), and then E = u2 , gives (5.4). Similarly, sr τ − 0τ ρ = sr τ + 12 log E,
+R Q
+and sr τ = u1 v (1 − cv u′2 )−1/2 du′ /u′ with u = E 1/2 ; letting u → 0 gives (5.5). The hypergeometric
+form is Euler’s integral, after the substitution v = u2 . The lower bound holds because the integrand
+is at least uκ−1 , with equality if and only if all cv = 0. (iv) For m = 2 and a rank-one target,
+Z ′ R= 2ρZ p
+[TS, proof of Proposition 4.2] and p
+E ′ = −2ρE
+with Z(0) = E(0) = 1, so EZ = 1. For
+
+Λ, dt/(t Q(t)) = − log (2 − (c1 + c2 )t
++
+2
+Q(t))/t
+with
+Q = (1 − c1 t)(1 − c2 t); with t = u2
+p
+
+this gives Λ = 12 log 4/(2 − c1 − c2 + 2 (1 − c1 )(1 − c2 )) = log(2/(p1 + p2 )). (v) While P < 0,
+E ′ = −2ρE > 0 and each 1 − p2v = cv E grows; the overlap with the largest cv reaches 0 first, at
+Q
+E = 1/cmax , where P ′ = sr u̸=v p2u > 0 makes P positive. Afterwards (ii) applies from E = 1/cmax .
+The two branches give the stated integral.
+Q
+
+A.3
+
+Corollaries 5.4 and 5.5
+
+Lemma A.1 (Slaving of the learned channel). On the balanced two-channel manifold, let xs (b) be
+defined by aK−k xk = sj with a2 = x2 + b2 , the nullcline of x. There are ε, λ, c > 0 such that, on
+any interval [C0 , C1 ] of the clock on which b ≤ ε and |x − xs (b)| ≤ ε,
+|x − xs (b)|(C) ≤ e−λ(C−C0 ) |x − xs (b)|(C0 ) + c sup bk .
+[C0 ,C]
+(K−k)/K
+
+In particular, after a relaxation of order one in C, ωj = sj + O(bk ) and aK−k = sj
+
+(1 + O(b2 )).
+
+Proof. Let F (x, b) := xk−1 (sj − ωj (x, b)), so that dx/dC = F and F (xs (b), b) = 0. At b = 0, a = x
+(K+k−2)/K
+1/K
+and F (x, 0) = xk−1 (sj − xK ), so ∂x F = −K sj
+< 0 at xs (0) = sj ; choose ε such that
+∂x F ≤ −λ < 0 on the set considered. With y := x − xs (b), dy/dC = F (x, b) − x′s (b) db/dC, where
+|x′s (b)| ≤ c1 b, since xs depends on b through b2 , and |db/dC| = bk−1 |ρ − ωr | ≤ c2 bk−1 . Hence
+d|y|/dC ≤ −λ|y| + c1 c2 bk , and Grönwall’s inequality gives the bound. On the nullcline, a and x are
+smooth functions of b2 , which gives the last claim.
+
+21
+
+Escape, k ≥ 3. By (5.2), C(tη ) = δ −(k−2) G(τη ), with τη := τ (tη ), and
+Z τ
+
+′ (k−2)/2 (k−2)
+
+E(τ )
+
+G(τ ) =
+
+e
+
+R τ′
+0
+
+ωr
+
+dτ ′ .
+
+0
+
+While b is small,
+
+Rτ
+
+k
+k
+0 ωr = O(b(τ ) + δ τ ):
+
+during the search for the directionRb stays of order δ,
+
+and afterwards it grows
+exponentially in τR. Since E (k−2)/2 = (δ/b)k−2 e−(k−2) R ωr , the difference
+R τη (k−2)/2
+τ
+between G(τη ) and 0 E
+is O δ k−2 0 η (b2 + δ 2 τ ) dτ = O(δ k−2 ), since b2 dτ = O(1) and
+R ∞ (k−2)/2
+τη = O(log(1/δ)). The tail τη E
+is also O(δ k−2 ): at τη the overlap and b are of order one, so
+
+E (k−2)/2 (τη ) = O(δ k−2 ), and E decays exponentially afterwards. Hence G(τη ) = Ik−2 + O(δ k−2 ),
+(K−k)/K
+which is the first claim. For the physical time, dt = dC/aK−k , and aK−k = sj
+(1 + O(b2 ))
+R 2
+along the plateau by Lemma A.1; integrating the correction against dC gives O( b dC), which is
+O(1), O(log(1/δ)) and O(δ 4−k ) for k = 3, k = 4 and k ≥ 5, against C(tη ) ≍ δ −(k−2) ; these are the
+stated relative errors. The lemma requires b ≤ ε; the last stage of the escape, where b is of order
+one, lasts O(1).
+RC
+RC
+Escape,
+k
+=
+2.
+Here
+τ
+=
+C
+and
+log(b/δ)
+=
+(ρ
+−
+ω
+).
+Since
+s
+C
+−
+r
+r
+0 ρ = Λ + o(1) and
+0
+R
+ωr dC = O(1) up to C(tη ), sr C(tη ) = log(1/δ) + Λ + O(1), where the O(1) is determined by the
+last stage of the escape, after alignment, and therefore does not depend on the initial direction.
+Rt
+−(k−2)
+Plateau. Proposition 5.1(ii) for x gives x(tj )−(k−2) = x0
+− (k − 2)sj C(tj ) + (k − 2) 0 j ωj dC.
+The left side is O(1), and so is the integral, since ωj dC = aK−k x dx/(sj − ωj ) with ωj ≤ ηsj ; hence
+−(k−2)
+C(tj ) = x0
+/((k − 2)sj ) + O(1). The argument for C(tr ) is that of the escape, started from t = 0.
+(K−k)/K
+Between tj and tr , aK−k = sj
+(1 + o(1)) except during the O(1) relaxation of the learned
+channel after tj . The case k = 2 is identical with logarithms.
+
+A.4
+
+Propositions 6.1 and 6.2(i)
+
+Proposition 6.1. The reduced flow is the gradient flow of (4.4) restricted to an invariant manifold,
+so L decreases. Trajectories are bounded: L bounds ωj and ωr , and by balance ωj ≥ xK , ωr ≥ bK
+and a2 = x2 + b2 . They also stay away from the boundary. Since P (0) > 0, ρ is nondecreasing
+along the orientation flow, which is a gradient ascent of ρ, so ρ ≥ ρ(0) > 0. By (4.5), b decreases
+only where ωr > ρ ≥ ρ(0), i.e. where bk > ρ(0)/aK−k ; since a is bounded above, b stays above a
+positive constant. Likewise x decreases only where ωj > sj , so x stays above a positive constant.
+Then dτ /dt = aK−k bk−2 ≥ xK−k bk−2 is bounded below, τ → ∞, and by Proposition 5.2 the
+direction converges to pv = 1, so ρ → sr . Since the vector field is polynomial, hence analytic, the
+Łojasiewicz inequality gives convergence to a critical point, which has x, b > 0 by the bounds above.
+2/k
+2/k
+There ωj = sj and ωr = sr , and with a2 = x2 + b2 this gives a2K/k = sj + sr , i.e. (6.1), and
+W = sj Uj + sr Ur .
+Proposition 6.2(i). Let ρ = sr . While ωr < sr , b increases along orbits, which are therefore
+graphs x = h(b) solving
+h′ (b) =
+
+Φ(h, b)
+,
+bk−1
+
+Φ(x, b) :=
+
+F (x, b)
+,
+sr − ωr (x, b)
+
+with F as in Lemma A.1. Then Φ(xs (b), b) = 0 and ∂x Φ = ∂x F/sr < 0 at (xs (0), 0), so ∂x Φ ≤
+−λ′ < 0 on N := {|x − xs (b)| ≤ ε, 0 < b ≤ ε} for small ε. For two orbits h1 , h2 in N , ∆ := h1 − h2
+satisfies d|∆|/db ≤ −λ′ |∆|/bk−1 , so that, for 0 < b < b′ ≤ ε,
+
+
+|∆(b′ )| ≤ |∆(b)| exp − λ′
+
+Z b′
+b
+
+22
+
+dβ 
+.
+β k−1
+
+Uniqueness. If both orbits tend to the saddle as b → 0, then |∆(b)| ≤ 2ε while the integral diverges
+as b → 0, since k ≥ 2; hence ∆(b′ ) = 0. Existence and convergence. Let hδ be the orbit through
+(xs (δ), δ). By the argument of Lemma A.1, written in the variable b, it stays within O(bk ) of the
+nullcline, hence in N , for b R∈ [δ, ε]. For δ < δ ′ < b1 ≤ b ≤ ε, the bound applied from δ ′ gives
+|hδ (b)−hδ′ (b)| ≤ 2ε exp −λ′ δb′1 dβ/β k−1 , which tends to zero as δ ′ → 0. So hδ converges uniformly
+on [b1 , ε] to an orbit h0 , which stays within O(bk ) of the nullcline and leaves the saddle. Beyond
+b = ε, reaching ωr = ε2 sr takes a bounded clock interval, since db/dC ≥ εk−1 (1 − ε2 )sr there, and
+continuous dependence on initial conditions over this interval carries the convergence to the crossing
+times. Since dt = dC/aK−k with a bounded above and below, the same holds in physical time. By
+Proposition 6.1, h0 ends at (x∗ , b∗ ).
+
+A.5
+
+Proposition 7.2
+
+Let S ′ = St(Vr (i)) and k ′ = |S ′ |. On every edge of S ′ choose an index at which all cores have zero
+entries. On every core v ∈ S ′ , add an entry of size ϵ with the physical index of πr , the chosen
+indices on the edges of S ′ , and, on the edges leaving S ′ , the indices of the channel of i. Expand
+the contraction as in [SO, Proposition 1]. A term that uses a new entry carries a chosen index on
+an edge of S ′ , at which only new entries are nonzero, so it uses new entries on all of S ′ ; the new
+entries connect to the rest of the network only through the indices of i on the edges leaving S ′ .
+′ P
+So ∆W = ϵk γ Aγ Uγ , a sum over the strings γ obtained by completing πr |S ′ by the parts of the
+network beyond the leaving edges, evaluated at the indices of i. Since all entries are nonnegative,
+P
+Aγ ≥ 0, and Aπr > 0 because the channel of i is a path of nonzero entries. Since W (θJ ) = i∈J si Ui ,
+⟨W ⋆ − W (θJ ), Uγ ⟩ equals sγ ≥ 0 if γ is an unlearned component, and 0 otherwise.
+√ Therefore
+′ P
+′
+′
+′
+L(θJ + ∆θ) − L(θJ ) = −ϵk γ Aγ sγ + O(ϵ2k ) ≤ −ϵk Aπr sr + O(ϵ2k ), with ∥∆θ∥ = k ′ ϵ.
+
+Source notes
+[TS]
+[SO]
+
+Tensor networks as surrogate models of training dynamics. Research note, 2026, file
+ttns_surrogate.tex. Cited by section, proposition and equation number.
+The order of saddle points in tree tensor network training. Research note, October 2026;
+cited by theorem, section and equation number.
+
+References
+A. Anandkumar, R. Ge, D. Hsu, S. M. Kakade, and M. Telgarsky. Tensor decompositions for
+learning latent variable models. Journal of Machine Learning Research, 15:2773–2832, 2014.
+G. Ben Arous, R. Gheissari, and A. Jagannath. Online stochastic gradient descent on non-convex
+losses from high-dimensional inference. Journal of Machine Learning Research, 22(106):1–51,
+2021.
+S. S. Du, W. Hu, and J. D. Lee. Algorithmic regularization in learning deep homogeneous models:
+layers are automatically balanced. In Advances in Neural Information Processing Systems,
+volume 31, 2018.
+Z. Furman, S. Wäldchen, Y. Bei, and L. Hodgkinson. Benign loss landscapes can coexist with
+worst-case hardness. arXiv:2609.13057, 2026.
+
+23
+
+A. Jacot, F. Ged, B. Şimşek, C. Hongler, and F. Gabriel. Saddle-to-saddle dynamics in deep linear
+networks: small initialization training, symmetry, and sparsity. arXiv:2106.15933, 2021.
+S. Pesme and N. Flammarion. Saddle-to-saddle dynamics in diagonal linear networks. In Advances
+in Neural Information Processing Systems, volume 36, 2023.
+N. Razin, A. Maman, and N. Cohen. Implicit regularization in hierarchical tensor factorization and
+deep convolutional neural networks. In International Conference on Machine Learning (ICML),
+PMLR 162:18422–18462, 2022.
+A. M. Saxe, J. L. McClelland, and S. Ganguli. Exact solutions to the nonlinear dynamics of learning
+in deep linear neural networks. In International Conference on Learning Representations (ICLR),
+2014. arXiv:1312.6120.
+
+24
+
+
